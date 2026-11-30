@@ -51,6 +51,7 @@
                 </div>
             </div>
         </div>
+        <?php funna_render_photo_credit(get_the_ID()); ?>
     </section>
 
     <div class="max-w-4xl mx-auto px-6 py-20">

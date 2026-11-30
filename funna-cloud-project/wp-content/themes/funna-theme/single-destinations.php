@@ -44,6 +44,7 @@
                 </div>
             </div>
         </div>
+        <?php funna_render_photo_credit($dest_id); ?>
     </section>
 
     <div class="max-w-7xl mx-auto px-6 py-24 grid grid-cols-1 lg:grid-cols-12 gap-16">

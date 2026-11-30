@@ -66,6 +66,7 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
                 </div>
             </div>
         </div>
+        <?php funna_render_photo_credit($pid); ?>
     </section>
 
     <div class="max-w-5xl mx-auto px-6 py-20 space-y-16">

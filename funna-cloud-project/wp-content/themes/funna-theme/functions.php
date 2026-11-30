@@ -95,6 +95,26 @@ function funna_image_or_fallback($url, $fallback) {
     return !empty($url) ? $url : $fallback;
 }
 
+function funna_render_photo_credit($post_id) {
+    $credit_name = get_post_meta($post_id, 'photo_credit_name', true);
+    if (empty($credit_name)) {
+        return;
+    }
+    $credit_url   = get_post_meta($post_id, 'photo_credit_url', true);
+    $unsplash_url = 'https://unsplash.com/?utm_source=fun_na&utm_medium=referral';
+    ?>
+    <div class="absolute bottom-4 right-6 z-20 text-[11px] text-white/80 bg-funna-navy/65 backdrop-blur-sm px-3.5 py-1 rounded-full border border-white/15">
+        Photo by
+        <?php if (!empty($credit_url)) : ?>
+            <a href="<?php echo esc_url($credit_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors"><?php echo esc_html($credit_name); ?></a>
+        <?php else : ?>
+            <span><?php echo esc_html($credit_name); ?></span>
+        <?php endif; ?>
+        on <a href="<?php echo esc_url($unsplash_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors">Unsplash</a>
+    </div>
+    <?php
+}
+
 /**
  * GLOBAL CAROUSEL HELPER (Enhanced)
  * Renders a horizontal-scroll carousel with scroll-snap and prev/next controls.
@@ -246,22 +266,22 @@ add_action( 'init', 'funna_register_custom_post_types' );
 function funna_register_all_rest_meta_fields() {
     $cpt_meta_config = array(
         'accommodations' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
+            'string' => ['bq_sync_id', 'location_slug', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
             'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights'],
             'boolean'=> ['kids_club_available', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
         ),
         'dining' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'content_review', 'city'],
+            'string' => ['bq_sync_id', 'location_slug', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city'],
             'array'  => ['cuisine_type', 'dietary_accommodations', 'nearby_accommodation_ids', 'gallery_image_urls', 'must_order_items'],
             'boolean'=> ['reservation_required', 'is_family_friendly', 'kids_menu_available']
         ),
         'destinations' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'latitude', 'longitude', 'hero_image_url', 'content_intro_vibe', 'content_safety_tips'],
+            'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_safety_tips'],
             'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners'],
             'boolean'=> ['visa_required_us_citizens']
         ),
         'activities' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'content_review', 'insider_tips', 'city'],
+            'string' => ['bq_sync_id', 'location_slug', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
             'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls'],
             'boolean'=> ['is_stroller_friendly', 'needs_advance_booking']
         ),
