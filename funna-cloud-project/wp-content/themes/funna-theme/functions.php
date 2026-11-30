@@ -82,17 +82,27 @@ add_filter('wp_get_nav_menu_items', 'fix_funna_menu_spelling');
  * Renders a horizontal-scroll carousel with smart logic for different CPTs.
  */
 function render_destination_carousel($post_type, $title, $subtitle, $city_name) {
-    // Determine the correct meta key to filter by city
+    // Determine the correct meta key and value to filter by destination
     $meta_key = 'city';
+    $meta_value = $city_name;
+    $compare = 'LIKE';
+
     if ($post_type === 'flight_routes') {
         $meta_key = 'destination_city_name';
+    } elseif ($post_type === 'dining' || $post_type === 'activities') {
+        $meta_key = 'location_slug';
+        $location_slug = get_post_meta(get_queried_object_id() ?: get_the_ID(), 'location_slug', true);
+        if (!empty($location_slug)) {
+            $meta_value = $location_slug;
+            $compare = '=';
+        }
     }
 
     $query = new WP_Query(array(
         'post_type' => $post_type,
         'posts_per_page' => 8,
         'meta_query' => array(
-            array('key' => $meta_key, 'value' => $city_name, 'compare' => 'LIKE')
+            array('key' => $meta_key, 'value' => $meta_value, 'compare' => $compare)
         )
     ));
 
