@@ -5,7 +5,7 @@
 get_header(); ?>
 
 <main class="bg-funna-cream/30">
-    <section class="relative min-h-[70vh] flex items-end pb-24 px-6 lg:px-8 bg-funna-navy overflow-hidden">
+    <section class="relative min-h-[70vh] flex items-end pt-40 md:pt-44 pb-24 px-6 lg:px-8 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22" 
                  class="w-full h-full object-cover opacity-50">
@@ -65,7 +65,8 @@ get_header(); ?>
             </div>
             
             <div class="relative h-[500px] rounded-[3rem] overflow-hidden shadow-2xl reveal reveal-delay-2">
-                 <img src="https://images.unsplash.com/photo-1551524164-687a55ea1110" 
+                 <img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1000&q=80" 
+                      alt="Scenic mountain lake"
                       class="w-full h-full object-cover">
                  <div class="absolute inset-0 bg-funna-navy/20 mix-blend-multiply"></div>
             </div>

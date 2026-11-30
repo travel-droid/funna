@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="<?php echo get_template_directory_uri(); ?>/images/favicon.png">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <script>
         tailwind.config = {
             theme: { 
@@ -21,25 +21,47 @@
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;900&display=swap');
-        body { font-family: 'Nunito', sans-serif; overflow-x: hidden; }
+        html, body { font-family: 'Nunito', sans-serif; overflow-x: hidden; }
         .tracking-brand { letter-spacing: 0.3em; text-transform: uppercase; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
         .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .eyebrow {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 800;
+            letter-spacing: 0.28em;
+            text-transform: uppercase;
+            color: #6bb1a6;
+            margin-bottom: 0.75rem;
+        }
+        .reveal {
+            opacity: 0;
+            transform: translateY(18px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        .reveal.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal-delay-1 { transition-delay: 0.08s; }
+        .reveal-delay-2 { transition-delay: 0.16s; }
+        .reveal-delay-3 { transition-delay: 0.24s; }
     </style>
 </head>
 
 <body <?php body_class(); ?>>
     <?php wp_body_open(); ?>
 
-    <div class="bg-funna-navy text-white/70 text-[9px] py-2.5 px-6 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
+    <div id="disclosure-bar" class="bg-funna-navy text-white/75 text-[9px] py-2.5 px-6 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
         Advertiser Disclosure: We may receive compensation from the offers on this page. 
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
     <?php 
-        $has_hero = is_singular(array('destinations', 'accommodations', 'activities')); 
+        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining')) || is_page_template('page-about.php'); 
     ?>
 
     <header>
-        <nav id="main-nav" class="fixed top-0 left-0 w-full z-50 transition-all duration-500 h-24 flex items-center px-6 lg:px-12 border-b <?php echo $has_hero ? 'bg-transparent border-transparent text-white' : 'bg-white/95 backdrop-blur-md border-gray-200 shadow-sm text-funna-navy'; ?>">
+        <nav id="main-nav" class="fixed top-9 left-0 w-full z-50 transition-all duration-300 h-24 flex items-center px-6 lg:px-12 border-b <?php echo $has_hero ? 'bg-transparent border-transparent text-white' : 'bg-white/95 backdrop-blur-md border-gray-200 shadow-sm text-funna-navy'; ?>">
             
             <div class="flex-1 lg:flex hidden">
                 <?php
@@ -55,36 +77,37 @@
             <div class="flex-shrink-0">
                 <a href="<?php echo home_url(); ?>" class="flex items-center">
                     <img id="nav-logo" src="<?php echo get_template_directory_uri(); ?>/images/fun-na logo.png" 
-                         alt="Fun-na Travel" class="h-16 w-auto transition-all duration-500 <?php echo $has_hero ? 'brightness-0 invert' : ''; ?>">
+                         alt="Fun-na Travel" class="h-14 md:h-16 w-auto transition-all duration-300 <?php echo $has_hero ? 'brightness-0 invert' : ''; ?>">
                 </a>
             </div>
 
             <div class="flex-1 flex justify-end items-center gap-6">
-                <button class="lg:hidden text-current" onclick="toggleMobileMenu()">
-                    <i data-lucide="menu" class="w-8 h-8"></i>
+                <button type="button" aria-label="Open menu" class="lg:hidden text-current p-2" onclick="toggleMobileMenu()">
+                    <i data-lucide="menu" class="w-7 h-7"></i>
                 </button>
                 <div class="hidden lg:flex items-center gap-6">
-                    <a href="#" class="text-[10px] font-black uppercase tracking-widest hover:text-funna-teal transition-colors">Search</a>
-                    <a href="#" class="bg-funna-red text-white px-8 py-3 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-lg shadow-funna-red/20">
-                        Join Club
+                    <a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="text-[10px] font-black uppercase tracking-widest hover:text-funna-teal transition-colors">Explore</a>
+                    <a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="bg-funna-red text-white px-8 py-3 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-lg shadow-funna-red/20">
+                        Points Stays
                     </a>
                 </div>
             </div>
         </nav>
 
-        <div id="mobile-menu-overlay" class="fixed inset-0 bg-funna-navy z-[100] translate-x-full transition-transform duration-500 flex flex-col p-12">
-            <div class="flex justify-between items-center mb-12">
-                <img src="<?php echo get_template_directory_uri(); ?>/images/fun-na logo.png" class="h-12 w-auto brightness-0 invert" alt="Logo">
-                <button class="text-white" onclick="toggleMobileMenu()">
-                    <i data-lucide="x" class="w-10 h-10"></i>
+        <div id="mobile-menu-overlay" class="fixed inset-0 w-full h-full bg-funna-navy z-[100] hidden flex-col p-6 sm:p-10 overflow-y-auto">
+            <div class="flex justify-between items-center mb-10">
+                <img src="<?php echo get_template_directory_uri(); ?>/images/fun-na logo.png" class="h-12 w-auto brightness-0 invert" alt="Fun-na Travel">
+                <button type="button" aria-label="Close menu" class="text-white p-2" onclick="toggleMobileMenu()">
+                    <i data-lucide="x" class="w-8 h-8"></i>
                 </button>
             </div>
-            <div class="flex-grow flex flex-col justify-center gap-8">
+            <div class="flex-grow flex flex-col justify-center gap-6">
                 <?php
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex flex-col gap-8 text-2xl font-black text-white uppercase tracking-widest',
+                    'menu_class'     => 'flex flex-col gap-6 text-2xl font-black text-white uppercase tracking-widest',
+                    'fallback_cb'    => false,
                 ) );
                 ?>
             </div>
@@ -94,24 +117,36 @@
     <script>
         function toggleMobileMenu() {
             const overlay = document.getElementById('mobile-menu-overlay');
-            overlay.classList.toggle('translate-x-full');
-            document.body.style.overflow = overlay.classList.contains('translate-x-full') ? 'auto' : 'hidden';
+            const isHidden = overlay.classList.contains('hidden');
+            if (isHidden) {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+            } else {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+                document.body.style.overflow = '';
+            }
         }
 
-        window.addEventListener('scroll', function() {
+        function funnaScrollCarousel(carouselId, direction) {
+            const track = document.getElementById(carouselId);
+            if (!track) return;
+            const step = Math.min(420, track.clientWidth * 0.85);
+            track.scrollBy({ left: direction * step, behavior: 'smooth' });
+        }
+
+        function updateNavState() {
             const nav = document.getElementById('main-nav');
             const logo = document.getElementById('nav-logo');
-            const disclosureHeight = 40; // Approx height of the top bar
+            const disclosure = document.getElementById('disclosure-bar');
             const hasHero = <?php echo $has_hero ? 'true' : 'false'; ?>;
-            
-            // Adjust Nav position if top bar is present
-            if (window.scrollY > 10) {
-                nav.style.top = '0px';
-            } else {
-                nav.style.top = disclosureHeight + 'px';
-            }
+            if (!nav || !logo) return;
 
-            if (window.scrollY > 50 || !hasHero) {
+            const topOffset = disclosure ? Math.max(0, disclosure.getBoundingClientRect().bottom) : 0;
+            nav.style.top = topOffset + 'px';
+
+            if (window.scrollY > 24 || !hasHero) {
                 nav.classList.remove('bg-transparent', 'border-transparent', 'text-white');
                 nav.classList.add('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.remove('brightness-0', 'invert');
@@ -120,10 +155,30 @@
                 nav.classList.remove('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.add('brightness-0', 'invert');
             }
-        });
+        }
 
-        document.addEventListener('DOMContentLoaded', () => { 
-            lucide.createIcons();
-            window.dispatchEvent(new Event('scroll'));
+        window.addEventListener('scroll', updateNavState, { passive: true });
+        window.addEventListener('resize', updateNavState, { passive: true });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+            updateNavState();
+
+            const revealEls = document.querySelectorAll('.reveal');
+            if ('IntersectionObserver' in window) {
+                const io = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add('is-visible');
+                            io.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.08 });
+                revealEls.forEach((el) => io.observe(el));
+            } else {
+                revealEls.forEach((el) => el.classList.add('is-visible'));
+            }
         });
     </script>

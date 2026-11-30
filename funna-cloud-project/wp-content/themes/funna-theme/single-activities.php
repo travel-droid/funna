@@ -2,7 +2,10 @@
 
 <?php if ( have_posts() ) : while ( have_posts() ) : the_post(); 
     // Fetching activity metadata
-    $hero_url  = get_post_meta(get_the_ID(), 'hero_image_url', true);
+    $hero_url  = funna_image_or_fallback(
+        get_post_meta(get_the_ID(), 'hero_image_url', true),
+        'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80'
+    );
     $duration  = get_post_meta(get_the_ID(), 'duration_hours', true);
     $cost      = get_post_meta(get_the_ID(), 'cash_cost_adult', true);
     $tips      = get_post_meta(get_the_ID(), 'insider_tips', true);
@@ -11,7 +14,7 @@
 ?>
 
 <article>
-    <section class="relative min-h-[60vh] md:min-h-[75vh] flex items-end pb-16 px-6 lg:px-8 bg-funna-navy overflow-hidden">
+    <section class="relative min-h-[60vh] md:min-h-[75vh] flex items-end pt-40 md:pt-44 pb-16 px-6 lg:px-8 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="<?php echo $hero_url; ?>" 
                  alt="<?php the_title(); ?>" 

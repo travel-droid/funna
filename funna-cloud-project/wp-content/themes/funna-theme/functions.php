@@ -78,8 +78,26 @@ function fix_funna_menu_spelling($items) {
 add_filter('wp_get_nav_menu_items', 'fix_funna_menu_spelling');
 
 /**
+ * THEME TEMPLATE HELPERS
+ */
+function funna_meta_bool($post_id, $key) {
+    return filter_var(get_post_meta($post_id, $key, true), FILTER_VALIDATE_BOOLEAN);
+}
+
+function funna_format_slug($slug) {
+    if (empty($slug) || !is_string($slug)) {
+        return '';
+    }
+    return ucwords(str_replace(array('-', '_'), ' ', $slug));
+}
+
+function funna_image_or_fallback($url, $fallback) {
+    return !empty($url) ? $url : $fallback;
+}
+
+/**
  * GLOBAL CAROUSEL HELPER (Enhanced)
- * Renders a horizontal-scroll carousel with smart logic for different CPTs.
+ * Renders a horizontal-scroll carousel with scroll-snap and prev/next controls.
  */
 function render_destination_carousel($post_type, $title, $subtitle, $city_name) {
     // Determine the correct meta key and value to filter by destination
@@ -99,53 +117,84 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
     }
 
     $query = new WP_Query(array(
-        'post_type' => $post_type,
+        'post_type'      => $post_type,
         'posts_per_page' => 8,
-        'meta_query' => array(
+        'meta_query'     => array(
             array('key' => $meta_key, 'value' => $meta_value, 'compare' => $compare)
         )
     ));
 
     if (!$query->have_posts()) return;
+
+    $carousel_id = function_exists('wp_unique_id') ? wp_unique_id('funna-carousel-') : 'funna-carousel-' . sanitize_html_class($post_type);
+    $fallback_img = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80';
+    if ($post_type === 'dining') {
+        $fallback_img = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80';
+    } elseif ($post_type === 'accommodations') {
+        $fallback_img = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
+    }
     ?>
-    <section class="reveal px-6 mb-32">
-        <div class="max-w-7xl mx-auto mb-10">
-            <span class="eyebrow uppercase tracking-widest text-funna-teal text-xs font-black"><?php echo str_replace('_', ' ', $post_type); ?></span>
-            <h2 class="text-4xl md:text-5xl font-black text-funna-navy font-heading mb-3"><?php echo $title; ?></h2>
-            <p class="text-gray-500 font-bold text-lg"><?php echo $subtitle; ?></p>
+    <section class="reveal px-6 mb-24">
+        <div class="max-w-7xl mx-auto mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div>
+                <span class="eyebrow"><?php echo esc_html(str_replace('_', ' ', $post_type)); ?></span>
+                <h2 class="text-4xl md:text-5xl font-black text-funna-navy font-heading mb-3"><?php echo esc_html($title); ?></h2>
+                <p class="text-gray-500 font-bold text-lg"><?php echo esc_html($subtitle); ?></p>
+            </div>
+
+            <div class="flex items-center gap-3 flex-shrink-0">
+                <button type="button"
+                        aria-label="Scroll <?php echo esc_attr($title); ?> left"
+                        onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', -1)"
+                        class="w-11 h-11 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-all shadow-sm flex items-center justify-center">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <button type="button"
+                        aria-label="Scroll <?php echo esc_attr($title); ?> right"
+                        onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', 1)"
+                        class="w-11 h-11 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-red hover:text-white hover:border-funna-red transition-all shadow-sm flex items-center justify-center">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
         </div>
 
         <div class="max-w-7xl mx-auto">
-            <div class="flex gap-8 overflow-x-auto pb-12 scrollbar-hide snap-x snap-mandatory">
-                <?php while ($query->have_posts()) : $query->the_post(); 
-                    $post_id = get_the_ID();
-                    $thumb = get_post_meta($post_id, 'hero_image_url', true);
+            <div id="<?php echo esc_attr($carousel_id); ?>" class="flex gap-6 md:gap-8 overflow-x-auto pb-8 scrollbar-hide snap-x snap-mandatory scroll-smooth">
+                <?php while ($query->have_posts()) : $query->the_post();
+                    $post_id  = get_the_ID();
+                    $thumb    = funna_image_or_fallback(get_post_meta($post_id, 'hero_image_url', true), $fallback_img);
                     $partners = get_post_meta($post_id, 'transfer_partners', true);
-                    
-                    // Dynamic Sub-labels based on Post Type
+
                     if ($post_type === 'accommodations') {
-                        $sub_label = 'From ' . get_post_meta($post_id, 'points_cost_low', true) . ' Pts';
+                        $pts = get_post_meta($post_id, 'points_cost_low', true);
+                        $sub_label = is_numeric($pts) ? 'From ' . number_format((float) $pts) . ' Pts' : 'Points Stay';
                     } elseif ($post_type === 'flight_routes') {
-                        $sub_label = get_post_meta($post_id, 'flight_duration_hours', true) . ' Hours';
+                        $hrs = get_post_meta($post_id, 'flight_duration_hours', true);
+                        $sub_label = !empty($hrs) ? $hrs . ' Hours' : 'Points Route';
+                    } elseif ($post_type === 'dining') {
+                        $price = get_post_meta($post_id, 'price_tier', true);
+                        $sub_label = !empty($price) ? $price . ' • Curated Table' : 'Verified Dining';
                     } else {
                         $sub_label = 'Verified Experience';
                     }
                 ?>
-                <div class="min-w-[320px] md:min-w-[420px] snap-start">
-                    <a href="<?php the_permalink(); ?>" class="group block bg-white rounded-[2.5rem] overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-500 border border-gray-100 h-full flex flex-col">
-                        <div class="h-64 overflow-hidden relative">
-                            <img src="<?php echo $thumb; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
-                            <div class="absolute top-6 left-6 bg-funna-navy/80 backdrop-blur-md px-4 py-2 rounded-full text-[10px] font-black text-white tracking-widest uppercase">
-                                <?php echo $sub_label; ?>
+                <div class="min-w-[290px] sm:min-w-[340px] md:min-w-[390px] max-w-[390px] flex-shrink-0 snap-start">
+                    <a href="<?php the_permalink(); ?>" class="group bg-white rounded-[2.5rem] overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-500 border border-gray-100 h-full flex flex-col">
+                        <div class="h-64 overflow-hidden relative bg-funna-navy">
+                            <img src="<?php echo esc_url($thumb); ?>"
+                                 alt="<?php echo esc_attr(get_the_title()); ?>"
+                                 class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
+                            <div class="absolute top-5 left-5 max-w-[calc(100%-2.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-widest uppercase shadow-md">
+                                <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
                             </div>
                         </div>
                         <div class="p-8 flex-grow flex flex-col">
-                            <h3 class="text-2xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-4 line-clamp-1"><?php the_title(); ?></h3>
-                            
-                            <?php if(!empty($partners) && is_array($partners)): ?>
+                            <h3 class="text-2xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-4 line-clamp-2"><?php the_title(); ?></h3>
+
+                            <?php if (!empty($partners) && is_array($partners)) : ?>
                                 <div class="flex flex-wrap gap-2 mb-6">
-                                    <?php foreach(array_slice($partners, 0, 3) as $p): ?>
-                                        <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2 py-1 rounded-md uppercase border border-funna-teal/10"><?php echo $p; ?></span>
+                                    <?php foreach (array_slice($partners, 0, 3) as $p) : ?>
+                                        <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2.5 py-1 rounded-md uppercase border border-funna-teal/15"><?php echo esc_html($p); ?></span>
                                     <?php endforeach; ?>
                                 </div>
                             <?php endif; ?>
@@ -170,22 +219,22 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
  */
 function funna_register_custom_post_types() {
     $post_types = array(
-        'accommodations' => 'Accommodation',
-        'dining'         => 'Dining',
-        'destinations'   => 'Destination',
-        'activities'     => 'Activity',
-        'airlines'       => 'Airline',
-        'flight_routes'  => 'Flight Route'
+        'accommodations' => array('singular' => 'Accommodation', 'plural' => 'Accommodations'),
+        'dining'         => array('singular' => 'Dining',        'plural' => 'Dining'),
+        'destinations'   => array('singular' => 'Destination',   'plural' => 'Destinations'),
+        'activities'     => array('singular' => 'Activity',      'plural' => 'Activities'),
+        'airlines'       => array('singular' => 'Airline',       'plural' => 'Airlines'),
+        'flight_routes'  => array('singular' => 'Flight Route',  'plural' => 'Flight Routes'),
     );
 
-    foreach ( $post_types as $slug => $singular ) {
+    foreach ( $post_types as $slug => $labels ) {
         register_post_type( $slug, array(
-            'labels'      => array( 'name' => $singular . 's', 'singular_name' => $singular ),
-            'public'      => true,
-            'has_archive' => true,
+            'labels'       => array( 'name' => $labels['plural'], 'singular_name' => $labels['singular'] ),
+            'public'       => true,
+            'has_archive'  => true,
             'show_in_rest' => true,
-            'supports'    => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
-            'menu_icon'   => 'dashicons-location',
+            'supports'     => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
+            'menu_icon'    => 'dashicons-location',
         ) );
     }
 }

@@ -16,23 +16,29 @@
         <?php 
         $i = 1; // Counter for staggered animation delays
         if ( have_posts() ) : while ( have_posts() ) : the_post(); 
-            $hero_url = get_post_meta(get_the_ID(), 'hero_image_url', true);
+            $hero_url = funna_image_or_fallback(
+                get_post_meta(get_the_ID(), 'hero_image_url', true),
+                'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80'
+            );
             $weather = get_post_meta(get_the_ID(), 'weather_vibe', true);
+            if (empty($weather)) {
+                $weather = 'Year-Round Escape';
+            }
             
             // Assigns staggered reveal classes (1, 2, or 3)
             $delay_class = "reveal-delay-" . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
-            <div class="group reveal <?php echo $delay_class; ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 transition-all duration-500 flex flex-col">
+            <div class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
                 
-                <div class="relative h-72 overflow-hidden">
-                    <img src="<?php echo $hero_url; ?>" 
+                <div class="relative h-72 overflow-hidden bg-funna-navy">
+                    <img src="<?php echo esc_url($hero_url); ?>" 
                          class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
-                         alt="<?php the_title(); ?>">
+                         alt="<?php echo esc_attr(get_the_title()); ?>">
                     
-                    <div class="absolute top-6 left-6 bg-white/20 backdrop-blur-md border border-white/30 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-brand shadow-lg">
+                    <div class="absolute top-6 left-6 max-w-[calc(100%-3rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-lg">
                         <span class="flex items-center gap-2">
-                            <i data-lucide="sun" class="w-3.5 h-3.5 text-funna-teal"></i>
-                            <?php echo $weather; ?>
+                            <i data-lucide="sun" class="w-3.5 h-3.5 text-funna-teal flex-shrink-0"></i>
+                            <span class="truncate"><?php echo esc_html($weather); ?></span>
                         </span>
                     </div>
                 </div>

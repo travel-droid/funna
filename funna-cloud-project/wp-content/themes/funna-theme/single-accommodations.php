@@ -2,9 +2,12 @@
 
 <?php if ( have_posts() ) : while ( have_posts() ) : the_post(); 
     // Fetching accommodation metadata
-    $hero_url     = get_post_meta(get_the_ID(), 'hero_image_url', true);
+    $hero_url     = funna_image_or_fallback(
+        get_post_meta(get_the_ID(), 'hero_image_url', true),
+        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80'
+    );
     $city         = get_post_meta(get_the_ID(), 'city', true);
-    $loyalty      = get_post_meta(get_the_ID(), 'loyalty_program_slug', true);
+    $loyalty      = funna_format_slug(get_post_meta(get_the_ID(), 'loyalty_program_slug', true));
     $tier         = get_post_meta(get_the_ID(), 'category_tier', true);
     $points_low   = get_post_meta(get_the_ID(), 'points_cost_low', true);
     $points_high  = get_post_meta(get_the_ID(), 'points_cost_high', true);
@@ -12,13 +15,13 @@
     $vibe         = get_post_meta(get_the_ID(), 'content_intro_vibe', true);
     
     // Boolean amenities for icon-based display
-    $has_lounge   = get_post_meta(get_the_ID(), 'has_club_lounge', true);
-    $has_spa      = get_post_meta(get_the_ID(), 'has_dedicated_spa', true);
-    $waives_fees  = get_post_meta(get_the_ID(), 'waives_resort_fees_on_award', true);
+    $has_lounge   = funna_meta_bool(get_the_ID(), 'has_club_lounge');
+    $has_spa      = funna_meta_bool(get_the_ID(), 'has_dedicated_spa');
+    $waives_fees  = funna_meta_bool(get_the_ID(), 'waives_resort_fees_on_award');
 ?>
 
 <article>
-    <section class="relative min-h-[60vh] md:min-h-[75vh] flex items-end pb-16 px-6 lg:px-8 bg-funna-navy overflow-hidden">
+    <section class="relative min-h-[60vh] md:min-h-[75vh] flex items-end pt-40 md:pt-44 pb-16 px-6 lg:px-8 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="<?php echo $hero_url; ?>" 
                  alt="<?php the_title(); ?>" 

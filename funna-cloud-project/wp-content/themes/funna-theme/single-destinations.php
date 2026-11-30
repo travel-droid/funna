@@ -5,7 +5,10 @@
     $dest_title = get_the_title();
     
     // Core Metadata from BigQuery
-    $hero_url    = get_post_meta($dest_id, 'hero_image_url', true);
+    $hero_url    = funna_image_or_fallback(
+        get_post_meta($dest_id, 'hero_image_url', true),
+        'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80'
+    );
     $weather     = get_post_meta($dest_id, 'weather_vibe', true);
     $currency    = get_post_meta($dest_id, 'currency_code', true);
     $vibe        = get_post_meta($dest_id, 'content_intro_vibe', true);
@@ -14,11 +17,11 @@
     
     // Dynamic Logistics
     $transfer_partners = get_post_meta($dest_id, 'transfer_partners', true); 
-    $visa_required     = get_post_meta($dest_id, 'visa_required_us_citizens', true);
+    $visa_required     = funna_meta_bool($dest_id, 'visa_required_us_citizens');
 ?>
 
 <article class="bg-funna-cream/30">
-    <section class="relative min-h-[60vh] md:min-h-[85vh] flex items-end pb-24 px-6 lg:px-8 bg-funna-navy overflow-hidden">
+    <section class="relative min-h-[65vh] md:min-h-[85vh] flex items-end pt-40 md:pt-44 pb-20 md:pb-24 px-6 lg:px-8 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="<?php echo $hero_url; ?>" alt="<?php echo $dest_title; ?>" class="w-full h-full object-cover opacity-70">
             <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/20 to-transparent"></div>
@@ -71,7 +74,7 @@
         </div>
 
         <div class="lg:col-span-4 space-y-12">
-            <div class="sticky top-32 space-y-10">
+            <div class="lg:sticky lg:top-28 space-y-10">
                 
                 <div class="bg-white rounded-[2.5rem] p-10 shadow-xl border border-gray-50 reveal">
                     <span class="eyebrow text-funna-red mb-4 block uppercase tracking-widest text-[10px] font-black">Points Strategy</span>

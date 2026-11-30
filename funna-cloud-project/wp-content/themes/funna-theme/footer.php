@@ -12,11 +12,11 @@
                     Navigating the world of premium travel through points strategy, luxury redemptions, and local discovery.
                 </p>
                 <div class="flex gap-4">
-                    <a href="#" class="w-10 h-10 bg-funna-cream flex items-center justify-center rounded-full text-funna-navy hover:bg-funna-red hover:text-white transition-all">
-                        <i data-lucide="instagram" class="w-5 h-5"></i>
+                    <a href="#" aria-label="Instagram" class="w-10 h-10 bg-funna-cream flex items-center justify-center rounded-full text-funna-navy hover:bg-funna-red hover:text-white transition-all">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
                     </a>
-                    <a href="#" class="w-10 h-10 bg-funna-cream flex items-center justify-center rounded-full text-funna-navy hover:bg-funna-red hover:text-white transition-all">
-                        <i data-lucide="twitter" class="w-5 h-5"></i>
+                    <a href="#" aria-label="X / Twitter" class="w-10 h-10 bg-funna-cream flex items-center justify-center rounded-full text-funna-navy hover:bg-funna-red hover:text-white transition-all">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"/></svg>
                     </a>
                 </div>
             </div>
@@ -25,7 +25,8 @@
                 <h4 class="text-xs font-black uppercase tracking-[0.2em] text-funna-navy">Explore</h4>
                 <ul class="space-y-4 text-sm font-bold text-gray-500 uppercase tracking-widest">
                     <li><a href="/destinations" class="hover:text-funna-teal transition-colors">Destinations</a></li>
-                    <li><a href="/accommodations" class="hover:text-funna-teal transition-colors">Dining & Stays</a></li>
+                    <li><a href="/accommodations" class="hover:text-funna-teal transition-colors">Points Stays</a></li>
+                    <li><a href="/dining" class="hover:text-funna-teal transition-colors">Dining</a></li>
                     <li><a href="/activities" class="hover:text-funna-teal transition-colors">Activities</a></li>
                 </ul>
             </div>

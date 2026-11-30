@@ -2,7 +2,7 @@
 
 <main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-32">
     
-    <header class="mb-16 max-w-3xl">
+    <header class="mb-16 max-w-3xl reveal">
         <span class="eyebrow">Experience More</span>
         <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-6 font-heading leading-tight">
             Things to Do
@@ -13,21 +13,26 @@
     </header>
     
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
-        <?php if ( have_posts() ) : while ( have_posts() ) : the_post(); 
-            $hero = get_post_meta(get_the_ID(), 'hero_image_url', true);
+        <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post(); 
+            $hero = funna_image_or_fallback(
+                get_post_meta(get_the_ID(), 'hero_image_url', true),
+                'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80'
+            );
             $intensity = get_post_meta(get_the_ID(), 'intensity_level', true);
+            $intensity_label = !empty($intensity) ? $intensity . ' Intensity' : 'Verified Experience';
+            $delay_class = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
-            <div class="group bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 transition-all duration-500 flex flex-col">
+            <div class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
                 
-                <div class="relative h-72 overflow-hidden">
-                    <img src="<?php echo $hero; ?>" 
+                <div class="relative h-72 overflow-hidden bg-funna-navy">
+                    <img src="<?php echo esc_url($hero); ?>" 
                          class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
-                         alt="<?php the_title(); ?>">
+                         alt="<?php echo esc_attr(get_the_title()); ?>">
                     
-                    <div class="absolute top-6 left-6 bg-white/20 backdrop-blur-md border border-white/30 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-brand shadow-lg">
+                    <div class="absolute top-6 left-6 max-w-[calc(100%-3rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-lg">
                         <span class="flex items-center gap-2">
-                            <i data-lucide="zap" class="w-3.5 h-3.5 text-funna-teal"></i>
-                            <?php echo $intensity; ?> Intensity
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-funna-teal flex-shrink-0"></i>
+                            <span class="truncate"><?php echo esc_html($intensity_label); ?></span>
                         </span>
                     </div>
                 </div>
@@ -46,7 +51,7 @@
                     </div>
                 </div>
             </div>
-        <?php endwhile; endif; ?>
+        <?php $i++; endwhile; endif; ?>
     </div>
 </main>
 
