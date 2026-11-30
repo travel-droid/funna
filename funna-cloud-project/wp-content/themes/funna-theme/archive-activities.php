@@ -2,7 +2,7 @@
 
 <main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-32">
     
-    <header class="mb-16 max-w-3xl reveal">
+    <header class="mb-12 max-w-3xl reveal">
         <span class="eyebrow">Experience More</span>
         <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-6 font-heading leading-tight">
             Things to Do
@@ -11,18 +11,85 @@
             From hidden local gems to iconic bucket-list adventures, discover the best activities for your next journey.
         </p>
     </header>
+
+    <?php
+    $total_posts   = ! empty( $GLOBALS['wp_query']->posts ) ? count( $GLOBALS['wp_query']->posts ) : 0;
+    $pill_base     = 'px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-wider border transition-all cursor-pointer';
+    $pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+    $pill_active   = 'bg-funna-red text-white border-funna-red shadow-md shadow-funna-red/20';
+    ?>
+
+    <section data-filter-bar class="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-6 md:p-8 mb-12 space-y-6 reveal">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+            <div class="flex items-center gap-2.5 text-funna-navy">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-funna-teal"></i>
+                <span class="text-xs font-black uppercase tracking-[0.2em]">Filter Activities</span>
+            </div>
+            <span data-filter-count class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy bg-funna-cream px-4 py-1.5 rounded-full">
+                Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
+            </span>
+        </div>
+
+        <div class="flex flex-col lg:flex-row lg:items-center gap-6 justify-between">
+            <div class="space-y-2">
+                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Intensity</span>
+                <div class="flex flex-wrap gap-2" data-filter-group="intensity">
+                    <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">All Intensities</button>
+                    <button type="button" data-filter-value="low" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Low</button>
+                    <button type="button" data-filter-value="medium" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Medium</button>
+                    <button type="button" data-filter-value="high" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">High</button>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Duration</span>
+                <div class="flex flex-wrap gap-2" data-filter-group="duration">
+                    <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">Any Duration</button>
+                    <button type="button" data-filter-value="under-3" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Under 3 hrs</button>
+                    <button type="button" data-filter-value="3-plus" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">3+ hrs</button>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Accessibility</span>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-filter-toggle="stroller" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1.5">
+                        <i data-lucide="baby" class="w-3.5 h-3.5"></i>
+                        Stroller-Friendly
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
     
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
+    <div data-filter-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
         <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post(); 
+            $pid  = get_the_ID();
             $hero = funna_image_or_fallback(
-                get_post_meta(get_the_ID(), 'hero_image_url', true),
+                get_post_meta($pid, 'hero_image_url', true),
                 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80'
             );
-            $intensity = get_post_meta(get_the_ID(), 'intensity_level', true);
+            $intensity       = (string) get_post_meta($pid, 'intensity_level', true);
+            $intensity_lower = strtolower($intensity);
+            if (strpos($intensity_lower, 'high') !== false) {
+                $intensity_norm = 'high';
+            } elseif (strpos($intensity_lower, 'medium') !== false) {
+                $intensity_norm = 'medium';
+            } elseif (strpos($intensity_lower, 'low') !== false) {
+                $intensity_norm = 'low';
+            } else {
+                $intensity_norm = '';
+            }
+            $stroller        = funna_meta_bool($pid, 'is_stroller_friendly');
+            $duration        = get_post_meta($pid, 'duration_hours', true);
             $intensity_label = !empty($intensity) ? $intensity . ' Intensity' : 'Verified Experience';
-            $delay_class = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
+            $delay_class     = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
-            <div class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
+            <div data-filter-card
+                 data-intensity="<?php echo esc_attr($intensity_norm); ?>"
+                 data-stroller="<?php echo $stroller ? 'true' : 'false'; ?>"
+                 data-duration="<?php echo esc_attr(is_numeric($duration) ? $duration : ''); ?>"
+                 class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
                 
                 <div class="relative h-72 overflow-hidden bg-funna-navy">
                     <img src="<?php echo esc_url($hero); ?>" 
@@ -52,6 +119,17 @@
                 </div>
             </div>
         <?php $i++; endwhile; endif; ?>
+    </div>
+
+    <div data-filter-empty class="hidden bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-12 text-center mt-8">
+        <div class="w-14 h-14 mx-auto mb-5 rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">
+            <i data-lucide="search-x" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-2xl font-black text-funna-navy font-heading mb-2">No Activities Match Your Filters</h3>
+        <p class="text-gray-500 mb-6">Try adjusting the intensity, duration, or stroller-friendly filter.</p>
+        <button type="button" data-filter-reset class="px-8 py-3 bg-funna-red text-white text-[11px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
+            Reset Filters
+        </button>
     </div>
 </main>
 

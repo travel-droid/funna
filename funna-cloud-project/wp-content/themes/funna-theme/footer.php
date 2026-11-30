@@ -90,8 +90,137 @@
 
 <?php wp_footer(); ?>
 <script>
-    // Ensure Lucide icons render globally
-    lucide.createIcons();
+    if (window.lucide) {
+        lucide.createIcons();
+    }
+
+    (function () {
+        const bar = document.querySelector('[data-filter-bar]');
+        const grid = document.querySelector('[data-filter-grid]');
+        if (!bar || !grid) return;
+
+        const cards = Array.from(grid.querySelectorAll('[data-filter-card]'));
+        const counter = bar.querySelector('[data-filter-count]');
+        const emptyState = document.querySelector('[data-filter-empty]');
+        const resetButtons = document.querySelectorAll('[data-filter-reset]');
+
+        const ACTIVE_CLASSES = ['bg-funna-red', 'text-white', 'border-funna-red', 'shadow-md', 'shadow-funna-red/20'];
+        const INACTIVE_CLASSES = ['bg-funna-cream', 'text-funna-navy', 'border-funna-navy/10', 'hover:border-funna-teal', 'hover:text-funna-teal'];
+
+        const groupState = {};
+        const toggleState = {};
+
+        bar.querySelectorAll('[data-filter-group]').forEach((group) => {
+            groupState[group.dataset.filterGroup] = 'all';
+        });
+        bar.querySelectorAll('[data-filter-toggle]').forEach((btn) => {
+            toggleState[btn.dataset.filterToggle] = false;
+        });
+
+        function setPillVisual(btn, isActive) {
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            if (isActive) {
+                btn.classList.remove(...INACTIVE_CLASSES);
+                btn.classList.add(...ACTIVE_CLASSES);
+            } else {
+                btn.classList.remove(...ACTIVE_CLASSES);
+                btn.classList.add(...INACTIVE_CLASSES);
+            }
+        }
+
+        function cardMatches(card) {
+            if (groupState.loyalty && groupState.loyalty !== 'all') {
+                if ((card.dataset.loyalty || '') !== groupState.loyalty) return false;
+            }
+            if (groupState.points && groupState.points !== 'all') {
+                const pts = parseFloat(card.dataset.pointsLow);
+                if (Number.isNaN(pts)) return false;
+                if (groupState.points === 'under-30k' && !(pts < 30000)) return false;
+                if (groupState.points === '30k-45k' && !(pts >= 30000 && pts <= 45000)) return false;
+                if (groupState.points === '45k-plus' && !(pts > 45000)) return false;
+            }
+            if (toggleState['fees-waived'] && card.dataset.feesWaived !== 'true') return false;
+
+            if (groupState.price && groupState.price !== 'all') {
+                if ((card.dataset.price || '') !== groupState.price) return false;
+            }
+            if (toggleState.family && card.dataset.family !== 'true') return false;
+            if (toggleState['kids-menu'] && card.dataset.kidsMenu !== 'true') return false;
+
+            if (groupState.intensity && groupState.intensity !== 'all') {
+                if ((card.dataset.intensity || '') !== groupState.intensity) return false;
+            }
+            if (groupState.duration && groupState.duration !== 'all') {
+                const dur = parseFloat(card.dataset.duration);
+                if (Number.isNaN(dur)) return false;
+                if (groupState.duration === 'under-3' && !(dur < 3)) return false;
+                if (groupState.duration === '3-plus' && !(dur >= 3)) return false;
+            }
+            if (toggleState.stroller && card.dataset.stroller !== 'true') return false;
+
+            return true;
+        }
+
+        function applyFilters() {
+            let visible = 0;
+            cards.forEach((card) => {
+                if (cardMatches(card)) {
+                    card.classList.remove('hidden');
+                    if (card.classList.contains('reveal')) {
+                        card.classList.add('is-visible', 'active');
+                    }
+                    visible += 1;
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+
+            if (counter) {
+                counter.textContent = `Showing ${visible} of ${cards.length}`;
+            }
+            if (emptyState) {
+                emptyState.classList.toggle('hidden', visible > 0 || cards.length === 0);
+            }
+        }
+
+        bar.querySelectorAll('[data-filter-group]').forEach((group) => {
+            const key = group.dataset.filterGroup;
+            const buttons = Array.from(group.querySelectorAll('[data-filter-value]'));
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    groupState[key] = btn.dataset.filterValue;
+                    buttons.forEach((b) => setPillVisual(b, b === btn));
+                    applyFilters();
+                });
+            });
+        });
+
+        bar.querySelectorAll('[data-filter-toggle]').forEach((btn) => {
+            const key = btn.dataset.filterToggle;
+            btn.addEventListener('click', () => {
+                toggleState[key] = !toggleState[key];
+                setPillVisual(btn, toggleState[key]);
+                applyFilters();
+            });
+        });
+
+        resetButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                Object.keys(groupState).forEach((key) => { groupState[key] = 'all'; });
+                Object.keys(toggleState).forEach((key) => { toggleState[key] = false; });
+
+                bar.querySelectorAll('[data-filter-group]').forEach((group) => {
+                    group.querySelectorAll('[data-filter-value]').forEach((pill) => {
+                        setPillVisual(pill, pill.dataset.filterValue === 'all');
+                    });
+                });
+                bar.querySelectorAll('[data-filter-toggle]').forEach((pill) => {
+                    setPillVisual(pill, false);
+                });
+                applyFilters();
+            });
+        });
+    })();
 </script>
 </body>
 </html>

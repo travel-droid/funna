@@ -39,7 +39,8 @@
             transform: translateY(18px);
             transition: opacity 0.6s ease-out, transform 0.6s ease-out;
         }
-        .reveal.is-visible {
+        .reveal.is-visible,
+        .reveal.active {
             opacity: 1;
             transform: translateY(0);
         }

@@ -2,7 +2,7 @@
 
 <main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-32">
     
-    <header class="mb-16 max-w-3xl reveal">
+    <header class="mb-12 max-w-3xl reveal">
         <span class="eyebrow">The Portfolio</span>
         <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-6 font-heading leading-tight">
             Luxury Stays on Points
@@ -11,23 +11,94 @@
             Maximize your value with our curated list of high-tier properties and elite-status sweet spots.
         </p>
     </header>
+
+    <?php
+    $loyalty_options = array();
+    $total_posts     = 0;
+    if ( ! empty( $GLOBALS['wp_query']->posts ) ) {
+        $total_posts = count( $GLOBALS['wp_query']->posts );
+        foreach ( $GLOBALS['wp_query']->posts as $p ) {
+            $slug = get_post_meta( $p->ID, 'loyalty_program_slug', true );
+            if ( ! empty( $slug ) && ! isset( $loyalty_options[ $slug ] ) ) {
+                $loyalty_options[ $slug ] = funna_format_slug( $slug );
+            }
+        }
+        asort( $loyalty_options );
+    }
+    $pill_base     = 'px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-wider border transition-all cursor-pointer';
+    $pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+    $pill_active   = 'bg-funna-red text-white border-funna-red shadow-md shadow-funna-red/20';
+    ?>
+
+    <section data-filter-bar class="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-6 md:p-8 mb-12 space-y-6 reveal">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
+            <div class="flex items-center gap-2.5 text-funna-navy">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-funna-teal"></i>
+                <span class="text-xs font-black uppercase tracking-[0.2em]">Filter Stays</span>
+            </div>
+            <span data-filter-count class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy bg-funna-cream px-4 py-1.5 rounded-full">
+                Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
+            </span>
+        </div>
+
+        <div class="flex flex-col lg:flex-row lg:items-center gap-6 justify-between">
+            <?php if ( ! empty( $loyalty_options ) ) : ?>
+                <div class="space-y-2">
+                    <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Loyalty Program</span>
+                    <div class="flex flex-wrap gap-2" data-filter-group="loyalty">
+                        <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">All Programs</button>
+                        <?php foreach ( $loyalty_options as $slug => $label ) : ?>
+                            <button type="button" data-filter-value="<?php echo esc_attr( $slug ); ?>" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>"><?php echo esc_html( $label ); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <div class="space-y-2">
+                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Points / Night</span>
+                <div class="flex flex-wrap gap-2" data-filter-group="points">
+                    <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">All Points</button>
+                    <button type="button" data-filter-value="under-30k" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Under 30k pts</button>
+                    <button type="button" data-filter-value="30k-45k" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">30k–45k pts</button>
+                    <button type="button" data-filter-value="45k-plus" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">45k+ pts</button>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Award Perks</span>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" data-filter-toggle="fees-waived" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1.5">
+                        <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                        Resort Fees Waived
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
     
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
+    <div data-filter-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
         <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post(); 
             // Fetch BigQuery Meta
-            $points_low = get_post_meta(get_the_ID(), 'points_cost_low', true);
-            $hero_url   = funna_image_or_fallback(
-                get_post_meta(get_the_ID(), 'hero_image_url', true),
+            $pid          = get_the_ID();
+            $points_low   = get_post_meta($pid, 'points_cost_low', true);
+            $loyalty_slug = (string) get_post_meta($pid, 'loyalty_program_slug', true);
+            $fees_waived  = funna_meta_bool($pid, 'waives_resort_fees_on_award');
+            $hero_url     = funna_image_or_fallback(
+                get_post_meta($pid, 'hero_image_url', true),
                 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80'
             );
-            $loyalty    = funna_format_slug(get_post_meta(get_the_ID(), 'loyalty_program_slug', true));
+            $loyalty      = funna_format_slug($loyalty_slug);
             if (empty($loyalty)) {
                 $loyalty = 'Points Partner';
             }
-            $pts_text   = is_numeric($points_low) ? 'From ' . number_format((float) $points_low) . ' Points / Night' : 'Award Rates Available';
+            $pts_text    = is_numeric($points_low) ? 'From ' . number_format((float) $points_low) . ' Points / Night' : 'Award Rates Available';
             $delay_class = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
-            <div class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
+            <div data-filter-card
+                 data-loyalty="<?php echo esc_attr($loyalty_slug); ?>"
+                 data-points-low="<?php echo esc_attr(is_numeric($points_low) ? $points_low : ''); ?>"
+                 data-fees-waived="<?php echo $fees_waived ? 'true' : 'false'; ?>"
+                 class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
                 
                 <div class="relative h-72 overflow-hidden bg-funna-navy">
                     <img src="<?php echo esc_url($hero_url); ?>" 
@@ -61,6 +132,17 @@
                 </div>
             </div>
         <?php $i++; endwhile; endif; ?>
+    </div>
+
+    <div data-filter-empty class="hidden bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-12 text-center mt-8">
+        <div class="w-14 h-14 mx-auto mb-5 rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">
+            <i data-lucide="search-x" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-2xl font-black text-funna-navy font-heading mb-2">No Stays Match Your Filters</h3>
+        <p class="text-gray-500 mb-6">Try broadening your loyalty program, points tier, or award perk selection.</p>
+        <button type="button" data-filter-reset class="px-8 py-3 bg-funna-red text-white text-[11px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
+            Reset Filters
+        </button>
     </div>
 </main>
 
