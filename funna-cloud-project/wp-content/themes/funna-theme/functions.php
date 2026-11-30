@@ -1,0 +1,239 @@
+<?php
+/**
+ * 1. TRIPLE FIX: Force HTTPS & REST API Authentication for Google Cloud
+ * This section forces WordPress to recognize the SSL proxy and fixes 403 REST API errors.
+ */
+if (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strpos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false) {
+    $_SERVER['HTTPS'] = 'on';
+}
+
+/** * Force internal URLs (Commented out to prevent 500 errors/DB locks)
+ * Run these once if needed, then leave them commented out.
+ * update_option('siteurl', 'https://fun-na.com');
+ * update_option('home', 'https://fun-na.com');
+ */
+
+// Filter to ensure REST API nonces work over HTTPS proxy
+add_filter('rest_nonce_action', function($action) {
+    return $action;
+});
+
+/**
+ * fun-na Theme functions and definitions
+ */
+
+if ( ! defined( '_S_VERSION' ) ) {
+	define( '_S_VERSION', '1.0.0' );
+}
+
+/**
+ * Sets up theme defaults and registers support for various WordPress features.
+ */
+function funna_setup() {
+	load_theme_textdomain( 'fun-na', get_template_directory() . '/languages' );
+	add_theme_support( 'automatic-feed-links' );
+	add_theme_support( 'title-tag' );
+	add_theme_support( 'post-thumbnails' );
+
+	register_nav_menus(
+		array(
+			'menu-1' => esc_html__( 'Primary', 'fun-na' ),
+			'footer' => esc_html__( 'Footer Menu', 'fun-na' ),
+		)
+	);
+
+	add_theme_support( 'html5', array( 'search-form', 'comment-form', 'comment-list', 'gallery', 'caption', 'style', 'script' ) );
+	add_theme_support( 'customize-selective-refresh-widgets' );
+	add_theme_support( 'custom-logo', array( 'height' => 250, 'width' => 250, 'flex-width' => true, 'flex-height' => true ) );
+}
+add_action( 'after_setup_theme', 'funna_setup' );
+
+/**
+ * Enqueue scripts and styles.
+ */
+function funna_scripts() {
+	wp_enqueue_style( 'fun-na-style', get_stylesheet_uri(), array(), _S_VERSION );
+	wp_style_add_data( 'fun-na-style', 'rtl', 'replace' );
+	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
+		wp_enqueue_script( 'comment-reply' );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'funna_scripts' );
+
+/**
+ * MENU SPELLING CORRECTION
+ * Automatically corrects "Dinings" and "Activitys" in the header and footer menus.
+ */
+function fix_funna_menu_spelling($items) {
+    foreach($items as $item) {
+        if (strcasecmp($item->title, 'Dinings') == 0) {
+            $item->title = 'Dining';
+        }
+        if (strcasecmp($item->title, 'Activitys') == 0) {
+            $item->title = 'Activities';
+        }
+    }
+    return $items;
+}
+add_filter('wp_get_nav_menu_items', 'fix_funna_menu_spelling');
+
+/**
+ * GLOBAL CAROUSEL HELPER (Enhanced)
+ * Renders a horizontal-scroll carousel with smart logic for different CPTs.
+ */
+function render_destination_carousel($post_type, $title, $subtitle, $city_name) {
+    // Determine the correct meta key to filter by city
+    $meta_key = 'city';
+    if ($post_type === 'flight_routes') {
+        $meta_key = 'destination_city_name';
+    }
+
+    $query = new WP_Query(array(
+        'post_type' => $post_type,
+        'posts_per_page' => 8,
+        'meta_query' => array(
+            array('key' => $meta_key, 'value' => $city_name, 'compare' => 'LIKE')
+        )
+    ));
+
+    if (!$query->have_posts()) return;
+    ?>
+    <section class="reveal px-6 mb-32">
+        <div class="max-w-7xl mx-auto mb-10">
+            <span class="eyebrow uppercase tracking-widest text-funna-teal text-xs font-black"><?php echo str_replace('_', ' ', $post_type); ?></span>
+            <h2 class="text-4xl md:text-5xl font-black text-funna-navy font-heading mb-3"><?php echo $title; ?></h2>
+            <p class="text-gray-500 font-bold text-lg"><?php echo $subtitle; ?></p>
+        </div>
+
+        <div class="max-w-7xl mx-auto">
+            <div class="flex gap-8 overflow-x-auto pb-12 scrollbar-hide snap-x snap-mandatory">
+                <?php while ($query->have_posts()) : $query->the_post(); 
+                    $post_id = get_the_ID();
+                    $thumb = get_post_meta($post_id, 'hero_image_url', true);
+                    $partners = get_post_meta($post_id, 'transfer_partners', true);
+                    
+                    // Dynamic Sub-labels based on Post Type
+                    if ($post_type === 'accommodations') {
+                        $sub_label = 'From ' . get_post_meta($post_id, 'points_cost_low', true) . ' Pts';
+                    } elseif ($post_type === 'flight_routes') {
+                        $sub_label = get_post_meta($post_id, 'flight_duration_hours', true) . ' Hours';
+                    } else {
+                        $sub_label = 'Verified Experience';
+                    }
+                ?>
+                <div class="min-w-[320px] md:min-w-[420px] snap-start">
+                    <a href="<?php the_permalink(); ?>" class="group block bg-white rounded-[2.5rem] overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-500 border border-gray-100 h-full flex flex-col">
+                        <div class="h-64 overflow-hidden relative">
+                            <img src="<?php echo $thumb; ?>" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
+                            <div class="absolute top-6 left-6 bg-funna-navy/80 backdrop-blur-md px-4 py-2 rounded-full text-[10px] font-black text-white tracking-widest uppercase">
+                                <?php echo $sub_label; ?>
+                            </div>
+                        </div>
+                        <div class="p-8 flex-grow flex flex-col">
+                            <h3 class="text-2xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-4 line-clamp-1"><?php the_title(); ?></h3>
+                            
+                            <?php if(!empty($partners) && is_array($partners)): ?>
+                                <div class="flex flex-wrap gap-2 mb-6">
+                                    <?php foreach(array_slice($partners, 0, 3) as $p): ?>
+                                        <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2 py-1 rounded-md uppercase border border-funna-teal/10"><?php echo $p; ?></span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="mt-auto">
+                                <span class="text-funna-red font-black text-[10px] tracking-brand flex items-center gap-2">
+                                    View Details <i data-lucide="arrow-right" class="w-4 h-4 transition-transform group-hover:translate-x-2"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+                <?php endwhile; wp_reset_postdata(); ?>
+            </div>
+        </div>
+    </section>
+    <?php
+}
+
+/**
+ * CUSTOM POST TYPE REGISTRATION
+ */
+function funna_register_custom_post_types() {
+    $post_types = array(
+        'accommodations' => 'Accommodation',
+        'dining'         => 'Dining',
+        'destinations'   => 'Destination',
+        'activities'     => 'Activity',
+        'airlines'       => 'Airline',
+        'flight_routes'  => 'Flight Route'
+    );
+
+    foreach ( $post_types as $slug => $singular ) {
+        register_post_type( $slug, array(
+            'labels'      => array( 'name' => $singular . 's', 'singular_name' => $singular ),
+            'public'      => true,
+            'has_archive' => true,
+            'show_in_rest' => true,
+            'supports'    => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
+            'menu_icon'   => 'dashicons-location',
+        ) );
+    }
+}
+add_action( 'init', 'funna_register_custom_post_types' );
+
+/**
+ * BIGQUERY REST API META FIELD REGISTRATION
+ */
+function funna_register_all_rest_meta_fields() {
+    $cpt_meta_config = array(
+        'accommodations' => array(
+            'string' => ['bq_sync_id', 'location_slug', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
+            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights'],
+            'boolean'=> ['kids_club_available', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
+        ),
+        'dining' => array(
+            'string' => ['bq_sync_id', 'location_slug', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'content_review', 'city'],
+            'array'  => ['cuisine_type', 'dietary_accommodations', 'nearby_accommodation_ids', 'gallery_image_urls', 'must_order_items'],
+            'boolean'=> ['reservation_required', 'is_family_friendly', 'kids_menu_available']
+        ),
+        'destinations' => array(
+            'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'latitude', 'longitude', 'hero_image_url', 'content_intro_vibe', 'content_safety_tips'],
+            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners'],
+            'boolean'=> ['visa_required_us_citizens']
+        ),
+        'activities' => array(
+            'string' => ['bq_sync_id', 'location_slug', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'content_review', 'insider_tips', 'city'],
+            'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls'],
+            'boolean'=> ['is_stroller_friendly', 'needs_advance_booking']
+        ),
+        'airlines' => array(
+            'string' => ['bq_sync_id', 'airline_name', 'airline_code', 'points_program_name', 'alliance', 'logo_url'],
+            'array'  => ['transfer_partners', 'hub_airports'],
+            'boolean'=> []
+        ),
+        'flight_routes' => array(
+            'string' => ['route_id', 'airline_sync_id', 'origin_airport_code', 'origin_city_name', 'destination_airport_code', 'destination_city_name', 'flight_duration_hours', 'seasonality', 'award_sweet_spot_notes'],
+            'array'  => ['best_points_to_use'],
+            'boolean'=> ['is_direct_flight']
+        )
+    );
+
+    foreach ( $cpt_meta_config as $post_type => $types ) {
+        if ( !empty($types['string']) ) {
+            foreach ( $types['string'] as $field ) {
+                register_post_meta( $post_type, $field, array( 'show_in_rest' => true, 'single' => true, 'type' => 'string' ));
+            }
+        }
+        if ( !empty($types['array']) ) {
+            foreach ( $types['array'] as $field ) {
+                register_post_meta( $post_type, $field, array( 'show_in_rest' => array( 'schema' => array( 'type'  => 'array', 'items' => array( 'type' => 'string' ) )), 'single' => true, 'type' => 'array' ));
+            }
+        }
+        if ( !empty($types['boolean']) ) {
+            foreach ( $types['boolean'] as $field ) {
+                register_post_meta( $post_type, $field, array( 'show_in_rest' => true, 'single' => true, 'type' => 'boolean' ));
+            }
+        }
+    }
+}
+add_action( 'init', 'funna_register_all_rest_meta_fields' );

@@ -1,0 +1,17 @@
+n_bqM9~1k_[{Tx`L
+
+
+
+
+Cloud SQL logo
+Experience Cloud SQL at no cost for 30 days
+Database Engine
+MySQL
+Instance ID 
+funna-db
+Use lowercase letters, numbers, and hyphens. Start with a letter.
+Password 
+n_bqM9~1k_[{Tx`L
+Set a password for the root user. Learn more 
+Region
+us-central1 (Iowa)
