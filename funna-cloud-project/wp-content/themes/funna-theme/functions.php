@@ -103,7 +103,7 @@ function funna_render_photo_credit($post_id) {
     $credit_url   = get_post_meta($post_id, 'photo_credit_url', true);
     $unsplash_url = 'https://unsplash.com/?utm_source=fun_na&utm_medium=referral';
     ?>
-    <div class="absolute bottom-4 right-6 z-20 text-[11px] text-white/80 bg-funna-navy/65 backdrop-blur-sm px-3.5 py-1 rounded-full border border-white/15">
+    <div class="absolute bottom-3 right-4 z-20 text-[10px] text-white/80 bg-funna-navy/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-white/15">
         Photo by
         <?php if (!empty($credit_url)) : ?>
             <a href="<?php echo esc_url($credit_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors"><?php echo esc_html($credit_name); ?></a>
@@ -154,32 +154,32 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         $fallback_img = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
     }
     ?>
-    <section class="reveal px-6 mb-24">
-        <div class="max-w-7xl mx-auto mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+    <section class="reveal px-6 mb-10">
+        <div class="max-w-7xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
                 <span class="eyebrow"><?php echo esc_html(str_replace('_', ' ', $post_type)); ?></span>
-                <h2 class="text-4xl md:text-5xl font-black text-funna-navy font-heading mb-3"><?php echo esc_html($title); ?></h2>
-                <p class="text-gray-500 font-bold text-lg"><?php echo esc_html($subtitle); ?></p>
+                <h2 class="text-2xl md:text-3xl font-black text-funna-navy font-heading leading-tight"><?php echo esc_html($title); ?></h2>
+                <p class="text-gray-500 font-semibold text-sm"><?php echo esc_html($subtitle); ?></p>
             </div>
 
-            <div class="flex items-center gap-3 flex-shrink-0">
+            <div class="flex items-center gap-2 flex-shrink-0">
                 <button type="button"
                         aria-label="Scroll <?php echo esc_attr($title); ?> left"
                         onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', -1)"
-                        class="w-11 h-11 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-all shadow-sm flex items-center justify-center">
-                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        class="w-9 h-9 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-all shadow-sm flex items-center justify-center">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
                 </button>
                 <button type="button"
                         aria-label="Scroll <?php echo esc_attr($title); ?> right"
                         onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', 1)"
-                        class="w-11 h-11 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-red hover:text-white hover:border-funna-red transition-all shadow-sm flex items-center justify-center">
-                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                        class="w-9 h-9 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-red hover:text-white hover:border-funna-red transition-all shadow-sm flex items-center justify-center">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
             </div>
         </div>
 
         <div class="max-w-7xl mx-auto">
-            <div id="<?php echo esc_attr($carousel_id); ?>" class="flex gap-6 md:gap-8 overflow-x-auto pb-8 scrollbar-hide snap-x snap-mandatory scroll-smooth">
+            <div id="<?php echo esc_attr($carousel_id); ?>" class="flex gap-4 md:gap-5 overflow-x-auto pb-3 scrollbar-hide snap-x snap-mandatory scroll-smooth">
                 <?php while ($query->have_posts()) : $query->the_post();
                     $post_id  = get_the_ID();
                     $thumb    = funna_image_or_fallback(get_post_meta($post_id, 'hero_image_url', true), $fallback_img);
@@ -198,30 +198,30 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                         $sub_label = 'Verified Experience';
                     }
                 ?>
-                <div class="min-w-[290px] sm:min-w-[340px] md:min-w-[390px] max-w-[390px] flex-shrink-0 snap-start">
-                    <a href="<?php the_permalink(); ?>" class="group bg-white rounded-[2.5rem] overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-500 border border-gray-100 h-full flex flex-col">
-                        <div class="h-64 overflow-hidden relative bg-funna-navy">
+                <div class="min-w-[255px] sm:min-w-[285px] md:min-w-[310px] max-w-[310px] flex-shrink-0 snap-start">
+                    <a href="<?php the_permalink(); ?>" class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
+                        <div class="h-44 overflow-hidden relative bg-funna-navy">
                             <img src="<?php echo esc_url($thumb); ?>"
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
-                                 class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
-                            <div class="absolute top-5 left-5 max-w-[calc(100%-2.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-widest uppercase shadow-md">
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                            <div class="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                                 <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
                             </div>
                         </div>
-                        <div class="p-8 flex-grow flex flex-col">
-                            <h3 class="text-2xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-4 line-clamp-2"><?php the_title(); ?></h3>
+                        <div class="p-4 md:p-5 flex-grow flex flex-col">
+                            <h3 class="text-lg md:text-xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-2.5 line-clamp-2 leading-snug"><?php the_title(); ?></h3>
 
                             <?php if (!empty($partners) && is_array($partners)) : ?>
-                                <div class="flex flex-wrap gap-2 mb-6">
+                                <div class="flex flex-wrap gap-1.5 mb-3">
                                     <?php foreach (array_slice($partners, 0, 3) as $p) : ?>
-                                        <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2.5 py-1 rounded-md uppercase border border-funna-teal/15"><?php echo esc_html($p); ?></span>
+                                        <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2 py-0.5 rounded uppercase border border-funna-teal/15"><?php echo esc_html($p); ?></span>
                                     <?php endforeach; ?>
                                 </div>
                             <?php endif; ?>
 
-                            <div class="mt-auto">
-                                <span class="text-funna-red font-black text-[10px] tracking-brand flex items-center gap-2">
-                                    View Details <i data-lucide="arrow-right" class="w-4 h-4 transition-transform group-hover:translate-x-2"></i>
+                            <div class="mt-auto pt-1">
+                                <span class="text-funna-red font-black text-[10px] tracking-brand flex items-center gap-1.5">
+                                    View Details <i data-lucide="arrow-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1"></i>
                                 </span>
                             </div>
                         </div>

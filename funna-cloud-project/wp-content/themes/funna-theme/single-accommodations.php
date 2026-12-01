@@ -1,122 +1,161 @@
 <?php get_header(); ?>
 
-<?php if ( have_posts() ) : while ( have_posts() ) : the_post(); 
-    // Fetching accommodation metadata
-    $hero_url     = funna_image_or_fallback(
-        get_post_meta(get_the_ID(), 'hero_image_url', true),
+<?php if ( have_posts() ) : while ( have_posts() ) : the_post();
+    $pid = get_the_ID();
+    $hero_url = funna_image_or_fallback(
+        get_post_meta($pid, 'hero_image_url', true),
         'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80'
     );
-    $city         = get_post_meta(get_the_ID(), 'city', true);
-    $loyalty      = funna_format_slug(get_post_meta(get_the_ID(), 'loyalty_program_slug', true));
-    $tier         = get_post_meta(get_the_ID(), 'category_tier', true);
-    $points_low   = get_post_meta(get_the_ID(), 'points_cost_low', true);
-    $points_high  = get_post_meta(get_the_ID(), 'points_cost_high', true);
-    $perks        = get_post_meta(get_the_ID(), 'elite_status_perks', true);
-    $vibe         = get_post_meta(get_the_ID(), 'content_intro_vibe', true);
-    
-    // Boolean amenities for icon-based display
-    $has_lounge   = funna_meta_bool(get_the_ID(), 'has_club_lounge');
-    $has_spa      = funna_meta_bool(get_the_ID(), 'has_dedicated_spa');
-    $waives_fees  = funna_meta_bool(get_the_ID(), 'waives_resort_fees_on_award');
+    $city        = get_post_meta($pid, 'city', true);
+    $loyalty     = funna_format_slug(get_post_meta($pid, 'loyalty_program_slug', true));
+    $tier        = get_post_meta($pid, 'category_tier', true);
+    $points_low  = get_post_meta($pid, 'points_cost_low', true);
+    $points_high = get_post_meta($pid, 'points_cost_high', true);
+    $cash_low    = get_post_meta($pid, 'cash_rate_low', true);
+    $cash_high   = get_post_meta($pid, 'cash_rate_high', true);
+    $perks       = get_post_meta($pid, 'elite_status_perks', true);
+    $vibe        = get_post_meta($pid, 'content_intro_vibe', true);
+
+    $has_lounge  = funna_meta_bool($pid, 'has_club_lounge');
+    $has_spa     = funna_meta_bool($pid, 'has_dedicated_spa');
+    $waives_fees = funna_meta_bool($pid, 'waives_resort_fees_on_award');
 ?>
 
-<article>
-    <section class="relative min-h-[60vh] md:min-h-[75vh] flex items-end pt-40 md:pt-44 pb-16 px-6 lg:px-8 bg-funna-navy overflow-hidden">
+<article class="bg-funna-cream/30">
+    <section class="relative min-h-[44vh] md:min-h-[52vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
-            <img src="<?php echo $hero_url; ?>" 
-                 alt="<?php the_title(); ?>" 
+            <img src="<?php echo esc_url($hero_url); ?>"
+                 alt="<?php echo esc_attr(get_the_title()); ?>"
                  class="w-full h-full object-cover opacity-80">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/40 to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/45 to-transparent"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
-            <div class="max-w-4xl">
-                <span class="inline-block text-funna-teal font-black uppercase tracking-[0.2em] text-xs mb-4">
-                    Category <?php echo $tier; ?> &bull; <?php echo $loyalty; ?>
-                </span>
-                
-                <h1 class="text-5xl md:text-8xl font-black text-white mb-8 leading-tight drop-shadow-md font-heading">
+            <div class="max-w-4xl reveal">
+                <?php
+                $tier_label = '';
+                if (!empty($tier)) {
+                    $tier_label = (stripos($tier, 'category') === 0) ? $tier : 'Category ' . $tier;
+                }
+                $eyebrow_bits = array_filter(array($tier_label, $loyalty));
+                if (!empty($eyebrow_bits)) : ?>
+                    <span class="inline-block bg-funna-navy/75 backdrop-blur-sm text-funna-teal font-black uppercase tracking-[0.18em] text-[11px] px-3 py-1 rounded-full border border-white/15 mb-2.5">
+                        <?php echo esc_html(implode(' • ', $eyebrow_bits)); ?>
+                    </span>
+                <?php endif; ?>
+
+                <h1 class="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-4 leading-tight drop-shadow-md font-heading">
                     <?php the_title(); ?>
                 </h1>
 
-                <div class="flex flex-wrap gap-4 md:gap-8 text-sm md:text-base font-bold text-white/90">
-                    <span class="flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full border border-white/20">
-                        <i data-lucide="map-pin" class="w-5 h-5 text-funna-red"></i> 
-                        <?php echo $city; ?>
-                    </span>
-                    <span class="flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-2 rounded-full border border-white/20">
-                        <i data-lucide="star" class="w-5 h-5 text-funna-teal"></i> 
-                        <?php echo $loyalty; ?> Reward
-                    </span>
+                <div class="flex flex-wrap gap-2.5 text-xs md:text-sm font-bold text-white/95">
+                    <?php if (!empty($city)) : ?>
+                        <span class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-funna-red"></i>
+                            <?php echo esc_html($city); ?>
+                        </span>
+                    <?php endif; ?>
+                    <?php if (!empty($loyalty)) : ?>
+                        <span class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20">
+                            <i data-lucide="star" class="w-4 h-4 text-funna-teal"></i>
+                            <?php echo esc_html($loyalty); ?> Reward
+                        </span>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
-        <?php funna_render_photo_credit(get_the_ID()); ?>
+        <?php funna_render_photo_credit($pid); ?>
     </section>
 
-    <div class="max-w-4xl mx-auto px-6 py-20">
-        
-        <div class="prose prose-xl max-w-none mb-20 wp-content">
-            <h2 class="text-4xl font-black text-funna-navy border-b-4 border-funna-teal inline-block mb-8 font-heading">
+    <div class="max-w-5xl mx-auto px-6 py-10 md:py-12 space-y-6">
+
+        <div class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal">
+            <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">
                 The Property Vibe
             </h2>
-            <p class="text-gray-600 text-xl leading-relaxed italic border-l-4 border-funna-teal/30 pl-8">
-                <?php echo $vibe; ?>
+            <p class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5">
+                <?php echo esc_html($vibe); ?>
             </p>
         </div>
 
-        <div class="bg-funna-teal/10 border-l-[12px] border-funna-navy rounded-r-3xl p-10 md:p-14 mb-20 shadow-sm relative overflow-hidden">
-            <div class="absolute right-6 top-6 opacity-10">
-                <i data-lucide="credit-card" class="w-32 h-32 text-funna-navy"></i>
+        <div class="bg-funna-teal/10 border-l-8 border-funna-navy rounded-r-2xl p-6 md:p-8 shadow-sm relative overflow-hidden reveal">
+            <div class="absolute right-4 top-4 opacity-10">
+                <i data-lucide="credit-card" class="w-24 h-24 text-funna-navy"></i>
             </div>
-            
+
             <div class="relative z-10">
-                <h3 class="text-3xl font-black text-funna-navy mb-6 flex items-center gap-3 font-heading">
-                    <i data-lucide="zap" class="text-funna-teal"></i> 
-                    Points & Redemptions
+                <h3 class="text-2xl font-black text-funna-navy mb-4 flex items-center gap-2.5 font-heading">
+                    <i data-lucide="zap" class="w-5 h-5 text-funna-teal"></i>
+                    Points &amp; Redemptions
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-gray-700">
-                    <div class="bg-white/50 p-6 rounded-2xl border border-funna-teal/20">
-                        <p class="text-xs uppercase tracking-widest font-black text-gray-400 mb-1">Standard Room Rate</p>
-                        <p class="text-2xl font-black text-funna-navy"><?php echo $points_low; ?> - <?php echo $points_high; ?> <span class="text-sm font-bold text-gray-500 uppercase">Points</span></p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-gray-700">
+                    <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20">
+                        <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Standard Award Rate</p>
+                        <p class="text-lg md:text-xl font-black text-funna-navy">
+                            <?php
+                            if (is_numeric($points_low) && is_numeric($points_high) && (float) $points_high > (float) $points_low) {
+                                echo esc_html(number_format((float) $points_low) . ' – ' . number_format((float) $points_high) . ' pts');
+                            } elseif (is_numeric($points_low)) {
+                                echo esc_html(number_format((float) $points_low) . ' pts');
+                            } else {
+                                echo 'Dynamic Points';
+                            }
+                            ?>
+                        </p>
                     </div>
-                    <?php if($waives_fees): ?>
-                    <div class="flex items-center gap-4 p-6">
-                        <i data-lucide="check-circle" class="text-funna-teal w-8 h-8"></i>
-                        <p class="font-bold text-funna-navy">Resort Fees Waived on Award Stays</p>
-                    </div>
+
+                    <?php if (is_numeric($cash_low)) : ?>
+                        <div class="bg-white/80 p-4 rounded-xl border border-gray-100">
+                            <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Typical Cash Rate</p>
+                            <p class="text-lg md:text-xl font-black text-gray-700">
+                                <?php
+                                if (is_numeric($cash_high) && (float) $cash_high > (float) $cash_low) {
+                                    echo esc_html('$' . number_format((float) $cash_low) . ' – $' . number_format((float) $cash_high));
+                                } else {
+                                    echo esc_html('From $' . number_format((float) $cash_low));
+                                }
+                                ?>
+                            </p>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($waives_fees) : ?>
+                        <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20 flex items-center gap-3">
+                            <i data-lucide="check-circle" class="text-funna-teal w-6 h-6 flex-shrink-0"></i>
+                            <p class="text-xs md:text-sm font-bold text-funna-navy">Resort Fees Waived on Award Stays</p>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
-        <div class="bg-white border-2 border-funna-navy rounded-[2.5rem] p-10 md:p-12 shadow-xl shadow-funna-navy/5 relative">
-            <div class="absolute -top-6 left-10 bg-funna-red text-white px-6 py-2 rounded-full text-sm font-black uppercase tracking-widest">
+        <div class="bg-white border border-funna-navy/20 rounded-2xl p-6 md:p-8 shadow-sm relative reveal">
+            <div class="inline-block bg-funna-red text-white px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-3">
                 Elite Member Benefits
             </div>
-            
-            <h3 class="text-2xl font-black text-funna-navy mb-8 mt-4 flex items-center gap-3 font-heading">
-                <i data-lucide="shield-check" class="text-funna-red w-7 h-7"></i>
+
+            <h3 class="text-xl md:text-2xl font-black text-funna-navy mb-4 flex items-center gap-2.5 font-heading">
+                <i data-lucide="shield-check" class="text-funna-red w-6 h-6"></i>
                 What to Expect with Status
             </h3>
-            
-            <div class="bg-funna-cream/50 rounded-2xl p-8 mb-8 text-gray-700 leading-relaxed border border-funna-teal/10">
-                <?php echo $perks; ?>
+
+            <div class="bg-funna-cream/50 rounded-xl p-5 mb-5 text-gray-700 text-sm md:text-base leading-relaxed border border-funna-teal/15">
+                <?php echo wp_kses_post($perks); ?>
             </div>
 
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-6 pt-4">
-                <?php if($has_lounge): ?>
-                <div class="flex items-center gap-3 text-sm font-bold text-funna-navy">
-                    <i data-lucide="coffee" class="text-funna-teal w-5 h-5"></i> Club Lounge
-                </div>
+            <div class="flex flex-wrap gap-5 pt-2">
+                <?php if ($has_lounge) : ?>
+                    <div class="flex items-center gap-2 text-xs md:text-sm font-bold text-funna-navy">
+                        <i data-lucide="coffee" class="text-funna-teal w-4 h-4"></i> Club Lounge
+                    </div>
                 <?php endif; ?>
-                <?php if($has_spa): ?>
-                <div class="flex items-center gap-3 text-sm font-bold text-funna-navy">
-                    <i data-lucide="flower-2" class="text-funna-teal w-5 h-5"></i> Full Spa
-                </div>
+                <?php if ($has_spa) : ?>
+                    <div class="flex items-center gap-2 text-xs md:text-sm font-bold text-funna-navy">
+                        <i data-lucide="flower-2" class="text-funna-teal w-4 h-4"></i> Full Spa
+                    </div>
                 <?php endif; ?>
-                <div class="flex items-center gap-3 text-sm font-bold text-funna-navy">
-                    <i data-lucide="utensils" class="text-funna-teal w-5 h-5"></i> Property Dining
+                <div class="flex items-center gap-2 text-xs md:text-sm font-bold text-funna-navy">
+                    <i data-lucide="utensils" class="text-funna-teal w-4 h-4"></i> Property Dining
                 </div>
             </div>
         </div>

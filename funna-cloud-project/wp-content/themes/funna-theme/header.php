@@ -27,33 +27,33 @@
         .scrollbar-hide::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
         .eyebrow {
             display: inline-block;
-            font-size: 0.7rem;
+            font-size: 0.68rem;
             font-weight: 800;
-            letter-spacing: 0.28em;
+            letter-spacing: 0.24em;
             text-transform: uppercase;
             color: #6bb1a6;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.35rem;
         }
         .reveal {
             opacity: 0;
-            transform: translateY(18px);
-            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+            transform: translateY(10px);
+            transition: opacity 0.3s ease-out, transform 0.3s ease-out;
         }
         .reveal.is-visible,
         .reveal.active {
             opacity: 1;
             transform: translateY(0);
         }
-        .reveal-delay-1 { transition-delay: 0.08s; }
-        .reveal-delay-2 { transition-delay: 0.16s; }
-        .reveal-delay-3 { transition-delay: 0.24s; }
+        .reveal-delay-1 { transition-delay: 0.04s; }
+        .reveal-delay-2 { transition-delay: 0.08s; }
+        .reveal-delay-3 { transition-delay: 0.12s; }
     </style>
 </head>
 
 <body <?php body_class(); ?>>
     <?php wp_body_open(); ?>
 
-    <div id="disclosure-bar" class="bg-funna-navy text-white/75 text-[9px] py-2.5 px-6 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
+    <div id="disclosure-bar" class="bg-funna-navy text-white/75 text-[9px] py-1.5 px-4 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
         Advertiser Disclosure: We may receive compensation from the offers on this page. 
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
@@ -62,14 +62,14 @@
     ?>
 
     <header>
-        <nav id="main-nav" class="fixed top-9 left-0 w-full z-50 transition-all duration-300 h-24 flex items-center px-6 lg:px-12 border-b <?php echo $has_hero ? 'bg-transparent border-transparent text-white' : 'bg-white/95 backdrop-blur-md border-gray-200 shadow-sm text-funna-navy'; ?>">
+        <nav id="main-nav" class="fixed top-7 left-0 w-full z-50 transition-all duration-300 h-16 md:h-20 flex items-center px-5 lg:px-10 border-b <?php echo $has_hero ? 'bg-transparent border-transparent text-white' : 'bg-white/95 backdrop-blur-md border-gray-200 shadow-sm text-funna-navy'; ?>">
             
             <div class="flex-1 lg:flex hidden">
                 <?php
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex gap-10 text-[10px] font-black uppercase tracking-[0.2em]',
+                    'menu_class'     => 'flex gap-7 text-[10px] font-black uppercase tracking-[0.18em]',
                     'fallback_cb'    => false,
                 ) );
                 ?>
@@ -78,17 +78,17 @@
             <div class="flex-shrink-0">
                 <a href="<?php echo home_url(); ?>" class="flex items-center">
                     <img id="nav-logo" src="<?php echo get_template_directory_uri(); ?>/images/fun-na logo.png" 
-                         alt="Fun-na Travel" class="h-14 md:h-16 w-auto transition-all duration-300 <?php echo $has_hero ? 'brightness-0 invert' : ''; ?>">
+                         alt="Fun-na Travel" class="h-10 md:h-12 w-auto transition-all duration-300 <?php echo $has_hero ? 'brightness-0 invert' : ''; ?>">
                 </a>
             </div>
 
-            <div class="flex-1 flex justify-end items-center gap-6">
-                <button type="button" aria-label="Open menu" class="lg:hidden text-current p-2" onclick="toggleMobileMenu()">
-                    <i data-lucide="menu" class="w-7 h-7"></i>
+            <div class="flex-1 flex justify-end items-center gap-5">
+                <button type="button" aria-label="Open menu" class="lg:hidden text-current p-1.5" onclick="toggleMobileMenu()">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
                 </button>
-                <div class="hidden lg:flex items-center gap-6">
+                <div class="hidden lg:flex items-center gap-5">
                     <a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="text-[10px] font-black uppercase tracking-widest hover:text-funna-teal transition-colors">Explore</a>
-                    <a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="bg-funna-red text-white px-8 py-3 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-lg shadow-funna-red/20">
+                    <a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="bg-funna-red text-white px-6 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20">
                         Points Stays
                     </a>
                 </div>
@@ -167,7 +167,17 @@
             }
             updateNavState();
 
-            const revealEls = document.querySelectorAll('.reveal');
+            const revealEls = Array.from(document.querySelectorAll('.reveal'));
+            const revealVisible = () => {
+                const cutoff = window.innerHeight + 120;
+                revealEls.forEach((el) => {
+                    if (!el.classList.contains('is-visible') && el.getBoundingClientRect().top <= cutoff) {
+                        el.classList.add('is-visible');
+                    }
+                });
+            };
+            revealVisible();
+            window.addEventListener('scroll', revealVisible, { passive: true });
             if ('IntersectionObserver' in window) {
                 const io = new IntersectionObserver((entries) => {
                     entries.forEach((entry) => {
@@ -176,7 +186,7 @@
                             io.unobserve(entry.target);
                         }
                     });
-                }, { threshold: 0.08 });
+                }, { threshold: 0.01, rootMargin: '120px 0px' });
                 revealEls.forEach((el) => io.observe(el));
             } else {
                 revealEls.forEach((el) => el.classList.add('is-visible'));

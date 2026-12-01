@@ -1,13 +1,13 @@
 <?php get_header(); ?>
 
-<main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pt-32 pb-24">
-    
-    <header class="mb-8 max-w-3xl reveal">
+<main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 pt-24 md:pt-28 pb-12">
+
+    <header class="mb-4 max-w-3xl reveal">
         <span class="eyebrow">Experience More</span>
-        <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-4 font-heading leading-tight">
+        <h1 class="text-3xl md:text-5xl font-black text-funna-navy mb-2 font-heading leading-tight">
             Things to Do
         </h1>
-        <p class="text-gray-500 text-lg md:text-xl leading-relaxed">
+        <p class="text-gray-500 text-sm md:text-base leading-relaxed">
             From hidden local gems to iconic bucket-list adventures, discover the best activities for your next journey.
         </p>
     </header>
@@ -19,7 +19,7 @@
     $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
     ?>
 
-    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/80 backdrop-blur-sm p-3 md:px-4 md:py-2.5 mb-6 reveal">
+    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/80 backdrop-blur-sm p-3 md:px-4 md:py-2.5 mb-5 reveal">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" data-filter-group="intensity">
                 <span class="text-[10px] uppercase tracking-wider font-bold text-funna-navy/50 shrink-0 mr-0.5">Intensity</span>
@@ -57,9 +57,9 @@
             </div>
         </div>
     </section>
-    
-    <div data-filter-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-12">
-        <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post(); 
+
+    <div data-filter-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+        <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post();
             $pid  = get_the_ID();
             $hero = funna_image_or_fallback(
                 get_post_meta($pid, 'hero_image_url', true),
@@ -78,52 +78,80 @@
             }
             $stroller        = funna_meta_bool($pid, 'is_stroller_friendly');
             $duration        = get_post_meta($pid, 'duration_hours', true);
+            $cost            = get_post_meta($pid, 'cash_cost_adult', true);
+            $review          = get_post_meta($pid, 'content_review', true);
+            $location        = funna_format_slug(get_post_meta($pid, 'location_slug', true));
             $intensity_label = !empty($intensity) ? $intensity . ' Intensity' : 'Verified Experience';
             $delay_class     = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
-            <div data-filter-card
-                 data-intensity="<?php echo esc_attr($intensity_norm); ?>"
-                 data-stroller="<?php echo $stroller ? 'true' : 'false'; ?>"
-                 data-duration="<?php echo esc_attr(is_numeric($duration) ? $duration : ''); ?>"
-                 class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden hover:shadow-2xl hover:shadow-funna-navy/10 hover:-translate-y-1.5 transition-all duration-500 flex flex-col">
-                
-                <div class="relative h-72 overflow-hidden bg-funna-navy">
-                    <img src="<?php echo esc_url($hero); ?>" 
-                         class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+            <article data-filter-card
+                     data-intensity="<?php echo esc_attr($intensity_norm); ?>"
+                     data-stroller="<?php echo $stroller ? 'true' : 'false'; ?>"
+                     data-duration="<?php echo esc_attr(is_numeric($duration) ? $duration : ''); ?>"
+                     class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
+
+                <div class="relative h-48 overflow-hidden bg-funna-navy">
+                    <img src="<?php echo esc_url($hero); ?>"
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
-                    
-                    <div class="absolute top-6 left-6 max-w-[calc(100%-3rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-4 py-2 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-lg">
-                        <span class="flex items-center gap-2">
-                            <i data-lucide="zap" class="w-3.5 h-3.5 text-funna-teal flex-shrink-0"></i>
+
+                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-1.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="zap" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
                             <span class="truncate"><?php echo esc_html($intensity_label); ?></span>
                         </span>
                     </div>
                 </div>
 
-                <div class="p-10 flex flex-col flex-grow">
-                    <h2 class="text-3xl font-black text-funna-navy mb-8 font-heading group-hover:text-funna-teal transition-colors duration-300">
+                <div class="p-5 flex flex-col flex-grow">
+                    <?php if (!empty($location)) : ?>
+                        <p class="text-funna-teal font-black text-[10px] uppercase tracking-wider mb-1.5 flex items-center gap-1">
+                            <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
+                            <?php echo esc_html($location); ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <h2 class="text-xl md:text-2xl font-black text-funna-navy mb-2 font-heading leading-snug group-hover:text-funna-teal transition-colors">
                         <?php the_title(); ?>
                     </h2>
-                    
-                    <div class="mt-auto">
-                        <a href="<?php the_permalink(); ?>" 
-                           class="inline-flex items-center justify-center px-8 py-3.5 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-all transform hover:-translate-y-1 shadow-xl shadow-funna-red/20 active:scale-95">
-                            View Activity 
-                            <i data-lucide="arrow-right" class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform"></i>
+
+                    <?php if (!empty($review)) : ?>
+                        <p class="text-gray-500 text-xs md:text-sm leading-relaxed line-clamp-2 mb-4">
+                            <?php echo esc_html($review); ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-gray-500">
+                            <?php
+                            $meta_bits = array();
+                            if (!empty($duration)) {
+                                $meta_bits[] = $duration . ' hrs';
+                            }
+                            if (is_numeric($cost)) {
+                                $meta_bits[] = 'From $' . number_format((float) $cost);
+                            }
+                            echo esc_html(implode(' • ', $meta_bits));
+                            ?>
+                        </span>
+                        <a href="<?php the_permalink(); ?>"
+                           class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors shrink-0">
+                            View Activity
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-0.5 transition-transform"></i>
                         </a>
                     </div>
                 </div>
-            </div>
+            </article>
         <?php $i++; endwhile; endif; ?>
     </div>
 
-    <div data-filter-empty class="hidden bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-12 text-center mt-8">
-        <div class="w-14 h-14 mx-auto mb-5 rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">
-            <i data-lucide="search-x" class="w-6 h-6"></i>
+    <div data-filter-empty class="hidden bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center mt-6">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">
+            <i data-lucide="search-x" class="w-5 h-5"></i>
         </div>
-        <h3 class="text-2xl font-black text-funna-navy font-heading mb-2">No Activities Match Your Filters</h3>
-        <p class="text-gray-500 mb-6">Try adjusting the intensity, duration, or stroller-friendly filter.</p>
-        <button type="button" data-filter-reset class="px-8 py-3 bg-funna-red text-white text-[11px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
+        <h3 class="text-xl font-black text-funna-navy font-heading mb-1.5">No Activities Match Your Filters</h3>
+        <p class="text-gray-500 text-sm mb-4">Try adjusting the intensity, duration, or stroller-friendly filter.</p>
+        <button type="button" data-filter-reset class="px-6 py-2.5 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
             Reset Filters
         </button>
     </div>
