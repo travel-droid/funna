@@ -104,7 +104,7 @@
         const emptyState = document.querySelector('[data-filter-empty]');
         const resetButtons = document.querySelectorAll('[data-filter-reset]');
 
-        const ACTIVE_CLASSES = ['bg-funna-red', 'text-white', 'border-funna-red', 'shadow-md', 'shadow-funna-red/20'];
+        const ACTIVE_CLASSES = ['bg-funna-red', 'text-white', 'border-funna-red', 'shadow-sm', 'shadow-funna-red/20'];
         const INACTIVE_CLASSES = ['bg-funna-cream', 'text-funna-navy', 'border-funna-navy/10', 'hover:border-funna-teal', 'hover:text-funna-teal'];
 
         const groupState = {};

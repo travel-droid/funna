@@ -23,8 +23,8 @@
         @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;900&display=swap');
         html, body { font-family: 'Nunito', sans-serif; overflow-x: hidden; }
         .tracking-brand { letter-spacing: 0.3em; text-transform: uppercase; }
-        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide, .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .scrollbar-hide::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
         .eyebrow {
             display: inline-block;
             font-size: 0.7rem;

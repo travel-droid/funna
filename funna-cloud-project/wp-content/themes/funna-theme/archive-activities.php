@@ -1,63 +1,59 @@
 <?php get_header(); ?>
 
-<main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-32">
+<main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 pt-32 pb-24">
     
-    <header class="mb-12 max-w-3xl reveal">
+    <header class="mb-8 max-w-3xl reveal">
         <span class="eyebrow">Experience More</span>
-        <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-6 font-heading leading-tight">
+        <h1 class="text-5xl md:text-7xl font-black text-funna-navy mb-4 font-heading leading-tight">
             Things to Do
         </h1>
-        <p class="text-gray-500 text-xl leading-relaxed">
+        <p class="text-gray-500 text-lg md:text-xl leading-relaxed">
             From hidden local gems to iconic bucket-list adventures, discover the best activities for your next journey.
         </p>
     </header>
 
     <?php
     $total_posts   = ! empty( $GLOBALS['wp_query']->posts ) ? count( $GLOBALS['wp_query']->posts ) : 0;
-    $pill_base     = 'px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-wider border transition-all cursor-pointer';
+    $pill_base     = 'px-3 py-1 text-xs font-semibold rounded-full border transition-all cursor-pointer shrink-0 whitespace-nowrap';
     $pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
-    $pill_active   = 'bg-funna-red text-white border-funna-red shadow-md shadow-funna-red/20';
+    $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
     ?>
 
-    <section data-filter-bar class="bg-white rounded-[2rem] border border-gray-100 shadow-sm p-6 md:p-8 mb-12 space-y-6 reveal">
-        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-4">
-            <div class="flex items-center gap-2.5 text-funna-navy">
-                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-funna-teal"></i>
-                <span class="text-xs font-black uppercase tracking-[0.2em]">Filter Activities</span>
-            </div>
-            <span data-filter-count class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy bg-funna-cream px-4 py-1.5 rounded-full">
-                Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
-            </span>
-        </div>
-
-        <div class="flex flex-col lg:flex-row lg:items-center gap-6 justify-between">
-            <div class="space-y-2">
-                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Intensity</span>
-                <div class="flex flex-wrap gap-2" data-filter-group="intensity">
-                    <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">All Intensities</button>
-                    <button type="button" data-filter-value="low" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Low</button>
-                    <button type="button" data-filter-value="medium" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Medium</button>
-                    <button type="button" data-filter-value="high" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">High</button>
-                </div>
+    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/80 backdrop-blur-sm p-3 md:px-4 md:py-2.5 mb-6 reveal">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" data-filter-group="intensity">
+                <span class="text-[10px] uppercase tracking-wider font-bold text-funna-navy/50 shrink-0 mr-0.5">Intensity</span>
+                <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">All Intensities</button>
+                <button type="button" data-filter-value="low" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Low</button>
+                <button type="button" data-filter-value="medium" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Medium</button>
+                <button type="button" data-filter-value="high" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">High</button>
             </div>
 
-            <div class="space-y-2">
-                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Duration</span>
-                <div class="flex flex-wrap gap-2" data-filter-group="duration">
-                    <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">Any Duration</button>
-                    <button type="button" data-filter-value="under-3" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Under 3 hrs</button>
-                    <button type="button" data-filter-value="3-plus" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">3+ hrs</button>
-                </div>
+            <span class="hidden md:block h-4 w-px bg-funna-navy/15" aria-hidden="true"></span>
+
+            <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" data-filter-group="duration">
+                <span class="text-[10px] uppercase tracking-wider font-bold text-funna-navy/50 shrink-0 mr-0.5">Duration</span>
+                <button type="button" data-filter-value="all" aria-pressed="true" class="<?php echo esc_attr( "$pill_base $pill_active" ); ?>">Any Duration</button>
+                <button type="button" data-filter-value="under-3" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">Under 3 hrs</button>
+                <button type="button" data-filter-value="3-plus" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?>">3+ hrs</button>
             </div>
 
-            <div class="space-y-2">
-                <span class="block text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Accessibility</span>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" data-filter-toggle="stroller" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1.5">
-                        <i data-lucide="baby" class="w-3.5 h-3.5"></i>
-                        Stroller-Friendly
-                    </button>
-                </div>
+            <span class="hidden md:block h-4 w-px bg-funna-navy/15" aria-hidden="true"></span>
+
+            <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
+                <button type="button" data-filter-toggle="stroller" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1">
+                    <i data-lucide="baby" class="w-3.5 h-3.5"></i>
+                    Stroller-Friendly
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2.5 ml-auto shrink-0">
+                <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
+                    Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
+                </span>
+                <button type="button" data-filter-reset class="text-xs font-bold text-funna-teal hover:text-funna-red underline underline-offset-2 transition-colors cursor-pointer">
+                    Reset
+                </button>
             </div>
         </div>
     </section>
