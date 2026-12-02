@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import re
 import base64
+import threading
+import concurrent.futures
 from datetime import date, datetime
 from decimal import Decimal
 import requests
@@ -15,6 +17,7 @@ WP_USER = os.environ.get("WP_USER")
 WP_APP_PASS = os.environ.get("WP_APP_PASS")
 PROJECT_ID = os.environ.get("PROJECT_ID", "fun-na")
 DATASET_ID = "travel_data"
+SYNC_WORKERS = int(os.environ.get("SYNC_WORKERS", "6"))
 
 GEO_POST_TYPES = {"destinations", "accommodations", "dining", "activities"}
 
@@ -27,6 +30,7 @@ ARRAY_META_FIELDS = {
     "closest_airports", "activity_type", "included_in_cost",
     "required_gear_product_ids", "hub_airports", "best_points_to_use",
     "associated_destination_slugs", "destination_types", "must_try_dishes",
+    "recommended_card_ids",
 }
 
 BOOLEAN_META_FIELDS = {
@@ -36,6 +40,17 @@ BOOLEAN_META_FIELDS = {
     "visa_required_us_citizens", "is_stroller_friendly",
     "needs_advance_booking", "is_direct_flight", "is_active",
 }
+
+_thread_local = threading.local()
+_tax_lock = threading.Lock()
+
+
+def get_thread_session() -> requests.Session:
+    sess = getattr(_thread_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        _thread_local.session = sess
+    return sess
 
 
 def build_auth_headers():
@@ -114,7 +129,7 @@ def ensure_term(
     parent_id: int,
     cache: dict,
 ) -> int | None:
-    """Get or create a single taxonomy term, caching by (parent_id, slug)."""
+    """Thread-safe get-or-create for a single taxonomy term, caching by (parent_id, slug)."""
     clean_name = str(name or "").strip()
     if not clean_name:
         return None
@@ -123,35 +138,35 @@ def ensure_term(
         return None
 
     key = (parent_id, slug)
-    if key in cache:
-        return cache[key]
+    with _tax_lock:
+        if key in cache:
+            return cache[key]
 
-    endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{tax_rest_base}"
-    payload = {"name": clean_name, "slug": slug}
-    if parent_id > 0:
-        payload["parent"] = parent_id
+        endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{tax_rest_base}"
+        payload = {"name": clean_name, "slug": slug}
+        if parent_id > 0:
+            payload["parent"] = parent_id
 
-    res = session.post(endpoint, headers=headers, json=payload, timeout=30)
-    if res.status_code in (200, 201):
-        tid = int(res.json()["id"])
-        cache[key] = tid
-        print(f"  + Created {tax_rest_base} term '{clean_name}' (id={tid}, parent={parent_id})")
-        return tid
+        res = session.post(endpoint, headers=headers, json=payload, timeout=30)
+        if res.status_code in (200, 201):
+            tid = int(res.json()["id"])
+            cache[key] = tid
+            print(f"  + Created {tax_rest_base} term '{clean_name}' (id={tid}, parent={parent_id})")
+            return tid
 
-    # Handle race / existing term gracefully via WP REST error payload
-    try:
-        err_data = res.json()
-        if err_data.get("code") == "term_exists":
-            existing_id = err_data.get("data", {}).get("term_id")
-            if existing_id:
-                tid = int(existing_id)
-                cache[key] = tid
-                return tid
-    except Exception:
-        pass
+        try:
+            err_data = res.json()
+            if err_data.get("code") == "term_exists":
+                existing_id = err_data.get("data", {}).get("term_id")
+                if existing_id:
+                    tid = int(existing_id)
+                    cache[key] = tid
+                    return tid
+        except Exception:
+            pass
 
-    print(f"⚠️ Failed to create {tax_rest_base} term '{clean_name}' ({res.status_code}): {res.text[:200]}")
-    return None
+        print(f"⚠️ Failed to create {tax_rest_base} term '{clean_name}' ({res.status_code}): {res.text[:200]}")
+        return None
 
 
 def ensure_geo_terms(
@@ -183,7 +198,6 @@ def ensure_geo_terms(
             if cid not in term_ids:
                 term_ids.append(cid)
 
-    # Avoid redundant 3rd level for city-states/island-nations like Singapore or Maldives
     if dest_clean and slugify_term(dest_clean) != slugify_term(country_clean):
         did = ensure_term(session, headers, "geo_region", dest_clean, country_id, geo_cache)
         if did and did not in term_ids:
@@ -213,7 +227,6 @@ def ensure_destination_types(
 
 
 def sync_row_to_wp(
-    session: requests.Session,
     row_data,
     post_type: str,
     headers: dict,
@@ -222,21 +235,19 @@ def sync_row_to_wp(
     dest_types_by_slug: dict,
 ):
     """Handles the Create or Update logic for a single row."""
+    session = get_thread_session()
     data = dict(row_data)
 
-    # Identify the unique ID (Try bq_sync_id first, then route_id, then airline_code)
     bq_id = data.get("bq_sync_id") or data.get("route_id") or data.get("airline_code")
     if not bq_id:
         print(f"⚠️ Skipping row without unique ID in {post_type}")
         return False
     bq_id = str(bq_id)
 
-    # Propagate destination_types onto child CPTs from their parent destination
     loc_slug = str(data.get("location_slug") or "").strip().lower()
     if post_type in GEO_POST_TYPES and not data.get("destination_types") and loc_slug in dest_types_by_slug:
         data["destination_types"] = dest_types_by_slug[loc_slug]
 
-    # 1. Prepare the Payload
     post_title = (
         data.get("post_title")
         or data.get("card_name")
@@ -271,14 +282,13 @@ def sync_row_to_wp(
         if type_ids:
             wp_payload["destination_type"] = type_ids
 
-    # 2. UPSERT: Check if this record already exists in WP
     endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{post_type}"
     search_url = f"{endpoint}?slug={bq_id}&status=any"
 
     try:
         search_res = session.get(search_url, headers=headers, timeout=30)
         if search_res.status_code != 200:
-            print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text}")
+            print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text[:200]}")
             return False
 
         existing = search_res.json()
@@ -291,10 +301,9 @@ def sync_row_to_wp(
             action = "CREATED"
 
         if res.status_code in [200, 201]:
-            print(f"✅ {action}: {bq_id}")
             return True
 
-        print(f"❌ ERROR on {bq_id}: {res.text}")
+        print(f"❌ ERROR on {bq_id}: {res.text[:250]}")
         return False
 
     except Exception as e:
@@ -304,20 +313,18 @@ def sync_row_to_wp(
 
 @functions_framework.http
 def sync_bq_to_wp(request):
-    """Master Sync function for all travel tables."""
+    """Master Sync function for all travel tables (concurrent per table)."""
     try:
         headers = build_auth_headers()
     except ValueError as e:
         return {"status": "Error", "message": str(e)}, 500
 
     client = bigquery.Client(project=PROJECT_ID)
-    session = requests.Session()
+    init_session = requests.Session()
 
-    # Preload taxonomy caches once per invocation
-    geo_cache = preload_taxonomy_terms(session, headers, "geo_region")
-    type_cache = preload_taxonomy_terms(session, headers, "destination_type")
+    geo_cache = preload_taxonomy_terms(init_session, headers, "geo_region")
+    type_cache = preload_taxonomy_terms(init_session, headers, "destination_type")
 
-    # Preload destination_types keyed by location_slug so child posts inherit them
     dest_types_by_slug = {}
     try:
         dt_query = (
@@ -331,7 +338,6 @@ def sync_bq_to_wp(request):
     except Exception as e:
         print(f"⚠️ Could not preload destination_types map: {e}")
 
-    # Sync destinations first so geo tree is created in canonical order
     sync_map = {
         'destinations': 'destinations',
         'accommodations': 'accommodations',
@@ -350,25 +356,31 @@ def sync_bq_to_wp(request):
         query = f"SELECT * FROM `{PROJECT_ID}.{DATASET_ID}.{table_name}`"
 
         try:
-            rows = client.query(query).result()
+            rows = [dict(r) for r in client.query(query).result()]
             success_count = 0
             error_count = 0
-            for row in rows:
-                if sync_row_to_wp(
-                    session,
-                    row,
-                    wp_post_type,
-                    headers,
-                    geo_cache,
-                    type_cache,
-                    dest_types_by_slug,
-                ):
-                    success_count += 1
-                else:
-                    error_count += 1
+            with concurrent.futures.ThreadPoolExecutor(max_workers=SYNC_WORKERS) as executor:
+                futs = [
+                    executor.submit(
+                        sync_row_to_wp,
+                        row,
+                        wp_post_type,
+                        headers,
+                        geo_cache,
+                        type_cache,
+                        dest_types_by_slug,
+                    )
+                    for row in rows
+                ]
+                for fut in concurrent.futures.as_completed(futs):
+                    if fut.result():
+                        success_count += 1
+                    else:
+                        error_count += 1
             if error_count > 0:
                 has_errors = True
             summary[table_name] = f"Synced {success_count} records ({error_count} failed)"
+            print(f"  -> {table_name}: {summary[table_name]}")
         except Exception as e:
             has_errors = True
             summary[table_name] = f"Table Error: {str(e)}"

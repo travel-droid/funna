@@ -44,6 +44,9 @@ US_HUB_CITIES = {
     "ORD": "Chicago",
     "LAX": "Los Angeles",
     "DFW": "Dallas",
+    "SFO": "San Francisco",
+    "MIA": "Miami",
+    "BOS": "Boston",
 }
 
 LOYALTY_ECOSYSTEM_MAP = {
@@ -270,7 +273,10 @@ class DestinationBundle(BaseModel):
 
 
 class DiningEnrichmentBundle(BaseModel):
-    dining: List[ExtractedDining] = Field(description="4 to 6 newly prioritized Michelin/Eater/Infatuation restaurants to enrich an existing destination")
+    accommodations: List[ExtractedAccommodation] = Field(default_factory=list, description="Newly added points-friendly stays to reach target depth (empty list if 0 needed)")
+    dining: List[ExtractedDining] = Field(default_factory=list, description="Newly added Michelin/Eater/Infatuation/local dining picks to reach target depth (empty list if 0 needed)")
+    activities: List[ExtractedActivity] = Field(default_factory=list, description="Newly added GPS-anchored activities to reach target depth (empty list if 0 needed)")
+    flight_routes: List[ExtractedFlightRoute] = Field(default_factory=list, description="Newly added US-hub flight routes if below 3 routes (empty list if 0 needed)")
 
 
 # ---------------------------------------------------------------------------
@@ -1178,8 +1184,8 @@ def normalize_bundle(
     for idx, rt_model in enumerate(bundle.flight_routes[:cfg["routes"]], start=1):
         rt = rt_model.model_dump()
         origin = str(rt.get("origin_airport_code") or "").upper().strip()
-        if origin not in US_HUB_CITIES or origin in used_origins:
-            origin = next((h for h in US_HUB_CITIES if h not in used_origins), "JFK")
+        if origin not in US_HUB_CITIES or origin in used_origins or origin == primary_iata:
+            origin = next((h for h in US_HUB_CITIES if h not in used_origins and h != primary_iata), "JFK")
         used_origins.add(origin)
 
         air_id = str(rt.get("airline_sync_id") or "").strip()
@@ -1711,15 +1717,52 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         bq.query(card_update_sql).result()
 
 
+def fetch_under_depth_destinations(bq: bigquery.Client) -> List[Dict[str, Any]]:
+    """Return live destinations below target depth (<6 stays, <8 dining, or <6 activities)."""
+    sql = f"""
+    WITH d AS (
+      SELECT bq_sync_id, location_slug, destination_name, region, country, latitude, longitude, closest_airports,
+             top_accommodation_ids, top_dining_ids, top_activity_ids
+      FROM `{PROJECT_ID}.{DATASET_ID}.destinations`
+    ),
+    a AS (SELECT location_slug, COUNT(*) AS stays FROM `{PROJECT_ID}.{DATASET_ID}.accommodations` GROUP BY location_slug),
+    dn AS (SELECT location_slug, COUNT(*) AS dining FROM `{PROJECT_ID}.{DATASET_ID}.dining` GROUP BY location_slug),
+    ac AS (SELECT location_slug, COUNT(*) AS acts FROM `{PROJECT_ID}.{DATASET_ID}.activities` GROUP BY location_slug),
+    fr AS (
+      SELECT d.location_slug, COUNT(DISTINCT r.route_id) AS routes
+      FROM d
+      LEFT JOIN `{PROJECT_ID}.{DATASET_ID}.flight_routes` r
+        ON UPPER(r.destination_airport_code) IN UNNEST(d.closest_airports)
+      GROUP BY d.location_slug
+    )
+    SELECT
+      d.*,
+      COALESCE(a.stays, 0) AS stays_cnt,
+      COALESCE(dn.dining, 0) AS dining_cnt,
+      COALESCE(ac.acts, 0) AS acts_cnt,
+      COALESCE(fr.routes, 0) AS routes_cnt
+    FROM d
+    LEFT JOIN a USING (location_slug)
+    LEFT JOIN dn USING (location_slug)
+    LEFT JOIN ac USING (location_slug)
+    LEFT JOIN fr USING (location_slug)
+    WHERE COALESCE(a.stays, 0) < 6 OR COALESCE(dn.dining, 0) < 8 OR COALESCE(ac.acts, 0) < 6
+    ORDER BY stays_cnt ASC, dining_cnt ASC, d.location_slug ASC
+    """
+    return [dict(r) for r in bq.query(sql).result()]
+
+
 def enrich_existing_destination(
     bq: bigquery.Client,
     genai_client: genai.Client,
     model_candidates: List[str],
     force_model: bool,
     city: str,
+    airlines: List[Dict[str, Any]],
+    cards: List[Dict[str, Any]],
     dry_run: bool,
-) -> Tuple[int, int, float]:
-    """Deepen an already-live destination with new Michelin/Eater/Infatuation dining picks without overwriting existing rows."""
+) -> Tuple[int, int, float, int]:
+    """Deepen an already-live destination to >=6 stays, >=8 dining, >=6 activities, >=3 routes without overwriting existing rows."""
     clean_city = re.sub(r"\s*\(.*\)$", "", city).strip()
     city_norm = re.sub(r"[-_]+", " ", clean_city.lower()).strip()
 
@@ -1727,10 +1770,12 @@ def enrich_existing_destination(
         dict(r)
         for r in bq.query(
             f"""
-            SELECT bq_sync_id, location_slug, region, country, destination_name, latitude, longitude, top_accommodation_ids
+            SELECT bq_sync_id, location_slug, region, country, destination_name, latitude, longitude,
+                   closest_airports, top_accommodation_ids, top_dining_ids, top_activity_ids
             FROM `{PROJECT_ID}.{DATASET_ID}.destinations`
             WHERE LOWER(TRIM(IFNULL(destination_name, ''))) = @city_norm
-               OR LOWER(TRIM(location_slug)) LIKE CONCAT(REPLACE(@city_norm, ' ', '-'), '%')
+               OR LOWER(TRIM(location_slug)) = REPLACE(@city_norm, ' ', '-')
+               OR LOWER(TRIM(location_slug)) LIKE CONCAT(REPLACE(@city_norm, ' ', '-'), '-%')
             LIMIT 1
             """,
             job_config=bigquery.QueryJobConfig(
@@ -1740,28 +1785,67 @@ def enrich_existing_destination(
     ]
     if not dest_rows:
         print(f"  Skipping --enrich-existing for '{city}': not found in live destinations table.", flush=True)
-        return 0, 0, 0.0
+        return 0, 0, 0.0, 0
     dest = dest_rows[0]
     loc_slug = dest["location_slug"]
+    dest_name = dest.get("destination_name") or clean_city
+    airports = list(dest.get("closest_airports") or [])
+    primary_iata = airports[0] if airports else "JFK"
 
-    existing_din = [
+    def fetch_existing(table: str) -> List[Dict[str, Any]]:
+        return [
+            dict(r)
+            for r in bq.query(
+                f"SELECT bq_sync_id, post_title FROM `{PROJECT_ID}.{DATASET_ID}.{table}` WHERE location_slug = @slug",
+                job_config=bigquery.QueryJobConfig(
+                    query_parameters=[bigquery.ScalarQueryParameter("slug", "STRING", loc_slug)]
+                ),
+            ).result()
+        ]
+
+    ex_acc = fetch_existing("accommodations")
+    ex_din = fetch_existing("dining")
+    ex_act = fetch_existing("activities")
+    ex_rt = [
         dict(r)
         for r in bq.query(
-            f"SELECT bq_sync_id, post_title FROM `{PROJECT_ID}.{DATASET_ID}.dining` WHERE location_slug = @slug",
+            f"SELECT route_id, origin_airport_code FROM `{PROJECT_ID}.{DATASET_ID}.flight_routes` "
+            f"WHERE UPPER(destination_airport_code) IN UNNEST(@codes)",
             job_config=bigquery.QueryJobConfig(
-                query_parameters=[bigquery.ScalarQueryParameter("slug", "STRING", loc_slug)]
+                query_parameters=[bigquery.ArrayQueryParameter("codes", "STRING", airports or [primary_iata])]
             ),
         ).result()
     ]
-    existing_ids = {r["bq_sync_id"] for r in existing_din}
-    existing_titles = [r["post_title"] for r in existing_din]
 
-    grounding = fetch_city_grounding(bq, clean_city)
+    need_acc = max(0, 6 - len(ex_acc))
+    need_din = max(0, 8 - len(ex_din))
+    need_act = max(0, 6 - len(ex_act))
+    need_rt = max(0, 3 - len(ex_rt))
+
+    if need_acc == 0 and need_din == 0 and need_act == 0 and need_rt == 0:
+        print(f"  [SKIP] {dest_name} ({loc_slug}) already meets target depth ({len(ex_acc)} stays, {len(ex_din)} dining, {len(ex_act)} acts, {len(ex_rt)} routes).", flush=True)
+        return 0, 0, 0.0, 0
+
+    try:
+        grounding = fetch_city_grounding(bq, dest_name)
+    except ValueError:
+        grounding = {
+            "wv_page": {"title": dest_name, "excerpt": ""},
+            "sleep_list": [],
+            "eat_list": [],
+            "seedo_list": [],
+            "articles": [],
+            "clean_city": dest_name,
+        }
+
+    sleep_list = grounding["sleep_list"]
     eat_list = grounding["eat_list"]
-    if not eat_list:
-        print(f"  No clean dining candidates found for '{clean_city}'.", flush=True)
-        return 0, 0, 0.0
+    seedo_list = grounding["seedo_list"]
 
+    sleep_lines = "\n".join(
+        f"[SLEEP #{i}] name={json.dumps(r['name'])} | address={json.dumps(r.get('address') or '')} | lat={r.get('latitude')} | lng={r.get('longitude')} | notes={json.dumps(r.get('content') or '')}"
+        for i, r in enumerate(sleep_list)
+    ) or "(Use real verified points-chain luxury hotels in this destination)"
     eat_lines = "\n".join(
         f"[EAT #{i}] name={json.dumps(r['name'])} | accolade={json.dumps(r.get('accolade_badge') or '')} "
         f"| consensus={r.get('source_consensus_count', 1)} | neighborhood={json.dumps(r.get('neighborhood') or '')} "
@@ -1770,36 +1854,75 @@ def enrich_existing_destination(
         f"| must_try={json.dumps(r.get('must_try_hint') or '')} | tip={json.dumps(r.get('know_before_hint') or '')} "
         f"| notes={json.dumps(r.get('content') or '')}"
         for i, r in enumerate(eat_list)
-    )
-    prompt = f"""You are the lead culinary editor for fun-na.com.
-Select 5 NEW Michelin/Bib Gourmand/Critic's Pick restaurants in **{clean_city}** from the [EAT #i] candidates below that do NOT duplicate any of our already-live venues:
-Already live: {json.dumps(existing_titles)}
+    ) or "(Use real standout local restaurants in this destination)"
+    act_lines = "\n".join(
+        f"[SEE_DO #{i}] name={json.dumps(r['name'])} | address={json.dumps(r.get('address') or '')} | lat={r.get('latitude')} | lng={r.get('longitude')} | notes={json.dumps(r.get('content') or '')}"
+        for i, r in enumerate(seedo_list)
+    ) or "(Use real iconic landmarks & activities in this destination)"
 
-Set `source_listing_index` to the matching [EAT #i] index, write 100% original Fun-na prose, and populate `accolade_badge`, `neighborhood`, `must_try_dishes`, `know_before_you_go`, and `source_consensus_count`.
+    airlines_ref = [
+        {"bq_sync_id": a["bq_sync_id"], "airline_name": a["airline_name"], "airline_code": a["airline_code"]}
+        for a in airlines
+    ]
+    used_origins = {r["origin_airport_code"] for r in ex_rt if r.get("origin_airport_code")}
+
+    prompt = f"""You are the lead travel & points-strategy editor for fun-na.com.
+Deepen our live destination **{dest_name}** ({dest.get('country')}, {dest.get('region')}) by generating ONLY the exact missing delta below without duplicating any already-live records.
+
+EXACT COUNTS TO GENERATE:
+- `accommodations`: EXACTLY {need_acc} NEW points-bookable luxury/upscale stays (World of Hyatt, Marriott Bonvoy, Hilton Honors, or IHG One Rewards; do NOT mislabel Four Seasons/Anantara/independent hotels as Hilton/Marriott/Hyatt). Already live: {json.dumps([r['post_title'] for r in ex_acc])}
+- `dining`: EXACTLY {need_din} NEW standout restaurants (prioritize Michelin/Bib Gourmand & Critic's Pick from [EAT #i], plus family-friendly classics). Already live: {json.dumps([r['post_title'] for r in ex_din])}
+- `activities`: EXACTLY {need_act} NEW real sights/experiences with accurate coordinates. Already live: {json.dumps([r['post_title'] for r in ex_act])}
+- `flight_routes`: EXACTLY {need_rt} NEW routes into `{primary_iata}` from US hubs NOT in {json.dumps(sorted(used_origins))} (choose strictly from ATL, JFK, ORD, LAX, DFW and airline_sync_id from {json.dumps(airlines_ref)}).
+
+Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO #i] row, and write 100% original Fun-na prose.
+
+=== SLEEP CANDIDATES ===
+{sleep_lines}
 
 === CLEAN DINING CANDIDATES ===
 {eat_lines}
+
+=== CLEAN ACTIVITY CANDIDATES ===
+{act_lines}
 """
     response = None
     used_model = model_candidates[0]
-    for candidate in model_candidates[:6]:
-        try:
-            used_model = candidate
-            response = genai_client.models.generate_content(
-                model=candidate,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=DiningEnrichmentBundle,
-                    temperature=0.25,
-                ),
-            )
+    for candidate in model_candidates[:8]:
+        for attempt in range(2):
+            try:
+                used_model = candidate
+                response = genai_client.models.generate_content(
+                    model=candidate,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=DiningEnrichmentBundle,
+                        temperature=0.25,
+                    ),
+                )
+                break
+            except Exception as err:
+                code = getattr(err, "code", None)
+                is_transient = isinstance(err, genai_errors.APIError) and code in (404, 408, 429, 500, 503, 504)
+                is_timeout = "timeout" in str(err).lower() or "timed out" in str(err).lower()
+                if not (is_transient or is_timeout):
+                    raise
+                if attempt == 0 and code in (429, 503):
+                    import time
+                    time.sleep(3)
+                    continue
+                if force_model:
+                    raise
+                print(f"  Model '{candidate}' unavailable ({code or type(err).__name__}); trying next Flash model...", flush=True)
+                break
+        if response is not None:
             break
-        except Exception:
-            if force_model:
-                raise
     if response is None:
-        return 0, 0, 0.0
+        return 0, 0, 0.0, 0
+    if not force_model and used_model in model_candidates and model_candidates[0] != used_model:
+        model_candidates.remove(used_model)
+        model_candidates.insert(0, used_model)
 
     parsed: DiningEnrichmentBundle = response.parsed or DiningEnrichmentBundle.model_validate_json(response.text)
     usage = getattr(response, "usage_metadata", None)
@@ -1807,16 +1930,79 @@ Set `source_listing_index` to the matching [EAT #i] index, write 100% original F
     out_tok = getattr(usage, "candidates_token_count", 0) or 0
     est_cost = (in_tok / 1_000_000) * 0.15 + (out_tok / 1_000_000) * 0.60
 
-    city_snake = clean_snake(clean_city, 24)
-    new_rows = []
-    for idx, dm in enumerate(parsed.dining[:6], start=1):
+    city_snake = clean_snake(dest_name, 24)
+    region = dest.get("region") or ""
+    country = dest.get("country") or ""
+    base_lat = float(dest.get("latitude") or 0.0)
+    base_lng = float(dest.get("longitude") or 0.0)
+
+    ex_acc_ids = {r["bq_sync_id"] for r in ex_acc}
+    ex_din_ids = {r["bq_sync_id"] for r in ex_din}
+    ex_act_ids = {r["bq_sync_id"] for r in ex_act}
+    ex_rt_ids = {r["route_id"] for r in ex_rt}
+
+    new_accs, new_dins, new_acts, new_rts = [], [], [], []
+
+    for idx, am in enumerate(parsed.accommodations[:need_acc], start=1):
+        a = am.model_dump()
+        apply_listing_grounding(a, sleep_list)
+        short = clean_snake(a.get("property_short_slug") or a.get("post_title") or f"hotel_{idx}", 28)
+        aid = f"acc_{city_snake}_{short}" if not short.startswith(f"acc_{city_snake}") else short
+        if aid in ex_acc_ids:
+            aid = f"{aid}_{idx}"
+        if aid in ex_acc_ids:
+            continue
+        ex_acc_ids.add(aid)
+        loyalty = resolve_loyalty_program(str(a.get("post_title") or short), str(a.get("loyalty_program_slug") or ""))
+        pts_low = max(5000, int(a.get("points_cost_low") or 25000))
+        pts_high = max(pts_low, int(a.get("points_cost_high") or pts_low))
+        cash_low = max(120, int(a.get("cash_rate_low") or 350))
+        cash_high = max(cash_low, int(a.get("cash_rate_high") or cash_low))
+        new_accs.append({
+            "bq_sync_id": aid, "location_slug": loc_slug, "region": region, "country": country, "destination_name": dest_name,
+            "loyalty_program_slug": loyalty, "points_cost_low": pts_low, "points_cost_high": pts_high,
+            "cash_rate_low": cash_low, "cash_rate_high": cash_high,
+            "category_tier": str(a.get("category_tier") or "Luxury Tier"),
+            "transfer_partners": LOYALTY_ECOSYSTEM_MAP[loyalty],
+            "max_room_occupancy": max(2, int(a.get("max_room_occupancy") or 3)),
+            "elite_status_perks": str(a.get("elite_status_perks") or ""),
+            "kids_club_available": bool(a.get("kids_club_available")),
+            "distance_from_airport_mins": max(5, int(a.get("distance_from_airport_mins") or 30)),
+            "resort_fee_cash": max(0, int(a.get("resort_fee_cash") or 0)),
+            "waives_resort_fees_on_award": bool(a.get("waives_resort_fees_on_award")) and loyalty != "independent-luxury",
+            "on_property_dining": str(a.get("on_property_dining") or ""),
+            "has_club_lounge": bool(a.get("has_club_lounge")),
+            "has_connecting_rooms": bool(a.get("has_connecting_rooms")),
+            "has_dedicated_spa": bool(a.get("has_dedicated_spa")),
+            "has_zero_entry_pool": bool(a.get("has_zero_entry_pool")),
+            "amenity_highlights": [str(x).strip() for x in (a.get("amenity_highlights") or []) if str(x).strip()][:6],
+            "seo_meta_title": str(a.get("seo_meta_title") or a["post_title"])[:70],
+            "seo_meta_description": str(a.get("seo_meta_description") or "")[:160],
+            "faq_json": json.dumps(a.get("faqs") or [], ensure_ascii=False),
+            "latitude": float(a.get("latitude") or base_lat),
+            "longitude": float(a.get("longitude") or base_lng),
+            "street_address": str(a.get("street_address") or dest_name),
+            "city": str(a.get("city") or dest_name),
+            "country_code": str(a.get("country_code") or "US").upper()[:2],
+            "neighborhood_vibe": str(a.get("neighborhood_vibe") or ""),
+            "post_title": str(a.get("post_title") or short),
+            "content_intro_vibe": str(a.get("content_intro_vibe") or ""),
+            "content_pros_cons": str(a.get("content_pros_cons") or ""),
+            "content_room_recommendation": str(a.get("content_room_recommendation") or ""),
+            "nearby_dining_ids": list(ex_din_ids)[:8],
+            "related_activity_ids": list(ex_act_ids)[:8],
+        })
+
+    for idx, dm in enumerate(parsed.dining[:need_din], start=1):
         dn = dm.model_dump()
         apply_listing_grounding(dn, eat_list, is_dining=True)
         short = clean_snake(dn.get("venue_short_slug") or dn.get("post_title") or f"dining_{idx}", 28)
         did = f"dining_{city_snake}_{short}" if not short.startswith(f"dining_{city_snake}") else short
-        if did in existing_ids:
+        if did in ex_din_ids:
+            did = f"{did}_{idx}"
+        if did in ex_din_ids:
             continue
-        existing_ids.add(did)
+        ex_din_ids.add(did)
         pt = str(dn.get("price_tier") or "$$").strip()
         if pt not in ("$", "$$", "$$$", "$$$$"):
             pt = "$$$"
@@ -1824,15 +2010,10 @@ Set `source_listing_index` to the matching [EAT #i] index, write 100% original F
         if accolade not in ALLOWED_ACCOLADES:
             accolade = "Local Classic"
         must_try = [str(x).strip() for x in (dn.get("must_try_dishes") or dn.get("must_order_items") or []) if str(x).strip()][:4]
-        new_rows.append({
-            "bq_sync_id": did,
-            "location_slug": loc_slug,
-            "region": dest.get("region") or "",
-            "country": dest.get("country") or "",
-            "destination_name": dest.get("destination_name") or clean_city,
+        new_dins.append({
+            "bq_sync_id": did, "location_slug": loc_slug, "region": region, "country": country, "destination_name": dest_name,
             "cuisine_type": [str(x).strip() for x in (dn.get("cuisine_type") or ["Local Cuisine"]) if str(x).strip()][:3],
-            "price_tier": pt,
-            "accolade_badge": accolade,
+            "price_tier": pt, "accolade_badge": accolade,
             "neighborhood": str(dn.get("neighborhood") or "").strip(),
             "must_try_dishes": must_try,
             "know_before_you_go": str(dn.get("know_before_you_go") or "").strip(),
@@ -1843,103 +2024,299 @@ Set `source_listing_index` to the matching [EAT #i] index, write 100% original F
             "kids_menu_available": bool(dn.get("kids_menu_available")),
             "dietary_accommodations": [str(x).strip() for x in (dn.get("dietary_accommodations") or []) if str(x).strip()][:4],
             "must_order_items": must_try,
-            "nearby_accommodation_ids": list(dest.get("top_accommodation_ids") or []),
-            "latitude": float(dn.get("latitude") or dest["latitude"]),
-            "longitude": float(dn.get("longitude") or dest["longitude"]),
-            "street_address": str(dn.get("street_address") or clean_city),
+            "nearby_accommodation_ids": list(ex_acc_ids)[:8],
+            "latitude": float(dn.get("latitude") or base_lat),
+            "longitude": float(dn.get("longitude") or base_lng),
+            "street_address": str(dn.get("street_address") or dest_name),
             "seo_meta_title": str(dn.get("seo_meta_title") or dn["post_title"])[:70],
             "seo_meta_description": str(dn.get("seo_meta_description") or "")[:160],
             "post_title": str(dn.get("post_title") or short),
             "content_review": str(dn.get("content_review") or ""),
         })
 
+    for idx, actm in enumerate(parsed.activities[:need_act], start=1):
+        ac = actm.model_dump()
+        apply_listing_grounding(ac, seedo_list)
+        short = clean_snake(ac.get("activity_short_slug") or ac.get("post_title") or f"act_{idx}", 28)
+        acid = f"act_{city_snake}_{short}" if not short.startswith(f"act_{city_snake}") else short
+        if acid in ex_act_ids:
+            acid = f"{acid}_{idx}"
+        if acid in ex_act_ids:
+            continue
+        ex_act_ids.add(acid)
+        intensity = str(ac.get("intensity_level") or "Low").strip().title()
+        if intensity not in ("Low", "Medium", "High"):
+            intensity = "Low"
+        new_acts.append({
+            "bq_sync_id": acid, "location_slug": loc_slug, "region": region, "country": country, "destination_name": dest_name,
+            "activity_type": [str(x).strip() for x in (ac.get("activity_type") or ["Sightseeing"]) if str(x).strip()][:3],
+            "minimum_age": max(0, int(ac.get("minimum_age") or 0)),
+            "duration_hours": round(max(0.5, float(ac.get("duration_hours") or 2.0)), 1),
+            "intensity_level": intensity,
+            "is_stroller_friendly": bool(ac.get("is_stroller_friendly")),
+            "cash_cost_adult": max(0, int(ac.get("cash_cost_adult") or 0)),
+            "cash_cost_child": max(0, int(ac.get("cash_cost_child") or 0)),
+            "booking_affiliate_url": "",
+            "needs_advance_booking": bool(ac.get("needs_advance_booking")),
+            "included_in_cost": [str(x).strip() for x in (ac.get("included_in_cost") or []) if str(x).strip()][:4],
+            "nearby_dining_ids": list(ex_din_ids)[:8],
+            "seo_meta_title": str(ac.get("seo_meta_title") or ac["post_title"])[:70],
+            "seo_meta_description": str(ac.get("seo_meta_description") or "")[:160],
+            "latitude": float(ac.get("latitude") or base_lat),
+            "longitude": float(ac.get("longitude") or base_lng),
+            "street_address": str(ac.get("street_address") or dest_name),
+            "post_title": str(ac.get("post_title") or short),
+            "content_review": str(ac.get("content_review") or ""),
+            "insider_tips": str(ac.get("insider_tips") or ""),
+        })
+
+    valid_airline_map = {a["bq_sync_id"]: a for a in airlines}
+    fallback_air = "airline_united_01" if "airline_united_01" in valid_airline_map else airlines[0]["bq_sync_id"]
+    for idx, rtm in enumerate(parsed.flight_routes[:need_rt], start=1):
+        rt = rtm.model_dump()
+        origin = str(rt.get("origin_airport_code") or "").upper().strip()
+        if origin not in US_HUB_CITIES or origin in used_origins or origin == primary_iata:
+            origin = next((h for h in US_HUB_CITIES if h not in used_origins and h != primary_iata), "JFK")
+        used_origins.add(origin)
+        air_id = str(rt.get("airline_sync_id") or "").strip()
+        if air_id not in valid_airline_map:
+            air_id = fallback_air
+        air_code = (valid_airline_map[air_id].get("airline_code") or "ua").lower()
+        rid = f"route_{origin.lower()}_{primary_iata.lower()}_{air_code}"
+        if rid in ex_rt_ids:
+            rid = f"{rid}_{idx}"
+        ex_rt_ids.add(rid)
+        best_pts = [p for p in (rt.get("best_points_to_use") or []) if p in ALLOWED_ECOSYSTEMS] or ["Chase Ultimate Rewards", "Amex Membership Rewards"]
+        new_rts.append({
+            "route_id": rid, "airline_sync_id": air_id,
+            "origin_airport_code": origin, "origin_city_name": US_HUB_CITIES[origin],
+            "destination_airport_code": primary_iata, "destination_city_name": dest_name,
+            "is_direct_flight": bool(rt.get("is_direct_flight")),
+            "flight_duration_hours": round(max(1.0, float(rt.get("flight_duration_hours") or 6.0)), 1),
+            "seasonality": str(rt.get("seasonality") or "Year-Round"),
+            "best_points_to_use": best_pts,
+            "award_sweet_spot_notes": str(rt.get("award_sweet_spot_notes") or ""),
+        })
+
+    added_total = len(new_accs) + len(new_dins) + len(new_acts) + len(new_rts)
     print(
-        f"  [ENRICH] {clean_city} ({loc_slug}): {len(new_rows)} new dining picks "
-        f"| accolades={[r['accolade_badge'] for r in new_rows]} | model={used_model} | est=${est_cost:.4f}",
+        f"  [ENRICH] {dest_name} ({loc_slug}): +{len(new_accs)} stays, +{len(new_dins)} dining, "
+        f"+{len(new_acts)} acts, +{len(new_rts)} routes | model={used_model} | est=${est_cost:.4f}",
         flush=True,
     )
-    if dry_run or not new_rows:
-        return in_tok, out_tok, est_cost
+    if dry_run or added_total == 0:
+        return in_tok, out_tok, est_cost, added_total
 
-    # Insert ONLY non-existing rows (WHEN NOT MATCHED) so existing dining records are untouched
-    din_selects = [
-        f"""
-        SELECT
-          {sql_lit(dn['bq_sync_id'])} AS bq_sync_id,
-          {sql_lit(dn['location_slug'])} AS location_slug,
-          {sql_lit(dn['region'])} AS region,
-          {sql_lit(dn['country'])} AS country,
-          {sql_lit(dn['destination_name'])} AS destination_name,
-          {sql_lit(dn['cuisine_type'])} AS cuisine_type,
-          {sql_lit(dn['price_tier'])} AS price_tier,
-          {sql_lit(dn['accolade_badge'])} AS accolade_badge,
-          {sql_lit(dn['neighborhood'])} AS neighborhood,
-          {sql_lit(dn['must_try_dishes'])} AS must_try_dishes,
-          {sql_lit(dn['know_before_you_go'])} AS know_before_you_go,
-          CAST({sql_lit(dn['source_consensus_count'])} AS INT64) AS source_consensus_count,
-          {sql_lit(dn['vibe'])} AS vibe,
-          {sql_lit(dn['reservation_required'])} AS reservation_required,
-          {sql_lit(dn['is_family_friendly'])} AS is_family_friendly,
-          {sql_lit(dn['kids_menu_available'])} AS kids_menu_available,
-          {sql_lit(dn['dietary_accommodations'])} AS dietary_accommodations,
-          {sql_lit(dn['nearby_accommodation_ids'])} AS nearby_accommodation_ids,
-          CAST({sql_lit(dn['latitude'])} AS FLOAT64) AS latitude,
-          CAST({sql_lit(dn['longitude'])} AS FLOAT64) AS longitude,
-          {sql_lit(dn['street_address'])} AS street_address,
-          {sql_lit(dn['seo_meta_title'])} AS seo_meta_title,
-          {sql_lit(dn['seo_meta_description'])} AS seo_meta_description,
-          {sql_lit(dn['post_title'])} AS post_title,
-          ARRAY<STRING>[] AS gallery_image_urls,
-          {sql_lit(dn['must_order_items'])} AS must_order_items,
-          {sql_lit(dn['content_review'])} AS content_review
-        """
-        for dn in new_rows
-    ]
-    bq.query(
-        f"""
-        MERGE `{PROJECT_ID}.{DATASET_ID}.dining` T
-        USING ({' UNION ALL '.join(din_selects)}) S
-        ON T.bq_sync_id = S.bq_sync_id
-        WHEN NOT MATCHED THEN INSERT (
-          bq_sync_id, wp_post_id, location_slug, region, country, destination_name, cuisine_type, price_tier,
-          accolade_badge, neighborhood, must_try_dishes, know_before_you_go, source_consensus_count,
-          vibe, reservation_required, is_family_friendly, kids_menu_available,
-          dietary_accommodations, nearby_accommodation_ids, latitude, longitude,
-          street_address, seo_meta_title, seo_meta_description, post_title,
-          hero_image_url, gallery_image_urls, must_order_items, content_review,
-          photo_credit_name, photo_credit_url
-        ) VALUES (
-          S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.cuisine_type, S.price_tier,
-          S.accolade_badge, S.neighborhood, S.must_try_dishes, S.know_before_you_go, S.source_consensus_count,
-          S.vibe, S.reservation_required, S.is_family_friendly, S.kids_menu_available,
-          S.dietary_accommodations, S.nearby_accommodation_ids, S.latitude, S.longitude,
-          S.street_address, S.seo_meta_title, S.seo_meta_description, S.post_title,
-          NULL, S.gallery_image_urls, S.must_order_items, S.content_review,
-          NULL, NULL
-        )
-        """
-    ).result()
+    # Insert-only MERGEs so existing rows are never overwritten
+    if new_accs:
+        acc_sel = [
+            f"""
+            SELECT {sql_lit(a['bq_sync_id'])} AS bq_sync_id, {sql_lit(a['location_slug'])} AS location_slug,
+              {sql_lit(a['region'])} AS region, {sql_lit(a['country'])} AS country, {sql_lit(a['destination_name'])} AS destination_name,
+              {sql_lit(a['loyalty_program_slug'])} AS loyalty_program_slug, {sql_lit(a['nearby_dining_ids'])} AS nearby_dining_ids,
+              {sql_lit(a['related_activity_ids'])} AS related_activity_ids, ARRAY<STRING>[] AS packing_list_product_ids,
+              CAST({sql_lit(a['points_cost_low'])} AS INT64) AS points_cost_low, CAST({sql_lit(a['points_cost_high'])} AS INT64) AS points_cost_high,
+              CAST({sql_lit(a['cash_rate_low'])} AS INT64) AS cash_rate_low, CAST({sql_lit(a['cash_rate_high'])} AS INT64) AS cash_rate_high,
+              {sql_lit(a['category_tier'])} AS category_tier, {sql_lit(a['transfer_partners'])} AS transfer_partners,
+              CAST({sql_lit(a['max_room_occupancy'])} AS INT64) AS max_room_occupancy, {sql_lit(a['elite_status_perks'])} AS elite_status_perks,
+              {sql_lit(a['kids_club_available'])} AS kids_club_available, CAST({sql_lit(a['distance_from_airport_mins'])} AS INT64) AS distance_from_airport_mins,
+              CAST({sql_lit(a['resort_fee_cash'])} AS INT64) AS resort_fee_cash, {sql_lit(a['waives_resort_fees_on_award'])} AS waives_resort_fees_on_award,
+              ARRAY<STRING>[] AS gallery_image_urls, {sql_lit(a['on_property_dining'])} AS on_property_dining,
+              {sql_lit(a['has_club_lounge'])} AS has_club_lounge, {sql_lit(a['has_connecting_rooms'])} AS has_connecting_rooms,
+              {sql_lit(a['has_dedicated_spa'])} AS has_dedicated_spa, {sql_lit(a['has_zero_entry_pool'])} AS has_zero_entry_pool,
+              {sql_lit(a['amenity_highlights'])} AS amenity_highlights, {sql_lit(a['seo_meta_title'])} AS seo_meta_title,
+              {sql_lit(a['seo_meta_description'])} AS seo_meta_description, {sql_lit(a['faq_json'])} AS faq_json,
+              CAST({sql_lit(a['latitude'])} AS FLOAT64) AS latitude, CAST({sql_lit(a['longitude'])} AS FLOAT64) AS longitude,
+              {sql_lit(a['street_address'])} AS street_address, {sql_lit(a['city'])} AS city, {sql_lit(a['country_code'])} AS country_code,
+              {sql_lit(a['neighborhood_vibe'])} AS neighborhood_vibe, {sql_lit(a['post_title'])} AS post_title,
+              {sql_lit(a['content_intro_vibe'])} AS content_intro_vibe, {sql_lit(a['content_pros_cons'])} AS content_pros_cons,
+              {sql_lit(a['content_room_recommendation'])} AS content_room_recommendation
+            """
+            for a in new_accs
+        ]
+        bq.query(f"""
+            MERGE `{PROJECT_ID}.{DATASET_ID}.accommodations` T
+            USING ({' UNION ALL '.join(acc_sel)}) S ON T.bq_sync_id = S.bq_sync_id
+            WHEN NOT MATCHED THEN INSERT (
+              bq_sync_id, wp_post_id, location_slug, region, country, destination_name, loyalty_program_slug,
+              nearby_dining_ids, related_activity_ids, packing_list_product_ids,
+              points_cost_low, points_cost_high, cash_rate_low, cash_rate_high,
+              category_tier, transfer_partners, last_verified_timestamp,
+              max_room_occupancy, elite_status_perks, kids_club_available,
+              distance_from_airport_mins, resort_fee_cash, waives_resort_fees_on_award,
+              gallery_image_urls, on_property_dining, has_club_lounge, has_connecting_rooms,
+              has_dedicated_spa, has_zero_entry_pool, amenity_highlights,
+              seo_meta_title, seo_meta_description, faq_json, latitude, longitude,
+              street_address, city, country_code, neighborhood_vibe, post_title,
+              hero_image_url, content_intro_vibe, content_pros_cons, content_room_recommendation,
+              photo_credit_name, photo_credit_url
+            ) VALUES (
+              S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.loyalty_program_slug,
+              S.nearby_dining_ids, S.related_activity_ids, S.packing_list_product_ids,
+              S.points_cost_low, S.points_cost_high, S.cash_rate_low, S.cash_rate_high,
+              S.category_tier, S.transfer_partners, CURRENT_TIMESTAMP(),
+              S.max_room_occupancy, S.elite_status_perks, S.kids_club_available,
+              S.distance_from_airport_mins, S.resort_fee_cash, S.waives_resort_fees_on_award,
+              S.gallery_image_urls, S.on_property_dining, S.has_club_lounge, S.has_connecting_rooms,
+              S.has_dedicated_spa, S.has_zero_entry_pool, S.amenity_highlights,
+              S.seo_meta_title, S.seo_meta_description, S.faq_json, S.latitude, S.longitude,
+              S.street_address, S.city, S.country_code, S.neighborhood_vibe, S.post_title,
+              NULL, S.content_intro_vibe, S.content_pros_cons, S.content_room_recommendation,
+              NULL, NULL
+            )
+        """).result()
 
-    new_ids_lit = sql_lit([r["bq_sync_id"] for r in new_rows])
-    bq.query(
-        f"""
-        UPDATE `{PROJECT_ID}.{DATASET_ID}.accommodations`
-        SET nearby_dining_ids = ARRAY(
-          SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(nearby_dining_ids, ARRAY<STRING>[]), {new_ids_lit})) AS x
-        )
-        WHERE location_slug = {sql_lit(loc_slug)}
-        """
-    ).result()
-    bq.query(
-        f"""
+    if new_dins:
+        din_sel = [
+            f"""
+            SELECT {sql_lit(dn['bq_sync_id'])} AS bq_sync_id, {sql_lit(dn['location_slug'])} AS location_slug,
+              {sql_lit(dn['region'])} AS region, {sql_lit(dn['country'])} AS country, {sql_lit(dn['destination_name'])} AS destination_name,
+              {sql_lit(dn['cuisine_type'])} AS cuisine_type, {sql_lit(dn['price_tier'])} AS price_tier,
+              {sql_lit(dn['accolade_badge'])} AS accolade_badge, {sql_lit(dn['neighborhood'])} AS neighborhood,
+              {sql_lit(dn['must_try_dishes'])} AS must_try_dishes, {sql_lit(dn['know_before_you_go'])} AS know_before_you_go,
+              CAST({sql_lit(dn['source_consensus_count'])} AS INT64) AS source_consensus_count,
+              {sql_lit(dn['vibe'])} AS vibe, {sql_lit(dn['reservation_required'])} AS reservation_required,
+              {sql_lit(dn['is_family_friendly'])} AS is_family_friendly, {sql_lit(dn['kids_menu_available'])} AS kids_menu_available,
+              {sql_lit(dn['dietary_accommodations'])} AS dietary_accommodations, {sql_lit(dn['nearby_accommodation_ids'])} AS nearby_accommodation_ids,
+              CAST({sql_lit(dn['latitude'])} AS FLOAT64) AS latitude, CAST({sql_lit(dn['longitude'])} AS FLOAT64) AS longitude,
+              {sql_lit(dn['street_address'])} AS street_address, {sql_lit(dn['seo_meta_title'])} AS seo_meta_title,
+              {sql_lit(dn['seo_meta_description'])} AS seo_meta_description, {sql_lit(dn['post_title'])} AS post_title,
+              ARRAY<STRING>[] AS gallery_image_urls, {sql_lit(dn['must_order_items'])} AS must_order_items,
+              {sql_lit(dn['content_review'])} AS content_review
+            """
+            for dn in new_dins
+        ]
+        bq.query(f"""
+            MERGE `{PROJECT_ID}.{DATASET_ID}.dining` T
+            USING ({' UNION ALL '.join(din_sel)}) S ON T.bq_sync_id = S.bq_sync_id
+            WHEN NOT MATCHED THEN INSERT (
+              bq_sync_id, wp_post_id, location_slug, region, country, destination_name, cuisine_type, price_tier,
+              accolade_badge, neighborhood, must_try_dishes, know_before_you_go, source_consensus_count,
+              vibe, reservation_required, is_family_friendly, kids_menu_available,
+              dietary_accommodations, nearby_accommodation_ids, latitude, longitude,
+              street_address, seo_meta_title, seo_meta_description, post_title,
+              hero_image_url, gallery_image_urls, must_order_items, content_review,
+              photo_credit_name, photo_credit_url
+            ) VALUES (
+              S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.cuisine_type, S.price_tier,
+              S.accolade_badge, S.neighborhood, S.must_try_dishes, S.know_before_you_go, S.source_consensus_count,
+              S.vibe, S.reservation_required, S.is_family_friendly, S.kids_menu_available,
+              S.dietary_accommodations, S.nearby_accommodation_ids, S.latitude, S.longitude,
+              S.street_address, S.seo_meta_title, S.seo_meta_description, S.post_title,
+              NULL, S.gallery_image_urls, S.must_order_items, S.content_review,
+              NULL, NULL
+            )
+        """).result()
+
+    if new_acts:
+        act_sel = [
+            f"""
+            SELECT {sql_lit(ac['bq_sync_id'])} AS bq_sync_id, {sql_lit(ac['location_slug'])} AS location_slug,
+              {sql_lit(ac['region'])} AS region, {sql_lit(ac['country'])} AS country, {sql_lit(ac['destination_name'])} AS destination_name,
+              {sql_lit(ac['activity_type'])} AS activity_type, CAST({sql_lit(ac['minimum_age'])} AS INT64) AS minimum_age,
+              CAST({sql_lit(ac['duration_hours'])} AS FLOAT64) AS duration_hours, {sql_lit(ac['intensity_level'])} AS intensity_level,
+              {sql_lit(ac['is_stroller_friendly'])} AS is_stroller_friendly, CAST({sql_lit(ac['cash_cost_adult'])} AS INT64) AS cash_cost_adult,
+              CAST({sql_lit(ac['cash_cost_child'])} AS INT64) AS cash_cost_child, {sql_lit(ac['booking_affiliate_url'])} AS booking_affiliate_url,
+              {sql_lit(ac['needs_advance_booking'])} AS needs_advance_booking, {sql_lit(ac['included_in_cost'])} AS included_in_cost,
+              {sql_lit(ac['nearby_dining_ids'])} AS nearby_dining_ids, ARRAY<STRING>[] AS required_gear_product_ids,
+              {sql_lit(ac['seo_meta_title'])} AS seo_meta_title, {sql_lit(ac['seo_meta_description'])} AS seo_meta_description,
+              CAST({sql_lit(ac['latitude'])} AS FLOAT64) AS latitude, CAST({sql_lit(ac['longitude'])} AS FLOAT64) AS longitude,
+              {sql_lit(ac['street_address'])} AS street_address, {sql_lit(ac['post_title'])} AS post_title,
+              ARRAY<STRING>[] AS gallery_image_urls, {sql_lit(ac['content_review'])} AS content_review,
+              {sql_lit(ac['insider_tips'])} AS insider_tips
+            """
+            for ac in new_acts
+        ]
+        bq.query(f"""
+            MERGE `{PROJECT_ID}.{DATASET_ID}.activities` T
+            USING ({' UNION ALL '.join(act_sel)}) S ON T.bq_sync_id = S.bq_sync_id
+            WHEN NOT MATCHED THEN INSERT (
+              bq_sync_id, wp_post_id, location_slug, region, country, destination_name, activity_type, minimum_age,
+              duration_hours, intensity_level, is_stroller_friendly, cash_cost_adult,
+              cash_cost_child, booking_affiliate_url, needs_advance_booking,
+              included_in_cost, nearby_dining_ids, required_gear_product_ids,
+              seo_meta_title, seo_meta_description, latitude, longitude, street_address,
+              post_title, hero_image_url, gallery_image_urls, content_review, insider_tips,
+              photo_credit_name, photo_credit_url
+            ) VALUES (
+              S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.activity_type, S.minimum_age,
+              S.duration_hours, S.intensity_level, S.is_stroller_friendly, S.cash_cost_adult,
+              S.cash_cost_child, S.booking_affiliate_url, S.needs_advance_booking,
+              S.included_in_cost, S.nearby_dining_ids, S.required_gear_product_ids,
+              S.seo_meta_title, S.seo_meta_description, S.latitude, S.longitude, S.street_address,
+              S.post_title, NULL, S.gallery_image_urls, S.content_review, S.insider_tips,
+              NULL, NULL
+            )
+        """).result()
+
+    if new_rts:
+        rt_sel = [
+            f"""
+            SELECT {sql_lit(rt['route_id'])} AS route_id, {sql_lit(rt['airline_sync_id'])} AS airline_sync_id,
+              {sql_lit(rt['origin_airport_code'])} AS origin_airport_code, {sql_lit(rt['origin_city_name'])} AS origin_city_name,
+              {sql_lit(rt['destination_airport_code'])} AS destination_airport_code, {sql_lit(rt['destination_city_name'])} AS destination_city_name,
+              {sql_lit(rt['is_direct_flight'])} AS is_direct_flight, CAST({sql_lit(rt['flight_duration_hours'])} AS FLOAT64) AS flight_duration_hours,
+              {sql_lit(rt['seasonality'])} AS seasonality, {sql_lit(rt['best_points_to_use'])} AS best_points_to_use,
+              {sql_lit(rt['award_sweet_spot_notes'])} AS award_sweet_spot_notes
+            """
+            for rt in new_rts
+        ]
+        bq.query(f"""
+            MERGE `{PROJECT_ID}.{DATASET_ID}.flight_routes` T
+            USING ({' UNION ALL '.join(rt_sel)}) S ON T.route_id = S.route_id
+            WHEN NOT MATCHED THEN INSERT (
+              route_id, airline_sync_id, origin_airport_code, origin_city_name,
+              destination_airport_code, destination_city_name, is_direct_flight,
+              flight_duration_hours, seasonality, best_points_to_use, award_sweet_spot_notes
+            ) VALUES (
+              S.route_id, S.airline_sync_id, S.origin_airport_code, S.origin_city_name,
+              S.destination_airport_code, S.destination_city_name, S.is_direct_flight,
+              S.flight_duration_hours, S.seasonality, S.best_points_to_use, S.award_sweet_spot_notes
+            )
+        """).result()
+
+    # Union + dedupe parent destination arrays and child accommodation arrays
+    new_acc_ids = [r["bq_sync_id"] for r in new_accs]
+    new_din_ids = [r["bq_sync_id"] for r in new_dins]
+    new_act_ids = [r["bq_sync_id"] for r in new_acts]
+    bq.query(f"""
         UPDATE `{PROJECT_ID}.{DATASET_ID}.destinations`
-        SET top_dining_ids = ARRAY(
-          SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(top_dining_ids, ARRAY<STRING>[]), {new_ids_lit})) AS x
-        )
+        SET top_accommodation_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(top_accommodation_ids, ARRAY<STRING>[]), {sql_lit(new_acc_ids)})) AS x WHERE x IS NOT NULL AND x != ''),
+            top_dining_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(top_dining_ids, ARRAY<STRING>[]), {sql_lit(new_din_ids)})) AS x WHERE x IS NOT NULL AND x != ''),
+            top_activity_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(top_activity_ids, ARRAY<STRING>[]), {sql_lit(new_act_ids)})) AS x WHERE x IS NOT NULL AND x != '')
         WHERE location_slug = {sql_lit(loc_slug)}
-        """
-    ).result()
-    return in_tok, out_tok, est_cost
+    """).result()
+
+    if new_din_ids or new_act_ids:
+        bq.query(f"""
+            UPDATE `{PROJECT_ID}.{DATASET_ID}.accommodations`
+            SET nearby_dining_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(nearby_dining_ids, ARRAY<STRING>[]), {sql_lit(new_din_ids)})) AS x WHERE x IS NOT NULL AND x != ''),
+                related_activity_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(related_activity_ids, ARRAY<STRING>[]), {sql_lit(new_act_ids)})) AS x WHERE x IS NOT NULL AND x != '')
+            WHERE location_slug = {sql_lit(loc_slug)}
+        """).result()
+
+    # Link location_slug to matching credit_cards
+    ecos = set()
+    for a in new_accs:
+        ecos.update(a["transfer_partners"])
+    for rt in new_rts:
+        ecos.update(rt["best_points_to_use"])
+    loyalty_slugs = {a["loyalty_program_slug"] for a in new_accs}
+    matched_cards = [
+        c["bq_sync_id"] for c in cards
+        if (c.get("points_ecosystem") or "").strip() in ecos or bool(loyalty_slugs & set(c.get("transfer_partners") or []))
+    ]
+    if matched_cards:
+        bq.query(f"""
+            UPDATE `{PROJECT_ID}.{DATASET_ID}.credit_cards`
+            SET associated_destination_slugs = ARRAY(
+              SELECT DISTINCT slug FROM UNNEST(ARRAY_CONCAT(IFNULL(associated_destination_slugs, ARRAY<STRING>[]), ARRAY<STRING>[{sql_lit(loc_slug)}])) AS slug
+              WHERE slug IS NOT NULL AND slug != '' ORDER BY slug
+            )
+            WHERE bq_sync_id IN ({', '.join(sql_lit(cid) for cid in matched_cards)})
+        """).result()
+
+    return in_tok, out_tok, est_cost, added_total
 
 
 # ---------------------------------------------------------------------------
@@ -2006,6 +2383,10 @@ def main() -> None:
     target_cities: List[str] = []
     if args.cities:
         target_cities = [c.strip() for c in args.cities.split(",") if c.strip()]
+    elif args.enrich_existing:
+        under_depth = fetch_under_depth_destinations(bq)
+        target_cities = [str(r.get("destination_name") or r["location_slug"]) for r in under_depth]
+        print(f"Auto-selected {len(target_cities)} under-depth live destinations for enrichment: {target_cities}", flush=True)
     elif args.auto_top > 0:
         unbuilt = fetch_priority_report(bq, top_n=args.auto_top, only_unbuilt=True)
         target_cities = [str(r["city"]) for r in unbuilt]
@@ -2042,12 +2423,13 @@ def main() -> None:
     for idx, city in enumerate(target_cities, start=1):
         if args.enrich_existing:
             print(f"\n[{idx}/{len(target_cities)}] Enriching existing destination '{city}'...", flush=True)
-            in_tok, out_tok, cost = enrich_existing_destination(
-                bq, genai_client, model_candidates, bool(args.model), city, args.dry_run
+            in_tok, out_tok, cost, added = enrich_existing_destination(
+                bq, genai_client, model_candidates, bool(args.model), city, airlines, cards, args.dry_run
             )
             total_in += in_tok
             total_out += out_tok
             total_cost += cost
+            total_entities += added
             processed += 1
             continue
 

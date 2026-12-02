@@ -135,10 +135,12 @@
                     </div>
                 </div>
 
-                <?php funna_render_best_card_box('destination', $dest_id); ?>
-
             </div>
         </aside>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-6 lg:px-10 mb-10">
+        <?php funna_render_best_card_box('destination', $dest_id, 'grid', 6, $dest_short_name); ?>
     </div>
 
     <?php if ($show_concierge_map) :

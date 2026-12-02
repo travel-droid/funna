@@ -309,7 +309,7 @@
                     </section>
                 <?php endif; ?>
 
-                <?php funna_render_best_card_box('accommodation', $pid); ?>
+                <?php funna_render_best_card_box('accommodation', $pid, 'stack', 6); ?>
             </div>
         </aside>
     </div>

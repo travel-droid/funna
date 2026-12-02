@@ -101,6 +101,8 @@
             </a>
         </div>
 
+        <?php funna_render_best_card_box('activity', $pid, 'grid', 6); ?>
+
     </div>
 </article>
 </main>

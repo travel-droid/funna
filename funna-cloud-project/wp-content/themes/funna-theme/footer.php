@@ -541,6 +541,19 @@
         applyFilters(false);
     })();
 
+    // Sidebar "Show all N matching cards" toggle (template-parts/credit-card-matches.php)
+    document.querySelectorAll('[data-toggle-extra-cards]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const groupId = btn.dataset.toggleExtraCards;
+            const total = btn.dataset.totalCount || '';
+            const extras = document.querySelectorAll(`[data-extra-card="${groupId}"]`);
+            const expanded = btn.getAttribute('aria-expanded') === 'true';
+            extras.forEach((el) => el.classList.toggle('hidden', expanded));
+            btn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+            btn.textContent = expanded ? `Show all ${total} matching cards` : 'Show fewer cards';
+        });
+    });
+
     // Interactive "Points-to-Reality" Calculator (single-accommodations.php)
     (function () {
         const calc = document.querySelector('[data-points-calc]');
