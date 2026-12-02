@@ -800,28 +800,83 @@ function funna_register_custom_post_types() {
 add_action( 'init', 'funna_register_custom_post_types' );
 
 /**
+ * SHARED GEOGRAPHIC & DESTINATION-TYPE TAXONOMIES
+ */
+function funna_register_taxonomies() {
+    $geo_post_types = array( 'destinations', 'accommodations', 'dining', 'activities' );
+
+    register_taxonomy( 'geo_region', $geo_post_types, array(
+        'labels'            => array(
+            'name'          => 'Geography',
+            'singular_name' => 'Geography',
+            'menu_name'     => 'Geography',
+        ),
+        'hierarchical'      => true,
+        'public'            => true,
+        'show_ui'           => true,
+        'show_in_rest'      => true,
+        'show_admin_column' => true,
+        'rest_base'         => 'geo_region',
+        'rewrite'           => array(
+            'slug'         => 'explore',
+            'with_front'   => false,
+            'hierarchical' => true,
+        ),
+    ) );
+
+    register_taxonomy( 'destination_type', $geo_post_types, array(
+        'labels'            => array(
+            'name'          => 'Destination Types',
+            'singular_name' => 'Destination Type',
+            'menu_name'     => 'Destination Types',
+        ),
+        'hierarchical'      => false,
+        'public'            => true,
+        'show_ui'           => true,
+        'show_in_rest'      => true,
+        'show_admin_column' => true,
+        'rest_base'         => 'destination_type',
+        'rewrite'           => array(
+            'slug'       => 'type',
+            'with_front' => false,
+        ),
+    ) );
+}
+add_action( 'init', 'funna_register_taxonomies', 11 );
+
+/**
+ * Show all CPT archive entries on page 1 so client-side cascading filters see the full catalog.
+ */
+function funna_archive_posts_per_page( $query ) {
+    if ( ! is_admin() && $query->is_main_query() && $query->is_post_type_archive( array( 'destinations', 'accommodations', 'dining', 'activities', 'credit_cards' ) ) ) {
+        $query->set( 'posts_per_page', 100 );
+    }
+}
+add_action( 'pre_get_posts', 'funna_archive_posts_per_page' );
+
+/**
  * BIGQUERY REST API META FIELD REGISTRATION
  */
 function funna_register_all_rest_meta_fields() {
     $cpt_meta_config = array(
         'accommodations' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'last_verified_timestamp', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
-            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights'],
+            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'last_verified_timestamp', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
+            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights', 'destination_types'],
             'boolean'=> ['kids_club_available', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
         ),
         'dining' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city'],
-            'array'  => ['cuisine_type', 'dietary_accommodations', 'nearby_accommodation_ids', 'gallery_image_urls', 'must_order_items'],
+            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city'],
+            'array'  => ['cuisine_type', 'dietary_accommodations', 'nearby_accommodation_ids', 'gallery_image_urls', 'must_order_items', 'destination_types'],
             'boolean'=> ['reservation_required', 'is_family_friendly', 'kids_menu_available']
         ),
         'destinations' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_safety_tips'],
-            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners'],
+            'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'region', 'country', 'destination_name', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_safety_tips'],
+            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners', 'destination_types'],
             'boolean'=> ['visa_required_us_citizens']
         ),
         'activities' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
-            'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls'],
+            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
+            'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls', 'destination_types'],
             'boolean'=> ['is_stroller_friendly', 'needs_advance_booking']
         ),
         'airlines' => array(
@@ -862,12 +917,168 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261202' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261203' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261202' );
+        update_option( 'funna_rewrite_ver', '20261203' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
+
+/**
+ * GEOGRAPHIC HIERARCHY & BREADCRUMB HELPERS
+ */
+function funna_get_post_geo_meta($post_id) {
+    $region  = trim((string) get_post_meta($post_id, 'region', true));
+    $country = trim((string) get_post_meta($post_id, 'country', true));
+    $dest    = trim((string) get_post_meta($post_id, 'destination_name', true));
+
+    if ($region === '' || $country === '' || $dest === '') {
+        $terms = wp_get_post_terms($post_id, 'geo_region');
+        if (!is_wp_error($terms) && !empty($terms)) {
+            $by_id = array();
+            foreach ($terms as $t) {
+                $by_id[$t->term_id] = $t;
+            }
+            $deepest = null;
+            $max_depth = -1;
+            foreach ($terms as $t) {
+                $depth = count(get_ancestors($t->term_id, 'geo_region', 'taxonomy'));
+                if ($depth > $max_depth) {
+                    $max_depth = $depth;
+                    $deepest = $t;
+                }
+            }
+            if ($deepest) {
+                $anc_ids = array_reverse(get_ancestors($deepest->term_id, 'geo_region', 'taxonomy'));
+                $chain   = array();
+                foreach ($anc_ids as $aid) {
+                    $at = get_term($aid, 'geo_region');
+                    if ($at && !is_wp_error($at)) {
+                        $chain[] = $at->name;
+                    }
+                }
+                $chain[] = $deepest->name;
+                if ($region === '' && isset($chain[0])) {
+                    $region = $chain[0];
+                }
+                if ($country === '' && isset($chain[1])) {
+                    $country = $chain[1];
+                }
+                if ($dest === '' && isset($chain[2])) {
+                    $dest = $chain[2];
+                }
+            }
+        }
+    }
+
+    if ($dest === '') {
+        $city = trim((string) get_post_meta($post_id, 'city', true));
+        if ($city !== '') {
+            $dest = $city;
+        } else {
+            $loc_slug = trim((string) get_post_meta($post_id, 'location_slug', true));
+            if ($loc_slug !== '') {
+                $dest = funna_format_slug($loc_slug);
+            }
+        }
+    }
+
+    return array(
+        'region'           => $region,
+        'region_slug'      => $region !== '' ? sanitize_title($region) : '',
+        'country'          => $country,
+        'country_slug'     => $country !== '' ? sanitize_title($country) : '',
+        'destination_name' => $dest,
+        'dest_slug'        => $dest !== '' ? sanitize_title($dest) : '',
+    );
+}
+
+function funna_get_geo_breadcrumb_items($post_id, $archive_label = '', $post_type = '') {
+    $items = array(
+        array('name' => 'Home', 'url' => home_url('/')),
+    );
+
+    $terms = wp_get_post_terms($post_id, 'geo_region');
+    $geo_chain = array();
+    if (!is_wp_error($terms) && !empty($terms)) {
+        $deepest = null;
+        $max_depth = -1;
+        foreach ($terms as $t) {
+            $depth = count(get_ancestors($t->term_id, 'geo_region', 'taxonomy'));
+            if ($depth > $max_depth) {
+                $max_depth = $depth;
+                $deepest = $t;
+            }
+        }
+        if ($deepest) {
+            $anc_ids = array_reverse(get_ancestors($deepest->term_id, 'geo_region', 'taxonomy'));
+            foreach ($anc_ids as $aid) {
+                $at = get_term($aid, 'geo_region');
+                if ($at && !is_wp_error($at)) {
+                    $link = get_term_link($at, 'geo_region');
+                    if (!is_wp_error($link)) {
+                        $geo_chain[] = array('name' => $at->name, 'url' => $link);
+                    }
+                }
+            }
+            $leaf_link = get_term_link($deepest, 'geo_region');
+            if (!is_wp_error($leaf_link)) {
+                $geo_chain[] = array('name' => $deepest->name, 'url' => $leaf_link);
+            }
+        }
+    }
+
+    if (!empty($geo_chain)) {
+        foreach ($geo_chain as $g) {
+            $items[] = $g;
+        }
+        if ($post_type !== '' && $post_type !== 'destinations' && $archive_label !== '') {
+            $geo = funna_get_post_geo_meta($post_id);
+            $arch_url = get_post_type_archive_link($post_type);
+            if ($arch_url && !empty($geo['region_slug'])) {
+                $q_args = array('region' => $geo['region_slug']);
+                if (!empty($geo['country_slug'])) {
+                    $q_args['country'] = $geo['country_slug'];
+                }
+                if (!empty($geo['dest_slug'])) {
+                    $q_args['dest'] = $geo['dest_slug'];
+                }
+                $arch_url = add_query_arg($q_args, $arch_url);
+            }
+            $items[] = array('name' => $archive_label, 'url' => $arch_url);
+        }
+    } elseif ($post_type !== '' && $archive_label !== '') {
+        $items[] = array('name' => $archive_label, 'url' => get_post_type_archive_link($post_type));
+    }
+
+    return $items;
+}
+
+function funna_render_geo_breadcrumbs($post_id, $archive_label = '', $post_type = '', $on_dark = true) {
+    $items = funna_get_geo_breadcrumb_items($post_id, $archive_label, $post_type);
+    if (count($items) < 2) {
+        return;
+    }
+    $text_cls = $on_dark ? 'text-white/80 hover:text-funna-teal' : 'text-funna-navy/70 hover:text-funna-teal';
+    $sep_cls  = $on_dark ? 'text-white/40' : 'text-gray-300';
+    $bg_cls   = $on_dark ? 'bg-funna-navy/55 backdrop-blur-sm border border-white/15 px-3 py-1 rounded-full' : '';
+    ?>
+    <nav aria-label="Breadcrumb" class="mb-3 inline-flex max-w-full">
+        <ol class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold <?php echo esc_attr($bg_cls); ?>">
+            <?php foreach ($items as $idx => $item) : ?>
+                <?php if ($idx > 0) : ?>
+                    <li aria-hidden="true" class="<?php echo esc_attr($sep_cls); ?>">&rsaquo;</li>
+                <?php endif; ?>
+                <li>
+                    <a href="<?php echo esc_url($item['url']); ?>" class="transition-colors <?php echo esc_attr($text_cls); ?>">
+                        <?php echo esc_html($item['name']); ?>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ol>
+    </nav>
+    <?php
+}
 
 
 /**
@@ -989,14 +1200,28 @@ function funna_seo_geo($post_id) {
 }
 
 function funna_seo_breadcrumb($archive_label, $post_type, $post_id) {
+    $trail = funna_get_geo_breadcrumb_items($post_id, $archive_label, $post_type);
+    $trail[] = array(
+        'name' => wp_strip_all_tags(get_the_title($post_id)),
+        'url'  => get_permalink($post_id),
+    );
+    $elements = array();
+    $pos = 1;
+    foreach ($trail as $step) {
+        if (empty($step['name']) || empty($step['url'])) {
+            continue;
+        }
+        $elements[] = array(
+            '@type'    => 'ListItem',
+            'position' => $pos++,
+            'name'     => $step['name'],
+            'item'     => $step['url'],
+        );
+    }
     return array(
         '@type'           => 'BreadcrumbList',
         '@id'             => get_permalink($post_id) . '#breadcrumb',
-        'itemListElement' => array(
-            array('@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => home_url('/')),
-            array('@type' => 'ListItem', 'position' => 2, 'name' => $archive_label, 'item' => get_post_type_archive_link($post_type)),
-            array('@type' => 'ListItem', 'position' => 3, 'name' => wp_strip_all_tags(get_the_title($post_id)), 'item' => get_permalink($post_id)),
-        ),
+        'itemListElement' => $elements,
     );
 }
 
@@ -1050,6 +1275,42 @@ function funna_build_schema_graph() {
             'url'       => $site_url,
             'publisher' => array('@id' => $site_url . '/#organization'),
         );
+        return $graph;
+    }
+
+    if (is_tax(array('geo_region', 'destination_type'))) {
+        $term = get_queried_object();
+        if ($term && !is_wp_error($term)) {
+            $term_link = get_term_link($term);
+            if (!is_wp_error($term_link)) {
+                $elements = array(
+                    array('@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => home_url('/')),
+                );
+                $pos = 2;
+                if ($term->taxonomy === 'geo_region') {
+                    $elements[] = array('@type' => 'ListItem', 'position' => $pos++, 'name' => 'Destinations', 'item' => get_post_type_archive_link('destinations'));
+                    $anc_ids = array_reverse(get_ancestors($term->term_id, 'geo_region', 'taxonomy'));
+                    foreach ($anc_ids as $aid) {
+                        $at = get_term($aid, 'geo_region');
+                        if ($at && !is_wp_error($at)) {
+                            $alink = get_term_link($at, 'geo_region');
+                            if (!is_wp_error($alink)) {
+                                $elements[] = array('@type' => 'ListItem', 'position' => $pos++, 'name' => $at->name, 'item' => $alink);
+                            }
+                        }
+                    }
+                } else {
+                    $elements[] = array('@type' => 'ListItem', 'position' => $pos++, 'name' => 'Destinations', 'item' => get_post_type_archive_link('destinations'));
+                }
+                $elements[] = array('@type' => 'ListItem', 'position' => $pos, 'name' => $term->name, 'item' => $term_link);
+
+                $graph[] = array(
+                    '@type'           => 'BreadcrumbList',
+                    '@id'             => $term_link . '#breadcrumb',
+                    'itemListElement' => $elements,
+                );
+            }
+        }
         return $graph;
     }
 
@@ -1209,6 +1470,18 @@ function funna_output_seo_and_schema() {
         $image     = !empty($hero) ? $hero : $default_image;
         $url       = get_permalink($pid);
         $type      = is_front_page() ? 'website' : 'article';
+    } elseif (is_tax(array('geo_region', 'destination_type'))) {
+        $term = get_queried_object();
+        if ($term && !is_wp_error($term)) {
+            $term_link = get_term_link($term);
+            if (!is_wp_error($term_link)) {
+                $url = $term_link;
+            }
+            $title = $term->name . ' Travel & Points Guides – ' . $site_name;
+            $desc  = !empty($term->description)
+                ? funna_seo_clean_text($term->description)
+                : 'Explore ' . $term->name . ' destinations, points-bookable luxury stays, curated dining, and top things to do on Fun-na Travel.';
+        }
     } elseif (is_post_type_archive()) {
         $pt = get_query_var('post_type');
         $pt = is_array($pt) ? reset($pt) : $pt;

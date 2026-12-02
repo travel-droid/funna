@@ -36,7 +36,19 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
     $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
     ?>
 
-    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/80 backdrop-blur-sm p-3 md:px-4 md:py-2.5 mb-5 reveal">
+    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/85 backdrop-blur-sm p-3 md:px-4 md:py-3 mb-5 reveal space-y-2.5">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2 border-b border-funna-navy/10">
+            <?php get_template_part('template-parts/geo-filter-controls'); ?>
+            <div class="flex items-center gap-2.5 ml-auto shrink-0">
+                <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
+                    Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
+                </span>
+                <button type="button" data-filter-reset class="text-xs font-bold text-funna-teal hover:text-funna-red underline underline-offset-2 transition-colors cursor-pointer">
+                    Reset
+                </button>
+            </div>
+        </div>
+
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <?php if ( ! empty( $price_options ) ) : ?>
                 <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" data-filter-group="price">
@@ -59,15 +71,6 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                     Kids Menu
                 </button>
             </div>
-
-            <div class="flex items-center gap-2.5 ml-auto shrink-0">
-                <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
-                    Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
-                </span>
-                <button type="button" data-filter-reset class="text-xs font-bold text-funna-teal hover:text-funna-red underline underline-offset-2 transition-colors cursor-pointer">
-                    Reset
-                </button>
-            </div>
         </div>
     </section>
 
@@ -76,13 +79,17 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
         $i = 1;
         if ( have_posts() ) : while ( have_posts() ) : the_post();
             $pid          = get_the_ID();
+            $geo          = funna_get_post_geo_meta($pid);
             $hero_url     = funna_image_or_fallback(get_post_meta($pid, 'hero_image_url', true), $dining_fallback);
             $price_tier   = trim((string) get_post_meta($pid, 'price_tier', true));
             $family_ok    = funna_meta_bool($pid, 'is_family_friendly');
             $kids_menu    = funna_meta_bool($pid, 'kids_menu_available');
             $vibe         = get_post_meta($pid, 'vibe', true);
             $review       = get_post_meta($pid, 'content_review', true);
-            $location     = funna_format_slug(get_post_meta($pid, 'location_slug', true));
+            $location     = implode(', ', array_filter(array($geo['destination_name'], $geo['country'])));
+            if ($location === '') {
+                $location = funna_format_slug(get_post_meta($pid, 'location_slug', true));
+            }
             $cuisines     = get_post_meta($pid, 'cuisine_type', true);
             $cuisine_text = (!empty($cuisines) && is_array($cuisines)) ? implode(' • ', array_slice($cuisines, 0, 2)) : 'Curated Kitchen';
             $badge_parts  = array_filter(array($price_tier, $cuisine_text));
@@ -90,6 +97,12 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
             $delay_class  = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
         ?>
             <article data-filter-card
+                     data-region="<?php echo esc_attr($geo['region_slug']); ?>"
+                     data-region-label="<?php echo esc_attr($geo['region']); ?>"
+                     data-country="<?php echo esc_attr($geo['country_slug']); ?>"
+                     data-country-label="<?php echo esc_attr($geo['country']); ?>"
+                     data-dest="<?php echo esc_attr($geo['dest_slug']); ?>"
+                     data-dest-label="<?php echo esc_attr($geo['destination_name']); ?>"
                      data-price="<?php echo esc_attr($price_tier); ?>"
                      data-family="<?php echo $family_ok ? 'true' : 'false'; ?>"
                      data-kids-menu="<?php echo $kids_menu ? 'true' : 'false'; ?>"
@@ -109,10 +122,12 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
 
                 <div class="p-5 flex flex-col flex-grow">
                     <?php if (!empty($location)) : ?>
-                        <p class="text-funna-teal font-black text-[10px] uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                            <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
-                            <?php echo esc_html($location); ?>
-                        </p>
+                        <div class="mb-2">
+                            <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 border border-funna-navy/10 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider max-w-full">
+                                <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
+                                <span class="truncate"><?php echo esc_html($location); ?></span>
+                            </span>
+                        </div>
                     <?php endif; ?>
 
                     <h2 class="text-xl md:text-2xl font-black text-funna-navy mb-2 font-heading leading-snug group-hover:text-funna-teal transition-colors">

@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import os
+import re
 import base64
 from datetime import date, datetime
 from decimal import Decimal
@@ -13,6 +16,8 @@ WP_APP_PASS = os.environ.get("WP_APP_PASS")
 PROJECT_ID = os.environ.get("PROJECT_ID", "fun-na")
 DATASET_ID = "travel_data"
 
+GEO_POST_TYPES = {"destinations", "accommodations", "dining", "activities"}
+
 ARRAY_META_FIELDS = {
     "nearby_dining_ids", "related_activity_ids", "packing_list_product_ids",
     "transfer_partners", "gallery_image_urls", "amenity_highlights",
@@ -21,7 +26,7 @@ ARRAY_META_FIELDS = {
     "top_activity_ids", "location_packing_list_ids", "best_months_to_visit",
     "closest_airports", "activity_type", "included_in_cost",
     "required_gear_product_ids", "hub_airports", "best_points_to_use",
-    "associated_destination_slugs",
+    "associated_destination_slugs", "destination_types",
 }
 
 BOOLEAN_META_FIELDS = {
@@ -45,6 +50,13 @@ def build_auth_headers():
     }
 
 
+def slugify_term(name: str) -> str:
+    """Match WordPress sanitize_title() behavior for ASCII taxonomy terms."""
+    cleaned = str(name or "").strip().lower().replace("&", "")
+    cleaned = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+    return cleaned
+
+
 def serialize_meta_value(key, value):
     """Normalize BigQuery values to match WordPress REST meta schemas."""
     if value is None:
@@ -64,7 +76,151 @@ def serialize_meta_value(key, value):
     return str(value)
 
 
-def sync_row_to_wp(row_data, post_type, headers):
+def preload_taxonomy_terms(session: requests.Session, headers: dict, tax_rest_base: str) -> dict:
+    """Fetch existing terms for a taxonomy into an in-memory cache keyed by (parent_id, slug)."""
+    cache = {}
+    page = 1
+    while True:
+        url = f"{WP_BASE_URL}/wp-json/wp/v2/{tax_rest_base}?per_page=100&page={page}"
+        res = session.get(url, headers=headers, timeout=30)
+        if res.status_code != 200:
+            print(f"⚠️ Could not preload {tax_rest_base} page {page} ({res.status_code}): {res.text[:200]}")
+            break
+        batch = res.json()
+        if not isinstance(batch, list) or not batch:
+            break
+        for term in batch:
+            tid = int(term["id"])
+            parent = int(term.get("parent") or 0)
+            slug = str(term.get("slug") or "").lower()
+            name_key = slugify_term(term.get("name") or "")
+            if slug:
+                cache[(parent, slug)] = tid
+            if name_key:
+                cache[(parent, name_key)] = tid
+        total_pages = int(res.headers.get("X-WP-TotalPages", "1") or "1")
+        if page >= total_pages:
+            break
+        page += 1
+    print(f"Preloaded {len(set(cache.values()))} existing '{tax_rest_base}' terms.")
+    return cache
+
+
+def ensure_term(
+    session: requests.Session,
+    headers: dict,
+    tax_rest_base: str,
+    name: str,
+    parent_id: int,
+    cache: dict,
+) -> int | None:
+    """Get or create a single taxonomy term, caching by (parent_id, slug)."""
+    clean_name = str(name or "").strip()
+    if not clean_name:
+        return None
+    slug = slugify_term(clean_name)
+    if not slug:
+        return None
+
+    key = (parent_id, slug)
+    if key in cache:
+        return cache[key]
+
+    endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{tax_rest_base}"
+    payload = {"name": clean_name, "slug": slug}
+    if parent_id > 0:
+        payload["parent"] = parent_id
+
+    res = session.post(endpoint, headers=headers, json=payload, timeout=30)
+    if res.status_code in (200, 201):
+        tid = int(res.json()["id"])
+        cache[key] = tid
+        print(f"  + Created {tax_rest_base} term '{clean_name}' (id={tid}, parent={parent_id})")
+        return tid
+
+    # Handle race / existing term gracefully via WP REST error payload
+    try:
+        err_data = res.json()
+        if err_data.get("code") == "term_exists":
+            existing_id = err_data.get("data", {}).get("term_id")
+            if existing_id:
+                tid = int(existing_id)
+                cache[key] = tid
+                return tid
+    except Exception:
+        pass
+
+    print(f"⚠️ Failed to create {tax_rest_base} term '{clean_name}' ({res.status_code}): {res.text[:200]}")
+    return None
+
+
+def ensure_geo_terms(
+    session: requests.Session,
+    headers: dict,
+    region: str,
+    country: str,
+    destination_name: str,
+    geo_cache: dict,
+) -> list[int]:
+    """Ensure Region -> Country -> Destination hierarchy in geo_region and return term IDs."""
+    term_ids = []
+    region_clean = str(region or "").strip()
+    country_clean = str(country or "").strip()
+    dest_clean = str(destination_name or "").strip()
+
+    region_id = 0
+    if region_clean:
+        rid = ensure_term(session, headers, "geo_region", region_clean, 0, geo_cache)
+        if rid:
+            region_id = rid
+            term_ids.append(rid)
+
+    country_id = region_id
+    if country_clean:
+        cid = ensure_term(session, headers, "geo_region", country_clean, region_id, geo_cache)
+        if cid:
+            country_id = cid
+            if cid not in term_ids:
+                term_ids.append(cid)
+
+    # Avoid redundant 3rd level for city-states/island-nations like Singapore or Maldives
+    if dest_clean and slugify_term(dest_clean) != slugify_term(country_clean):
+        did = ensure_term(session, headers, "geo_region", dest_clean, country_id, geo_cache)
+        if did and did not in term_ids:
+            term_ids.append(did)
+
+    return term_ids
+
+
+def ensure_destination_types(
+    session: requests.Session,
+    headers: dict,
+    types_list,
+    type_cache: dict,
+) -> list[int]:
+    """Ensure destination_type terms exist and return their term IDs."""
+    if not types_list or not isinstance(types_list, (list, tuple)):
+        return []
+    term_ids = []
+    for raw in types_list:
+        label = str(raw or "").strip()
+        if not label:
+            continue
+        tid = ensure_term(session, headers, "destination_type", label, 0, type_cache)
+        if tid and tid not in term_ids:
+            term_ids.append(tid)
+    return term_ids
+
+
+def sync_row_to_wp(
+    session: requests.Session,
+    row_data,
+    post_type: str,
+    headers: dict,
+    geo_cache: dict,
+    type_cache: dict,
+    dest_types_by_slug: dict,
+):
     """Handles the Create or Update logic for a single row."""
     data = dict(row_data)
 
@@ -74,6 +230,11 @@ def sync_row_to_wp(row_data, post_type, headers):
         print(f"⚠️ Skipping row without unique ID in {post_type}")
         return False
     bq_id = str(bq_id)
+
+    # Propagate destination_types onto child CPTs from their parent destination
+    loc_slug = str(data.get("location_slug") or "").strip().lower()
+    if post_type in GEO_POST_TYPES and not data.get("destination_types") and loc_slug in dest_types_by_slug:
+        data["destination_types"] = dest_types_by_slug[loc_slug]
 
     # 1. Prepare the Payload
     post_title = (
@@ -89,26 +250,44 @@ def sync_row_to_wp(row_data, post_type, headers):
         "meta": {key: serialize_meta_value(key, value) for key, value in data.items()},
     }
 
+    if post_type in GEO_POST_TYPES:
+        geo_ids = ensure_geo_terms(
+            session,
+            headers,
+            data.get("region") or "",
+            data.get("country") or "",
+            data.get("destination_name") or "",
+            geo_cache,
+        )
+        if geo_ids:
+            wp_payload["geo_region"] = geo_ids
+
+        type_ids = ensure_destination_types(
+            session,
+            headers,
+            data.get("destination_types") or [],
+            type_cache,
+        )
+        if type_ids:
+            wp_payload["destination_type"] = type_ids
+
     # 2. UPSERT: Check if this record already exists in WP
-    # We search by 'slug' with status=any so drafts/pending posts are matched too
     endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{post_type}"
     search_url = f"{endpoint}?slug={bq_id}&status=any"
 
     try:
-        search_res = requests.get(search_url, headers=headers, timeout=30)
+        search_res = session.get(search_url, headers=headers, timeout=30)
         if search_res.status_code != 200:
             print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text}")
             return False
 
         existing = search_res.json()
         if isinstance(existing, list) and len(existing) > 0:
-            # UPDATE
             wp_id = existing[0]['id']
-            res = requests.post(f"{endpoint}/{wp_id}", headers=headers, json=wp_payload, timeout=30)
+            res = session.post(f"{endpoint}/{wp_id}", headers=headers, json=wp_payload, timeout=30)
             action = "UPDATED"
         else:
-            # CREATE
-            res = requests.post(endpoint, headers=headers, json=wp_payload, timeout=30)
+            res = session.post(endpoint, headers=headers, json=wp_payload, timeout=30)
             action = "CREATED"
 
         if res.status_code in [200, 201]:
@@ -132,12 +311,31 @@ def sync_bq_to_wp(request):
         return {"status": "Error", "message": str(e)}, 500
 
     client = bigquery.Client(project=PROJECT_ID)
+    session = requests.Session()
 
-    # Mapping Table Name -> WordPress Post Type Slug
+    # Preload taxonomy caches once per invocation
+    geo_cache = preload_taxonomy_terms(session, headers, "geo_region")
+    type_cache = preload_taxonomy_terms(session, headers, "destination_type")
+
+    # Preload destination_types keyed by location_slug so child posts inherit them
+    dest_types_by_slug = {}
+    try:
+        dt_query = (
+            f"SELECT LOWER(TRIM(location_slug)) AS norm_slug, destination_types "
+            f"FROM `{PROJECT_ID}.{DATASET_ID}.destinations` "
+            f"WHERE location_slug IS NOT NULL"
+        )
+        for r in client.query(dt_query).result():
+            if r["norm_slug"] and r["destination_types"]:
+                dest_types_by_slug[r["norm_slug"]] = list(r["destination_types"])
+    except Exception as e:
+        print(f"⚠️ Could not preload destination_types map: {e}")
+
+    # Sync destinations first so geo tree is created in canonical order
     sync_map = {
+        'destinations': 'destinations',
         'accommodations': 'accommodations',
         'dining': 'dining',
-        'destinations': 'destinations',
         'activities': 'activities',
         'airlines': 'airlines',
         'flight_routes': 'flight_routes',
@@ -156,7 +354,15 @@ def sync_bq_to_wp(request):
             success_count = 0
             error_count = 0
             for row in rows:
-                if sync_row_to_wp(row, wp_post_type, headers):
+                if sync_row_to_wp(
+                    session,
+                    row,
+                    wp_post_type,
+                    headers,
+                    geo_cache,
+                    type_cache,
+                    dest_types_by_slug,
+                ):
                     success_count += 1
                 else:
                     error_count += 1

@@ -46,6 +46,7 @@
         </div>
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
+                <?php funna_render_geo_breadcrumbs($dest_id, 'Destinations', 'destinations', true); ?>
                 <span class="eyebrow text-funna-teal mb-2 block">Destination Guide</span>
                 <h1 class="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-4 leading-tight drop-shadow-xl font-heading"><?php echo esc_html($dest_title); ?></h1>
                 <div class="flex flex-wrap gap-2.5 text-xs md:text-sm font-bold text-white">

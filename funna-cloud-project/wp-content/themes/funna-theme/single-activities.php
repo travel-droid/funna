@@ -28,6 +28,7 @@
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
+                <?php funna_render_geo_breadcrumbs($pid, 'Activities', 'activities', true); ?>
                 <span class="inline-block text-funna-teal font-black uppercase tracking-[0.2em] text-xs mb-2">
                     <?php echo !empty($intensity) ? esc_html($intensity) . ' Intensity • ' : ''; ?>Activity Guide
                 </span>

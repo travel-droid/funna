@@ -30,7 +30,28 @@
     $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
     ?>
 
-    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/80 backdrop-blur-sm p-3 md:px-4 md:py-2.5 mb-5 reveal">
+    <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/85 backdrop-blur-sm p-3 md:px-4 md:py-3 mb-5 reveal space-y-2.5">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2 border-b border-funna-navy/10">
+            <?php get_template_part('template-parts/geo-filter-controls'); ?>
+            <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:ml-auto">
+                <label class="sr-only" for="filter-sort-select">Sort stays</label>
+                <select id="filter-sort-select"
+                        data-filter-sort
+                        class="px-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer">
+                    <option value="featured">Featured</option>
+                    <option value="points-asc">Lowest Points</option>
+                    <option value="cash-desc">Highest Cash Value</option>
+                    <option value="cpp-desc">Best CPP Value</option>
+                </select>
+                <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
+                    Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
+                </span>
+                <button type="button" data-filter-reset class="text-xs font-bold text-funna-teal hover:text-funna-red underline underline-offset-2 transition-colors cursor-pointer">
+                    Reset
+                </button>
+            </div>
+        </div>
+
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <?php if ( ! empty( $loyalty_options ) ) : ?>
                 <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" data-filter-group="loyalty">
@@ -69,33 +90,17 @@
                     <option value="bilt">Bilt</option>
                 </select>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2 ml-auto shrink-0">
-                <label class="sr-only" for="filter-sort-select">Sort stays</label>
-                <select id="filter-sort-select"
-                        data-filter-sort
-                        class="px-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer">
-                    <option value="featured">Featured</option>
-                    <option value="points-asc">Lowest Points</option>
-                    <option value="cash-desc">Highest Cash Value</option>
-                    <option value="cpp-desc">Best CPP Value</option>
-                </select>
-                <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
-                    Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
-                </span>
-                <button type="button" data-filter-reset class="text-xs font-bold text-funna-teal hover:text-funna-red underline underline-offset-2 transition-colors cursor-pointer">
-                    Reset
-                </button>
-            </div>
         </div>
     </section>
 
     <div data-filter-grid class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
         <?php $i = 1; if ( have_posts() ) : while ( have_posts() ) : the_post();
             $pid          = get_the_ID();
+            $geo          = funna_get_post_geo_meta($pid);
             $points_low   = get_post_meta($pid, 'points_cost_low', true);
             $cash_low     = get_post_meta($pid, 'cash_rate_low', true);
             $city         = get_post_meta($pid, 'city', true);
+            $loc_pill     = implode(', ', array_filter(array($geo['destination_name'] ?: $city, $geo['country'])));
             $vibe         = get_post_meta($pid, 'content_intro_vibe', true);
             $loyalty_slug = (string) get_post_meta($pid, 'loyalty_program_slug', true);
             $fees_waived  = funna_meta_bool($pid, 'waives_resort_fees_on_award');
@@ -129,6 +134,12 @@
         ?>
             <article data-filter-card
                      data-index="<?php echo esc_attr($i); ?>"
+                     data-region="<?php echo esc_attr($geo['region_slug']); ?>"
+                     data-region-label="<?php echo esc_attr($geo['region']); ?>"
+                     data-country="<?php echo esc_attr($geo['country_slug']); ?>"
+                     data-country-label="<?php echo esc_attr($geo['country']); ?>"
+                     data-dest="<?php echo esc_attr($geo['dest_slug']); ?>"
+                     data-dest-label="<?php echo esc_attr($geo['destination_name']); ?>"
                      data-loyalty="<?php echo esc_attr($loyalty_slug); ?>"
                      data-points-low="<?php echo esc_attr(is_numeric($points_low) ? $points_low : ''); ?>"
                      data-cash-low="<?php echo esc_attr(is_numeric($cash_low) ? $cash_low : ''); ?>"
@@ -152,11 +163,11 @@
 
                 <div class="p-5 flex flex-col flex-grow">
                     <div class="flex items-center justify-between gap-2 mb-1.5 text-[10px] font-black uppercase tracking-wider">
-                        <span class="text-funna-teal"><?php echo esc_html($pts_text); ?></span>
-                        <?php if (!empty($city)) : ?>
-                            <span class="text-gray-400 flex items-center gap-1 truncate">
+                        <span class="text-funna-teal shrink-0"><?php echo esc_html($pts_text); ?></span>
+                        <?php if (!empty($loc_pill)) : ?>
+                            <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 border border-funna-navy/10 px-2 py-0.5 rounded-full truncate">
                                 <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
-                                <?php echo esc_html($city); ?>
+                                <span class="truncate"><?php echo esc_html($loc_pill); ?></span>
                             </span>
                         <?php endif; ?>
                     </div>

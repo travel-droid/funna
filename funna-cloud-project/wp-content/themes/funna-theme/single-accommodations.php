@@ -42,6 +42,7 @@
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
+                <?php funna_render_geo_breadcrumbs($pid, 'Stays', 'accommodations', true); ?>
                 <?php
                 $tier_label = '';
                 if (!empty($tier)) {

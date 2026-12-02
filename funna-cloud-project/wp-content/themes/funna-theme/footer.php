@@ -107,13 +107,22 @@
         const resetButtons = document.querySelectorAll('[data-filter-reset]');
         const sortSelect = bar.querySelector('[data-filter-sort]');
         const filterSelects = Array.from(bar.querySelectorAll('[data-filter-select]'));
+        const regionSelect = bar.querySelector('[data-geo-select="region"]');
+        const countrySelect = bar.querySelector('[data-geo-select="country"]');
+        const destSelect = bar.querySelector('[data-geo-select="dest"]');
+        const viewButtons = Array.from(bar.querySelectorAll('[data-view-toggle]'));
+        const groupedContainer = document.querySelector('[data-grouped-container]');
 
         const ACTIVE_CLASSES = ['bg-funna-red', 'text-white', 'border-funna-red', 'shadow-sm', 'shadow-funna-red/20'];
         const INACTIVE_CLASSES = ['bg-funna-cream', 'text-funna-navy', 'border-funna-navy/10', 'hover:border-funna-teal', 'hover:text-funna-teal'];
+        const VIEW_ACTIVE = ['bg-funna-navy', 'text-white'];
+        const VIEW_INACTIVE = ['text-funna-navy', 'hover:text-funna-teal'];
 
         const groupState = {};
         const toggleState = {};
         const selectState = {};
+        const geoState = { region: 'all', country: 'all', dest: 'all' };
+        let viewMode = (groupedContainer && bar.dataset.defaultView === 'region') ? 'region' : 'grid';
 
         bar.querySelectorAll('[data-filter-group]').forEach((group) => {
             groupState[group.dataset.filterGroup] = 'all';
@@ -136,7 +145,129 @@
             }
         }
 
+        function setViewVisual() {
+            viewButtons.forEach((btn) => {
+                const isActive = btn.dataset.viewToggle === viewMode;
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                if (isActive) {
+                    btn.classList.remove(...VIEW_INACTIVE);
+                    btn.classList.add(...VIEW_ACTIVE);
+                } else {
+                    btn.classList.remove(...VIEW_ACTIVE);
+                    btn.classList.add(...VIEW_INACTIVE);
+                }
+            });
+        }
+
+        function rebuildSelectOptions(sel, itemsMap, defaultLabel, currentVal) {
+            if (!sel) return 'all';
+            const entries = Array.from(itemsMap.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+            sel.innerHTML = '';
+            const allOpt = document.createElement('option');
+            allOpt.value = 'all';
+            allOpt.textContent = defaultLabel;
+            sel.appendChild(allOpt);
+            entries.forEach(([slug, label]) => {
+                const opt = document.createElement('option');
+                opt.value = slug;
+                opt.textContent = label;
+                sel.appendChild(opt);
+            });
+            const nextVal = itemsMap.has(currentVal) ? currentVal : 'all';
+            sel.value = nextVal;
+            return nextVal;
+        }
+
+        function updateGeoDropdowns() {
+            if (!regionSelect && !countrySelect && !destSelect) return;
+            const countryMap = new Map();
+            const destMap = new Map();
+
+            cards.forEach((card) => {
+                const r = card.dataset.region || '';
+                const c = card.dataset.country || '';
+                const cLabel = card.dataset.countryLabel || c;
+                const d = card.dataset.dest || '';
+                const dLabel = card.dataset.destLabel || d;
+
+                const regionOk = geoState.region === 'all' || r === geoState.region;
+                if (regionOk && c) {
+                    countryMap.set(c, cLabel);
+                }
+            });
+
+            geoState.country = rebuildSelectOptions(countrySelect, countryMap, 'All Countries', geoState.country);
+
+            cards.forEach((card) => {
+                const r = card.dataset.region || '';
+                const c = card.dataset.country || '';
+                const d = card.dataset.dest || '';
+                const dLabel = card.dataset.destLabel || d;
+
+                const regionOk = geoState.region === 'all' || r === geoState.region;
+                const countryOk = geoState.country === 'all' || c === geoState.country;
+                if (regionOk && countryOk && d) {
+                    destMap.set(d, dLabel);
+                }
+            });
+
+            geoState.dest = rebuildSelectOptions(destSelect, destMap, 'All Destinations', geoState.dest);
+        }
+
+        function syncUrlParams() {
+            if (!window.history || !window.history.replaceState) return;
+            const url = new URL(window.location.href);
+            const pairs = [
+                ['region', geoState.region],
+                ['country', geoState.country],
+                ['dest', geoState.dest],
+                ['type', groupState.type || 'all'],
+            ];
+            pairs.forEach(([k, v]) => {
+                if (v && v !== 'all') {
+                    url.searchParams.set(k, v);
+                } else {
+                    url.searchParams.delete(k);
+                }
+            });
+            window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+        }
+
+        function hydrateFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const r = (params.get('region') || '').trim().toLowerCase();
+            const c = (params.get('country') || '').trim().toLowerCase();
+            const d = (params.get('dest') || '').trim().toLowerCase();
+            const t = (params.get('type') || '').trim().toLowerCase();
+
+            if (r && regionSelect && Array.from(regionSelect.options).some((o) => o.value === r)) {
+                geoState.region = r;
+                regionSelect.value = r;
+            }
+            if (c) geoState.country = c;
+            if (d) geoState.dest = d;
+            updateGeoDropdowns();
+
+            if (t && Object.prototype.hasOwnProperty.call(groupState, 'type')) {
+                const typeGroup = bar.querySelector('[data-filter-group="type"]');
+                const matchBtn = typeGroup ? typeGroup.querySelector(`[data-filter-value="${t}"]`) : null;
+                if (matchBtn) {
+                    groupState.type = t;
+                    typeGroup.querySelectorAll('[data-filter-value]').forEach((b) => setPillVisual(b, b === matchBtn));
+                }
+            }
+        }
+
         function cardMatches(card) {
+            if (geoState.region !== 'all' && (card.dataset.region || '') !== geoState.region) return false;
+            if (geoState.country !== 'all' && (card.dataset.country || '') !== geoState.country) return false;
+            if (geoState.dest !== 'all' && (card.dataset.dest || '') !== geoState.dest) return false;
+
+            if (groupState.type && groupState.type !== 'all') {
+                const cardTypes = (card.dataset.types || '').split('|').filter(Boolean);
+                if (!cardTypes.includes(groupState.type)) return false;
+            }
+
             if (groupState.loyalty && groupState.loyalty !== 'all') {
                 if ((card.dataset.loyalty || '') !== groupState.loyalty) return false;
             }
@@ -205,28 +336,147 @@
             sorted.forEach((card) => grid.appendChild(card));
         }
 
-        function applyFilters() {
-            sortCards();
-            let visible = 0;
+        function renderRegionGroups(visibleCards) {
+            if (!groupedContainer) return;
+            if (viewMode !== 'region') {
+                groupedContainer.classList.add('hidden');
+                grid.classList.remove('hidden');
+                cards.forEach((c) => grid.appendChild(c));
+                return;
+            }
+
+            const buckets = new Map();
+            visibleCards.forEach((card) => {
+                const rSlug = card.dataset.region || 'other';
+                const rLabel = card.dataset.regionLabel || 'Other Destinations';
+                const rUrl = card.dataset.regionUrl || '';
+                const cLabel = card.dataset.countryLabel || '';
+                if (!buckets.has(rSlug)) {
+                    buckets.set(rSlug, { label: rLabel, url: rUrl, countries: new Set(), items: [] });
+                }
+                const bucket = buckets.get(rSlug);
+                if (cLabel) bucket.countries.add(cLabel);
+                bucket.items.push(card);
+            });
+
+            groupedContainer.innerHTML = '';
+            const orderedKeys = Array.from(buckets.keys()).sort((a, b) =>
+                buckets.get(a).label.localeCompare(buckets.get(b).label)
+            );
+
+            orderedKeys.forEach((key) => {
+                const b = buckets.get(key);
+                const section = document.createElement('section');
+                section.className = 'space-y-4';
+
+                const header = document.createElement('div');
+                header.className = 'flex flex-wrap items-center justify-between gap-2 border-b border-funna-navy/10 pb-2.5';
+
+                const left = document.createElement('div');
+                left.className = 'flex flex-wrap items-center gap-2';
+
+                const h2 = document.createElement('h2');
+                h2.className = 'text-xl md:text-2xl font-black text-funna-navy font-heading';
+                if (b.url) {
+                    const a = document.createElement('a');
+                    a.href = b.url;
+                    a.className = 'hover:text-funna-teal transition-colors';
+                    a.textContent = b.label;
+                    h2.appendChild(a);
+                } else {
+                    h2.textContent = b.label;
+                }
+                left.appendChild(h2);
+
+                Array.from(b.countries).sort().forEach((countryName) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'text-[10px] font-bold bg-funna-cream text-funna-navy/75 border border-funna-navy/10 px-2.5 py-0.5 rounded-full';
+                    badge.textContent = countryName;
+                    left.appendChild(badge);
+                });
+                header.appendChild(left);
+
+                if (b.url) {
+                    const hubLink = document.createElement('a');
+                    hubLink.href = b.url;
+                    hubLink.className = 'text-xs font-black text-funna-teal hover:text-funna-red transition-colors whitespace-nowrap';
+                    hubLink.textContent = `Explore ${b.label} (${b.items.length}) →`;
+                    header.appendChild(hubLink);
+                }
+
+                const subGrid = document.createElement('div');
+                subGrid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6';
+                b.items.forEach((card) => subGrid.appendChild(card));
+
+                section.appendChild(header);
+                section.appendChild(subGrid);
+                groupedContainer.appendChild(section);
+            });
+
+            grid.classList.add('hidden');
+            groupedContainer.classList.toggle('hidden', visibleCards.length === 0);
+        }
+
+        function applyFilters(updateUrl) {
+            if (!groupedContainer || viewMode === 'grid') {
+                sortCards();
+            }
+            const visibleCards = [];
             cards.forEach((card) => {
                 if (cardMatches(card)) {
                     card.classList.remove('hidden');
                     if (card.classList.contains('reveal')) {
                         card.classList.add('is-visible', 'active');
                     }
-                    visible += 1;
+                    visibleCards.push(card);
                 } else {
                     card.classList.add('hidden');
                 }
             });
 
+            if (groupedContainer) {
+                renderRegionGroups(visibleCards);
+            }
+
             if (counter) {
-                counter.textContent = `Showing ${visible} of ${cards.length}`;
+                counter.textContent = `Showing ${visibleCards.length} of ${cards.length}`;
             }
             if (emptyState) {
-                emptyState.classList.toggle('hidden', visible > 0 || cards.length === 0);
+                emptyState.classList.toggle('hidden', visibleCards.length > 0 || cards.length === 0);
+            }
+            if (updateUrl) {
+                syncUrlParams();
             }
         }
+
+        if (regionSelect) {
+            regionSelect.addEventListener('change', () => {
+                geoState.region = regionSelect.value || 'all';
+                updateGeoDropdowns();
+                applyFilters(true);
+            });
+        }
+        if (countrySelect) {
+            countrySelect.addEventListener('change', () => {
+                geoState.country = countrySelect.value || 'all';
+                updateGeoDropdowns();
+                applyFilters(true);
+            });
+        }
+        if (destSelect) {
+            destSelect.addEventListener('change', () => {
+                geoState.dest = destSelect.value || 'all';
+                applyFilters(true);
+            });
+        }
+
+        viewButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                viewMode = btn.dataset.viewToggle || 'grid';
+                setViewVisual();
+                applyFilters(false);
+            });
+        });
 
         bar.querySelectorAll('[data-filter-group]').forEach((group) => {
             const key = group.dataset.filterGroup;
@@ -235,7 +485,7 @@
                 btn.addEventListener('click', () => {
                     groupState[key] = btn.dataset.filterValue;
                     buttons.forEach((b) => setPillVisual(b, b === btn));
-                    applyFilters();
+                    applyFilters(key === 'type');
                 });
             });
         });
@@ -245,19 +495,19 @@
             btn.addEventListener('click', () => {
                 toggleState[key] = !toggleState[key];
                 setPillVisual(btn, toggleState[key]);
-                applyFilters();
+                applyFilters(false);
             });
         });
 
         filterSelects.forEach((sel) => {
             sel.addEventListener('change', () => {
                 selectState[sel.dataset.filterSelect] = sel.value || 'all';
-                applyFilters();
+                applyFilters(false);
             });
         });
 
         if (sortSelect) {
-            sortSelect.addEventListener('change', applyFilters);
+            sortSelect.addEventListener('change', () => applyFilters(false));
         }
 
         resetButtons.forEach((btn) => {
@@ -265,6 +515,11 @@
                 Object.keys(groupState).forEach((key) => { groupState[key] = 'all'; });
                 Object.keys(toggleState).forEach((key) => { toggleState[key] = false; });
                 Object.keys(selectState).forEach((key) => { selectState[key] = 'all'; });
+                geoState.region = 'all';
+                geoState.country = 'all';
+                geoState.dest = 'all';
+                if (regionSelect) regionSelect.value = 'all';
+                updateGeoDropdowns();
 
                 bar.querySelectorAll('[data-filter-group]').forEach((group) => {
                     group.querySelectorAll('[data-filter-value]').forEach((pill) => {
@@ -276,9 +531,13 @@
                 });
                 filterSelects.forEach((sel) => { sel.value = 'all'; });
                 if (sortSelect) { sortSelect.value = 'featured'; }
-                applyFilters();
+                applyFilters(true);
             });
         });
+
+        setViewVisual();
+        hydrateFromUrl();
+        applyFilters(false);
     })();
 
     // Interactive "Points-to-Reality" Calculator (single-accommodations.php)

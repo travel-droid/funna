@@ -58,6 +58,26 @@ ALLOWED_ECOSYSTEMS = {
     "Bilt Rewards",
 }
 
+ALLOWED_REGIONS = {
+    "North America",
+    "Europe",
+    "Asia",
+    "Caribbean & Latin America",
+    "South Pacific",
+    "Middle East & Africa",
+}
+
+ALLOWED_DESTINATION_TYPES = {
+    "Beach & Island",
+    "Major City",
+    "Mountain & Ski",
+    "Nature & Parks",
+    "Cultural & Historic",
+    "Resort & Wellness",
+    "Family Favorite",
+    "Food & Wine",
+}
+
 
 # ---------------------------------------------------------------------------
 # Pydantic Structured Output Schema (One Gemini call per city)
@@ -71,6 +91,10 @@ class FAQItem(BaseModel):
 class ExtractedDestination(BaseModel):
     location_slug: str = Field(description="Deterministic lowercase kebab-case slug, e.g. 'london-uk', 'rome-italy', 'puerto-vallarta-mexico'")
     parent_region_slug: str = Field(description="Region slug: 'europe', 'north-america', 'latin-america', 'caribbean', 'asia', or 'oceania'")
+    region: str = Field(description="Standardized region: 'North America', 'Europe', 'Asia', 'Caribbean & Latin America', 'South Pacific', or 'Middle East & Africa'")
+    country: str = Field(description="Full English country name, e.g. 'United States', 'France', 'Japan', 'Mexico'")
+    destination_name: str = Field(description="Clean short city or destination name, e.g. 'Paris', 'London', 'Maui', 'Los Cabos'")
+    destination_types: List[str] = Field(description="1 to 3 types strictly from: 'Beach & Island', 'Major City', 'Mountain & Ski', 'Nature & Parks', 'Cultural & Historic', 'Resort & Wellness', 'Family Favorite', 'Food & Wine'")
     post_title: str = Field(description="Engaging Fun-na editorial guide title, e.g. 'London on Points: Royal Stays & Sweet-Spot Flights'")
     latitude: float = Field(description="City center latitude in decimal degrees")
     longitude: float = Field(description="City center longitude in decimal degrees")
@@ -692,6 +716,30 @@ def normalize_bundle(
 
     d = bundle.destination.model_dump()
     loc_slug = clean_kebab(d["location_slug"] or clean_city)
+    region = str(d.get("region") or "").strip()
+    if region not in ALLOWED_REGIONS:
+        region_fallback = {
+            "north-america": "North America",
+            "europe": "Europe",
+            "asia": "Asia",
+            "latin-america": "Caribbean & Latin America",
+            "caribbean": "Caribbean & Latin America",
+            "oceania": "South Pacific",
+            "south-pacific": "South Pacific",
+            "middle-east": "Middle East & Africa",
+            "africa": "Middle East & Africa",
+        }
+        region = region_fallback.get(clean_kebab(d.get("parent_region_slug") or ""), "North America")
+    country = str(d.get("country") or clean_city).strip()
+    dest_name = str(d.get("destination_name") or clean_city).strip()
+    dest_types = [
+        str(t).strip()
+        for t in (d.get("destination_types") or [])
+        if str(t).strip() in ALLOWED_DESTINATION_TYPES
+    ][:3]
+    if not dest_types:
+        dest_types = ["Major City"]
+
     airports = [
         re.sub(r"[^A-Z]", "", a.upper())[:3]
         for a in (d.get("closest_airports") or [])
@@ -839,14 +887,23 @@ def normalize_bundle(
     din_ids = [r["bq_sync_id"] for r in din_rows]
     act_ids = [r["bq_sync_id"] for r in act_rows]
 
-    # Populate relational cross-link arrays across child entities
+    # Populate relational cross-link arrays and geography across child entities
     for r in acc_rows:
         r["nearby_dining_ids"] = din_ids
         r["related_activity_ids"] = act_ids
+        r["region"] = region
+        r["country"] = country
+        r["destination_name"] = dest_name
     for r in din_rows:
         r["nearby_accommodation_ids"] = acc_ids
+        r["region"] = region
+        r["country"] = country
+        r["destination_name"] = dest_name
     for r in act_rows:
         r["nearby_dining_ids"] = din_ids
+        r["region"] = region
+        r["country"] = country
+        r["destination_name"] = dest_name
 
     # Normalize flight routes
     route_rows = []
@@ -891,6 +948,10 @@ def normalize_bundle(
         "bq_sync_id": dest_sync_id,
         "location_slug": loc_slug,
         "parent_region_slug": clean_kebab(d.get("parent_region_slug") or "world"),
+        "region": region,
+        "country": country,
+        "destination_name": dest_name,
+        "destination_types": dest_types,
         "top_accommodation_ids": acc_ids,
         "top_dining_ids": din_ids,
         "top_activity_ids": act_ids,
@@ -952,6 +1013,10 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         {sql_lit(d['bq_sync_id'])} AS bq_sync_id,
         {sql_lit(d['location_slug'])} AS location_slug,
         {sql_lit(d['parent_region_slug'])} AS parent_region_slug,
+        {sql_lit(d['region'])} AS region,
+        {sql_lit(d['country'])} AS country,
+        {sql_lit(d['destination_name'])} AS destination_name,
+        {sql_lit(d['destination_types'])} AS destination_types,
         {sql_lit(d['top_accommodation_ids'])} AS top_accommodation_ids,
         {sql_lit(d['top_dining_ids'])} AS top_dining_ids,
         {sql_lit(d['top_activity_ids'])} AS top_activity_ids,
@@ -978,6 +1043,10 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
     WHEN MATCHED THEN UPDATE SET
       location_slug = S.location_slug,
       parent_region_slug = S.parent_region_slug,
+      region = S.region,
+      country = S.country,
+      destination_name = S.destination_name,
+      destination_types = S.destination_types,
       top_accommodation_ids = S.top_accommodation_ids,
       top_dining_ids = S.top_dining_ids,
       top_activity_ids = S.top_activity_ids,
@@ -999,6 +1068,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       content_safety_tips = S.content_safety_tips
     WHEN NOT MATCHED THEN INSERT (
       bq_sync_id, wp_post_id, location_slug, parent_region_slug,
+      region, country, destination_name, destination_types,
       top_accommodation_ids, top_dining_ids, top_activity_ids, location_packing_list_ids,
       best_months_to_visit, weather_vibe, closest_airports, getting_around_mode,
       currency_code, visa_required_us_citizens, flight_points_sweet_spots, hotel_points_sweet_spots,
@@ -1007,6 +1077,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       photo_credit_name, photo_credit_url
     ) VALUES (
       S.bq_sync_id, NULL, S.location_slug, S.parent_region_slug,
+      S.region, S.country, S.destination_name, S.destination_types,
       S.top_accommodation_ids, S.top_dining_ids, S.top_activity_ids, S.location_packing_list_ids,
       S.best_months_to_visit, S.weather_vibe, S.closest_airports, S.getting_around_mode,
       S.currency_code, S.visa_required_us_citizens, S.flight_points_sweet_spots, S.hotel_points_sweet_spots,
@@ -1024,6 +1095,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         SELECT
           {sql_lit(a['bq_sync_id'])} AS bq_sync_id,
           {sql_lit(a['location_slug'])} AS location_slug,
+          {sql_lit(a['region'])} AS region,
+          {sql_lit(a['country'])} AS country,
+          {sql_lit(a['destination_name'])} AS destination_name,
           {sql_lit(a['loyalty_program_slug'])} AS loyalty_program_slug,
           {sql_lit(a['nearby_dining_ids'])} AS nearby_dining_ids,
           {sql_lit(a['related_activity_ids'])} AS related_activity_ids,
@@ -1067,6 +1141,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
     ON T.bq_sync_id = S.bq_sync_id
     WHEN MATCHED THEN UPDATE SET
       location_slug = S.location_slug,
+      region = S.region,
+      country = S.country,
+      destination_name = S.destination_name,
       loyalty_program_slug = S.loyalty_program_slug,
       nearby_dining_ids = S.nearby_dining_ids,
       related_activity_ids = S.related_activity_ids,
@@ -1103,7 +1180,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       content_pros_cons = S.content_pros_cons,
       content_room_recommendation = S.content_room_recommendation
     WHEN NOT MATCHED THEN INSERT (
-      bq_sync_id, wp_post_id, location_slug, loyalty_program_slug,
+      bq_sync_id, wp_post_id, location_slug, region, country, destination_name, loyalty_program_slug,
       nearby_dining_ids, related_activity_ids, packing_list_product_ids,
       points_cost_low, points_cost_high, cash_rate_low, cash_rate_high,
       category_tier, transfer_partners, last_verified_timestamp,
@@ -1116,7 +1193,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       hero_image_url, content_intro_vibe, content_pros_cons, content_room_recommendation,
       photo_credit_name, photo_credit_url
     ) VALUES (
-      S.bq_sync_id, NULL, S.location_slug, S.loyalty_program_slug,
+      S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.loyalty_program_slug,
       S.nearby_dining_ids, S.related_activity_ids, S.packing_list_product_ids,
       S.points_cost_low, S.points_cost_high, S.cash_rate_low, S.cash_rate_high,
       S.category_tier, S.transfer_partners, CURRENT_TIMESTAMP(),
@@ -1139,6 +1216,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         SELECT
           {sql_lit(dn['bq_sync_id'])} AS bq_sync_id,
           {sql_lit(dn['location_slug'])} AS location_slug,
+          {sql_lit(dn['region'])} AS region,
+          {sql_lit(dn['country'])} AS country,
+          {sql_lit(dn['destination_name'])} AS destination_name,
           {sql_lit(dn['cuisine_type'])} AS cuisine_type,
           {sql_lit(dn['price_tier'])} AS price_tier,
           {sql_lit(dn['vibe'])} AS vibe,
@@ -1163,6 +1243,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
     ON T.bq_sync_id = S.bq_sync_id
     WHEN MATCHED THEN UPDATE SET
       location_slug = S.location_slug,
+      region = S.region,
+      country = S.country,
+      destination_name = S.destination_name,
       cuisine_type = S.cuisine_type,
       price_tier = S.price_tier,
       vibe = S.vibe,
@@ -1180,14 +1263,14 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       must_order_items = S.must_order_items,
       content_review = S.content_review
     WHEN NOT MATCHED THEN INSERT (
-      bq_sync_id, wp_post_id, location_slug, cuisine_type, price_tier, vibe,
+      bq_sync_id, wp_post_id, location_slug, region, country, destination_name, cuisine_type, price_tier, vibe,
       reservation_required, is_family_friendly, kids_menu_available,
       dietary_accommodations, nearby_accommodation_ids, latitude, longitude,
       street_address, seo_meta_title, seo_meta_description, post_title,
       hero_image_url, gallery_image_urls, must_order_items, content_review,
       photo_credit_name, photo_credit_url
     ) VALUES (
-      S.bq_sync_id, NULL, S.location_slug, S.cuisine_type, S.price_tier, S.vibe,
+      S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.cuisine_type, S.price_tier, S.vibe,
       S.reservation_required, S.is_family_friendly, S.kids_menu_available,
       S.dietary_accommodations, S.nearby_accommodation_ids, S.latitude, S.longitude,
       S.street_address, S.seo_meta_title, S.seo_meta_description, S.post_title,
@@ -1204,6 +1287,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         SELECT
           {sql_lit(ac['bq_sync_id'])} AS bq_sync_id,
           {sql_lit(ac['location_slug'])} AS location_slug,
+          {sql_lit(ac['region'])} AS region,
+          {sql_lit(ac['country'])} AS country,
+          {sql_lit(ac['destination_name'])} AS destination_name,
           {sql_lit(ac['activity_type'])} AS activity_type,
           CAST({sql_lit(ac['minimum_age'])} AS INT64) AS minimum_age,
           CAST({sql_lit(ac['duration_hours'])} AS FLOAT64) AS duration_hours,
@@ -1232,6 +1318,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
     ON T.bq_sync_id = S.bq_sync_id
     WHEN MATCHED THEN UPDATE SET
       location_slug = S.location_slug,
+      region = S.region,
+      country = S.country,
+      destination_name = S.destination_name,
       activity_type = S.activity_type,
       minimum_age = S.minimum_age,
       duration_hours = S.duration_hours,
@@ -1252,7 +1341,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       content_review = S.content_review,
       insider_tips = S.insider_tips
     WHEN NOT MATCHED THEN INSERT (
-      bq_sync_id, wp_post_id, location_slug, activity_type, minimum_age,
+      bq_sync_id, wp_post_id, location_slug, region, country, destination_name, activity_type, minimum_age,
       duration_hours, intensity_level, is_stroller_friendly, cash_cost_adult,
       cash_cost_child, booking_affiliate_url, needs_advance_booking,
       included_in_cost, nearby_dining_ids, required_gear_product_ids,
@@ -1260,7 +1349,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       post_title, hero_image_url, gallery_image_urls, content_review, insider_tips,
       photo_credit_name, photo_credit_url
     ) VALUES (
-      S.bq_sync_id, NULL, S.location_slug, S.activity_type, S.minimum_age,
+      S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.activity_type, S.minimum_age,
       S.duration_hours, S.intensity_level, S.is_stroller_friendly, S.cash_cost_adult,
       S.cash_cost_child, S.booking_affiliate_url, S.needs_advance_booking,
       S.included_in_cost, S.nearby_dining_ids, S.required_gear_product_ids,
