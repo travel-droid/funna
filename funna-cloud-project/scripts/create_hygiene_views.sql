@@ -4,17 +4,41 @@
 -- ============================================================================
 
 -- 1. Clean & Deduplicated Dining Candidates (Michelin + Eater + Infatuation + Wikivoyage)
+-- Includes metro-area / borough rollup (e.g. Ciudad de México boroughs -> Mexico City,
+-- Brooklyn/Queens -> New York, Beverly Hills/Santa Monica -> Los Angeles, Miami Beach -> Miami, etc.)
+-- while preserving the original borough/suburb in `neighborhood`.
 CREATE OR REPLACE VIEW `fun-na.travel_data.v_clean_dining_candidates` AS
 WITH michelin_norm AS (
   SELECT
     'michelin' AS source_name,
     TRIM(name) AS venue_name,
     LOWER(REGEXP_REPLACE(TRIM(name), r'[^a-zA-Z0-9]', '')) AS name_key,
-    TRIM(city) AS raw_city,
-    LOWER(TRIM(REGEXP_REPLACE(COALESCE(city, ''), r'[-_]+', ' '))) AS city_norm,
+    CASE
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/ciudad-de-mexico/%' THEN 'Mexico City'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/city-of-edinburgh/%' THEN 'Edinburgh'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/greater-london/%' THEN 'London'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/tokyo-region/%' THEN 'Tokyo'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/kyoto-region/%' THEN 'Kyoto'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/osaka-region/%' THEN 'Osaka'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/hong-kong-region/%' THEN 'Hong Kong'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/bangkok-region/%' THEN 'Bangkok'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/singapore-region/%' THEN 'Singapore'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/seoul-capital-area/%' THEN 'Seoul'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/taipei-region/%' THEN 'Taipei'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/shanghai-municipality/%' THEN 'Shanghai'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/beijing-municipality/%' THEN 'Beijing'
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/district-of-columbia/%' THEN 'Washington'
+      ELSE TRIM(city)
+    END AS raw_city,
     TRIM(country) AS country,
     NULLIF(TRIM(street_address), '') AS street_address,
-    CAST(NULL AS STRING) AS neighborhood,
+    CASE
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/ciudad-de-mexico/%' THEN
+        REPLACE(TRIM(city), 'Hildalgo', 'Hidalgo')
+      WHEN LOWER(COALESCE(url, '')) LIKE '%/city-of-edinburgh/%' AND LOWER(TRIM(city)) != 'edinburgh' THEN
+        TRIM(city)
+      ELSE CAST(NULL AS STRING)
+    END AS neighborhood,
     latitude,
     longitude,
     NULLIF(TRIM(website), '') AS website,
@@ -214,18 +238,140 @@ wikivoyage_eat AS (
 ),
 
 unioned AS (
-  SELECT * FROM michelin_norm
+  SELECT
+    source_name, venue_name, name_key, raw_city, country, street_address, neighborhood,
+    latitude, longitude, website, cuisine_str, price_tier, raw_accolade, accolade_rank,
+    editorial_note, must_try_hint, know_before_hint
+  FROM michelin_norm
   UNION ALL
-  SELECT * FROM eater_norm
+  SELECT
+    source_name, venue_name, name_key, raw_city, country, street_address, neighborhood,
+    latitude, longitude, website, cuisine_str, price_tier, raw_accolade, accolade_rank,
+    editorial_note, must_try_hint, know_before_hint
+  FROM eater_norm
   UNION ALL
-  SELECT * FROM infatuation_norm
+  SELECT
+    source_name, venue_name, name_key, raw_city, country, street_address, neighborhood,
+    latitude, longitude, website, cuisine_str, price_tier, raw_accolade, accolade_rank,
+    editorial_note, must_try_hint, know_before_hint
+  FROM infatuation_norm
   UNION ALL
-  SELECT * FROM wikivoyage_eat
+  SELECT
+    source_name, venue_name, name_key, raw_city, country, street_address, neighborhood,
+    latitude, longitude, website, cuisine_str, price_tier, raw_accolade, accolade_rank,
+    editorial_note, must_try_hint, know_before_hint
+  FROM wikivoyage_eat
+),
+
+metro_expanded AS (
+  SELECT
+    source_name,
+    venue_name,
+    name_key,
+    CASE LOWER(TRIM(REGEXP_REPLACE(COALESCE(raw_city, ''), r'[-_]+', ' ')))
+      -- Mexico City boroughs (including Michelin's 'Miguel Hildalgo' typo)
+      WHEN 'miguel hidalgo' THEN 'Mexico City'
+      WHEN 'miguel hildalgo' THEN 'Mexico City'
+      WHEN 'cuauhtémoc' THEN 'Mexico City'
+      WHEN 'cuauhtemoc' THEN 'Mexico City'
+      WHEN 'álvaro obregón' THEN 'Mexico City'
+      WHEN 'alvaro obregon' THEN 'Mexico City'
+      WHEN 'benito juárez' THEN 'Mexico City'
+      WHEN 'benito juarez' THEN 'Mexico City'
+      WHEN 'coyoacán' THEN 'Mexico City'
+      WHEN 'coyoacan' THEN 'Mexico City'
+      WHEN 'ciudad de méxico' THEN 'Mexico City'
+      WHEN 'ciudad de mexico' THEN 'Mexico City'
+      WHEN 'cdmx' THEN 'Mexico City'
+      -- New York 5 boroughs
+      WHEN 'new york city' THEN 'New York'
+      WHEN 'nyc' THEN 'New York'
+      WHEN 'manhattan' THEN 'New York'
+      WHEN 'brooklyn' THEN 'New York'
+      WHEN 'queens' THEN 'New York'
+      WHEN 'bronx' THEN 'New York'
+      WHEN 'the bronx' THEN 'New York'
+      WHEN 'staten island' THEN 'New York'
+      WHEN 'long island city' THEN 'New York'
+      -- Greater Los Angeles
+      WHEN 'beverly hills' THEN 'Los Angeles'
+      WHEN 'west hollywood' THEN 'Los Angeles'
+      WHEN 'santa monica' THEN 'Los Angeles'
+      WHEN 'culver city' THEN 'Los Angeles'
+      WHEN 'pasadena' THEN 'Los Angeles'
+      WHEN 'venice' THEN 'Los Angeles'
+      WHEN 'burbank' THEN 'Los Angeles'
+      WHEN 'glendale' THEN 'Los Angeles'
+      WHEN 'malibu' THEN 'Los Angeles'
+      WHEN 'manhattan beach' THEN 'Los Angeles'
+      -- Greater Miami
+      WHEN 'miami beach' THEN 'Miami'
+      WHEN 'coral gables' THEN 'Miami'
+      WHEN 'surfside' THEN 'Miami'
+      WHEN 'coconut grove' THEN 'Miami'
+      WHEN 'key biscayne' THEN 'Miami'
+      WHEN 'bal harbour' THEN 'Miami'
+      WHEN 'bay harbor islands' THEN 'Miami'
+      WHEN 'aventura' THEN 'Miami'
+      -- Greater Orlando
+      WHEN 'winter park' THEN 'Orlando'
+      WHEN 'lake buena vista' THEN 'Orlando'
+      WHEN 'kissimmee' THEN 'Orlando'
+      -- Greater Washington, D.C.
+      WHEN 'washington, d.c.' THEN 'Washington'
+      WHEN 'washington dc' THEN 'Washington'
+      WHEN 'washington d.c.' THEN 'Washington'
+      WHEN 'arlington' THEN 'Washington'
+      WHEN 'alexandria' THEN 'Washington'
+      WHEN 'bethesda' THEN 'Washington'
+      -- Greater Boston (guard against Cambridge, UK)
+      WHEN 'cambridge' THEN IF(UPPER(COALESCE(country, '')) IN ('GBR', 'UK', 'UNITED KINGDOM'), 'Cambridge', 'Boston')
+      WHEN 'somerville' THEN 'Boston'
+      WHEN 'brookline' THEN 'Boston'
+      -- Greater Paris inner ring
+      WHEN 'neuilly sur seine' THEN 'Paris'
+      WHEN 'boulogne billancourt' THEN 'Paris'
+      WHEN 'issy les moulineaux' THEN 'Paris'
+      WHEN 'levallois perret' THEN 'Paris'
+      WHEN 'montreuil' THEN 'Paris'
+      WHEN 'saint ouen' THEN 'Paris'
+      WHEN 'vincennes' THEN 'Paris'
+      WHEN 'meudon' THEN 'Paris'
+      -- Greater Edinburgh, Atlanta, Las Vegas, Honolulu, Los Cabos
+      WHEN 'leith' THEN 'Edinburgh'
+      WHEN 'decatur' THEN 'Atlanta'
+      WHEN 'sandy springs' THEN 'Atlanta'
+      WHEN 'paradise' THEN 'Las Vegas'
+      WHEN 'henderson' THEN 'Las Vegas'
+      WHEN 'waikiki' THEN 'Honolulu'
+      WHEN 'cabo san lucas' THEN 'Los Cabos'
+      WHEN 'san josé del cabo' THEN 'Los Cabos'
+      WHEN 'san jose del cabo' THEN 'Los Cabos'
+      ELSE TRIM(raw_city)
+    END AS metro_city,
+    COALESCE(
+      neighborhood,
+      CASE
+        WHEN LOWER(TRIM(REGEXP_REPLACE(COALESCE(raw_city, ''), r'[-_]+', ' '))) IN (
+          'miguel hidalgo', 'miguel hildalgo', 'cuauhtémoc', 'cuauhtemoc', 'álvaro obregón', 'alvaro obregon',
+          'benito juárez', 'benito juarez', 'coyoacán', 'coyoacan',
+          'brooklyn', 'queens', 'bronx', 'staten island', 'long island city',
+          'beverly hills', 'west hollywood', 'santa monica', 'culver city', 'pasadena', 'malibu', 'manhattan beach',
+          'miami beach', 'coral gables', 'surfside', 'coconut grove', 'key biscayne',
+          'winter park', 'lake buena vista', 'cambridge', 'somerville', 'brookline',
+          'leith', 'decatur', 'waikiki'
+        ) THEN REPLACE(TRIM(raw_city), 'Hildalgo', 'Hidalgo')
+        ELSE NULL
+      END
+    ) AS resolved_neighborhood,
+    country, street_address, latitude, longitude, website, cuisine_str,
+    price_tier, raw_accolade, accolade_rank, editorial_note, must_try_hint, know_before_hint
+  FROM unioned
 )
 
 SELECT
-  city_norm,
-  ANY_VALUE(raw_city) AS city,
+  LOWER(TRIM(REGEXP_REPLACE(COALESCE(metro_city, ''), r'[-_]+', ' '))) AS city_norm,
+  ANY_VALUE(metro_city) AS city,
   name_key,
   ARRAY_AGG(venue_name ORDER BY accolade_rank DESC LIMIT 1)[OFFSET(0)] AS venue_name,
   COUNT(DISTINCT source_name) AS source_consensus_count,
@@ -236,15 +382,15 @@ SELECT
   ARRAY_AGG(latitude IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS latitude,
   ARRAY_AGG(longitude IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS longitude,
   ARRAY_AGG(street_address IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS street_address,
-  ARRAY_AGG(neighborhood IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS neighborhood,
+  ARRAY_AGG(resolved_neighborhood IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS neighborhood,
   ARRAY_AGG(website IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS website,
   ARRAY_AGG(NULLIF(cuisine_str, '') IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS cuisine_type,
   ARRAY_AGG(price_tier IGNORE NULLS ORDER BY accolade_rank DESC LIMIT 1)[SAFE_OFFSET(0)] AS price_tier,
   ARRAY_AGG(must_try_hint IGNORE NULLS LIMIT 1)[SAFE_OFFSET(0)] AS must_try_hint,
   ARRAY_AGG(know_before_hint IGNORE NULLS LIMIT 1)[SAFE_OFFSET(0)] AS know_before_hint,
   SUBSTR(STRING_AGG(DISTINCT editorial_note, ' | ' ORDER BY editorial_note LIMIT 3), 1, 900) AS editorial_notes
-FROM unioned
-WHERE name_key != '' AND city_norm != ''
+FROM metro_expanded
+WHERE name_key != '' AND metro_city IS NOT NULL AND TRIM(metro_city) != ''
 GROUP BY city_norm, name_key;
 
 
