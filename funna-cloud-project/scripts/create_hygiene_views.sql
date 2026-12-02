@@ -501,7 +501,7 @@ WITH wv_city_stats AS (
       LOWER(listing_type) = 'sleep'
       AND REGEXP_CONTAINS(
         LOWER(COALESCE(name, '') || ' ' || COALESCE(content, '')),
-        r'hyatt|marriott|hilton|ihg|ritz-carlton|st\.?\s*regis|conrad|waldorf|park hyatt|andaz|kimpton|four seasons|intercontinental|westin|sheraton|w hotel|doubletree|curio|edition|jw marriott'
+        r'hyatt|marriott|hilton|ihg|ritz-carlton|st\.?\s*regis|conrad|waldorf|park hyatt|andaz|kimpton|intercontinental|westin|sheraton|w hotel|doubletree|curio|edition|jw marriott'
       )
     ) AS points_hotels_count,
     COUNTIF(LOWER(listing_type) = 'eat') AS wv_eat_count,

@@ -51,7 +51,31 @@ LOYALTY_ECOSYSTEM_MAP = {
     "marriott-bonvoy": ["Chase Ultimate Rewards", "Amex Membership Rewards"],
     "hilton-honors": ["Amex Membership Rewards"],
     "ihg-one-rewards": ["Chase Ultimate Rewards", "Bilt Rewards"],
+    "independent-luxury": ["Amex Membership Rewards", "Chase Ultimate Rewards", "Capital One Miles"],
 }
+
+INDEPENDENT_LUXURY_BRANDS = (
+    "four seasons", "anantara", "mandarin oriental", "peninsula", "aman ",
+    "rosewood", "belmond", "raffles", "one&only", "shangri-la", "banyan tree",
+    "fairmont", "sofitel", "langham", "capella", "bulgari hotel", "cheval blanc",
+)
+
+
+def resolve_loyalty_program(post_title: str, claimed_slug: str) -> str:
+    """Deterministically enforce real hotel-brand to loyalty-program alignment."""
+    t_low = (post_title or "").lower()
+    if any(b in t_low for b in INDEPENDENT_LUXURY_BRANDS):
+        return "independent-luxury"
+    if any(k in t_low for k in ("hyatt", "andaz", "alila", "thompson", "ventana", "miraval", "unbound collection")):
+        return "world-of-hyatt"
+    if any(k in t_low for k in ("marriott", "ritz-carlton", "ritz carlton", "st. regis", "st regis", "westin", "sheraton", "edition", "autograph", "courtyard", "ac hotel", "le meridien", "le méridien", "renaissance", "luxury collection")):
+        return "marriott-bonvoy"
+    if any(k in t_low for k in ("hilton", "waldorf", "conrad", "curio", "lxr", "canopy", "doubletree", "signia", "embassy suites")):
+        return "hilton-honors"
+    if any(k in t_low for k in ("intercontinental", "kimpton", "six senses", "regent", "hotel indigo", "crowne plaza", "holiday inn", "vignette")):
+        return "ihg-one-rewards"
+    slug = clean_kebab(claimed_slug or "independent-luxury")
+    return slug if slug in LOYALTY_ECOSYSTEM_MAP else "independent-luxury"
 
 ALLOWED_ECOSYSTEMS = {
     "Chase Ultimate Rewards",
@@ -590,7 +614,7 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
           AND name IS NOT NULL AND TRIM(name) != ''
         ORDER BY
           CASE
-            WHEN REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(name,''), ' ', IFNULL(content,''))), r'hyatt|marriott|ritz-carlton|st\\. regis|westin|sheraton|jw |autograph|edition|hilton|waldorf|conrad|curio|intercontinental|kimpton|regent|four seasons') THEN 0
+            WHEN REGEXP_CONTAINS(LOWER(CONCAT(IFNULL(name,''), ' ', IFNULL(content,''))), r'hyatt|marriott|ritz-carlton|st\\. regis|westin|sheraton|jw |autograph|edition|hilton|waldorf|conrad|curio|intercontinental|kimpton|regent') THEN 0
             ELSE 1
           END,
           CASE WHEN latitude IS NOT NULL AND longitude IS NOT NULL AND address IS NOT NULL AND address != '' THEN 0
@@ -991,9 +1015,10 @@ def normalize_bundle(
             aid = f"{aid}_{idx}"
         seen_acc_ids.add(aid)
 
-        loyalty = clean_kebab(a.get("loyalty_program_slug") or "world-of-hyatt")
-        if loyalty not in LOYALTY_ECOSYSTEM_MAP:
-            loyalty = "world-of-hyatt"
+        loyalty = resolve_loyalty_program(
+            str(a.get("post_title") or short),
+            str(a.get("loyalty_program_slug") or ""),
+        )
         partners = LOYALTY_ECOSYSTEM_MAP[loyalty]
 
         pts_low = max(5000, int(a.get("points_cost_low") or 25000))
