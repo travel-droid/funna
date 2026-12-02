@@ -48,6 +48,7 @@
                         </span>
                     <?php endif; ?>
                 </div>
+                <?php funna_render_editorial_byline($dest_id, false); ?>
             </div>
         </div>
         <?php funna_render_photo_credit($dest_id); ?>
@@ -114,11 +115,7 @@
                     </div>
                 </div>
 
-                <div class="bg-funna-teal rounded-2xl p-6 text-white shadow-md reveal">
-                    <h4 class="font-black text-lg mb-2 font-heading leading-tight text-funna-navy">Maximize Your Escape</h4>
-                    <p class="text-white/90 text-xs md:text-sm mb-4 leading-relaxed">The right card turns daily spend into your next <?php echo esc_html($dest_title); ?> adventure.</p>
-                    <a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="block text-center bg-funna-navy text-white py-3 rounded-full font-black text-[10px] tracking-brand hover:bg-funna-red transition-all shadow-sm">Browse Points Stays</a>
-                </div>
+                <?php funna_render_best_card_box('destination', $dest_id); ?>
 
             </div>
         </div>

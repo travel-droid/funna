@@ -21,6 +21,7 @@ ARRAY_META_FIELDS = {
     "top_activity_ids", "location_packing_list_ids", "best_months_to_visit",
     "closest_airports", "activity_type", "included_in_cost",
     "required_gear_product_ids", "hub_airports", "best_points_to_use",
+    "associated_destination_slugs",
 }
 
 BOOLEAN_META_FIELDS = {
@@ -28,7 +29,7 @@ BOOLEAN_META_FIELDS = {
     "has_connecting_rooms", "has_dedicated_spa", "has_zero_entry_pool",
     "reservation_required", "is_family_friendly", "kids_menu_available",
     "visa_required_us_citizens", "is_stroller_friendly",
-    "needs_advance_booking", "is_direct_flight",
+    "needs_advance_booking", "is_direct_flight", "is_active",
 }
 
 
@@ -75,8 +76,14 @@ def sync_row_to_wp(row_data, post_type, headers):
     bq_id = str(bq_id)
 
     # 1. Prepare the Payload
+    post_title = (
+        data.get("post_title")
+        or data.get("card_name")
+        or data.get("airline_name")
+        or bq_id.replace('_', ' ').title()
+    )
     wp_payload = {
-        "title": str(data.get("post_title") or bq_id.replace('_', ' ').title()),
+        "title": str(post_title),
         "status": "publish",
         "slug": bq_id,
         "meta": {key: serialize_meta_value(key, value) for key, value in data.items()},
@@ -133,7 +140,8 @@ def sync_bq_to_wp(request):
         'destinations': 'destinations',
         'activities': 'activities',
         'airlines': 'airlines',
-        'flight_routes': 'flight_routes'
+        'flight_routes': 'flight_routes',
+        'credit_cards': 'credit_cards',
     }
 
     summary = {}

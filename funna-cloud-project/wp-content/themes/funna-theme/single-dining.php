@@ -64,6 +64,7 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
                         <?php echo $res_required ? 'Reservations Recommended' : 'Walk-ins Welcome'; ?>
                     </span>
                 </div>
+                <?php funna_render_editorial_byline($pid, false); ?>
             </div>
         </div>
         <?php funna_render_photo_credit($pid); ?>

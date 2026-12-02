@@ -6,11 +6,14 @@
         get_post_meta($pid, 'hero_image_url', true),
         'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1600&q=80'
     );
-    $duration  = get_post_meta($pid, 'duration_hours', true);
-    $cost      = get_post_meta($pid, 'cash_cost_adult', true);
-    $tips      = get_post_meta($pid, 'insider_tips', true);
-    $review    = get_post_meta($pid, 'content_review', true);
-    $intensity = get_post_meta($pid, 'intensity_level', true);
+    $duration    = get_post_meta($pid, 'duration_hours', true);
+    $cost        = get_post_meta($pid, 'cash_cost_adult', true);
+    $tips        = get_post_meta($pid, 'insider_tips', true);
+    $review      = get_post_meta($pid, 'content_review', true);
+    $intensity   = get_post_meta($pid, 'intensity_level', true);
+    $booking_url = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
+    $has_ext_url = !empty($booking_url) && strpos($booking_url, 'http') === 0;
+    $cta_href    = $has_ext_url ? $booking_url : home_url('/contact/');
 ?>
 
 <article class="bg-funna-cream/30">
@@ -50,6 +53,7 @@
                         Fun-na Verified
                     </span>
                 </div>
+                <?php funna_render_editorial_byline($pid, false); ?>
             </div>
         </div>
         <?php funna_render_photo_credit($pid); ?>
@@ -87,8 +91,10 @@
                 <h3 class="text-xl font-black text-funna-navy mb-1 font-heading">Ready for Adventure?</h3>
                 <p class="text-gray-500 text-xs md:text-sm">High-demand activity—we recommend booking at least 48 hours ahead for the best rates.</p>
             </div>
-            <a href="#" class="inline-flex items-center justify-center bg-funna-red text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-navy transition-all shadow-sm shrink-0">
-                Check Availability
+            <a href="<?php echo esc_url($cta_href); ?>"
+               <?php echo $has_ext_url ? 'target="_blank" rel="nofollow sponsored noopener"' : ''; ?>
+               class="inline-flex items-center justify-center bg-funna-red text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-navy transition-all shadow-sm shrink-0">
+                <?php echo $has_ext_url ? 'Check Availability' : 'Inquire to Book'; ?>
                 <i data-lucide="calendar-days" class="w-4 h-4 ml-2"></i>
             </a>
         </div>

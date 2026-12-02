@@ -21,6 +21,7 @@
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;900&display=swap');
+        html { scroll-behavior: smooth; }
         html, body { font-family: 'Nunito', sans-serif; overflow-x: hidden; }
         .tracking-brand { letter-spacing: 0.3em; text-transform: uppercase; }
         .scrollbar-hide, .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -58,7 +59,7 @@
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
     <?php 
-        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining')) || is_page_template('page-about.php'); 
+        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes')) || is_page(array('about', 'contact')) || is_page_template(array('page-about.php', 'page-contact.php')); 
     ?>
 
     <header>
