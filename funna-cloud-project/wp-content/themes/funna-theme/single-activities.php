@@ -10,10 +10,16 @@
     $cost        = get_post_meta($pid, 'cash_cost_adult', true);
     $tips        = get_post_meta($pid, 'insider_tips', true);
     $review      = get_post_meta($pid, 'content_review', true);
-    $intensity   = get_post_meta($pid, 'intensity_level', true);
-    $booking_url = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
-    $has_ext_url = !empty($booking_url) && strpos($booking_url, 'http') === 0;
-    $cta_href    = $has_ext_url ? $booking_url : home_url('/contact/');
+    $intensity        = get_post_meta($pid, 'intensity_level', true);
+    $geo_meta         = funna_get_post_geo_meta($pid);
+    $dest_name_clean  = !empty($geo_meta['destination_name']) ? $geo_meta['destination_name'] : (string) get_post_meta($pid, 'city', true);
+    $clean_act_name   = trim(preg_replace('/\s*[:|–—].*$/u', '', html_entity_decode(wp_strip_all_tags(get_the_title()), ENT_QUOTES, 'UTF-8')));
+    $act_search_query = trim($clean_act_name . ($dest_name_clean !== '' && stripos($clean_act_name, $dest_name_clean) === false ? ' ' . $dest_name_clean : ''));
+    $booking_url      = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
+    $has_ext_url      = !empty($booking_url) && strpos($booking_url, 'http') === 0;
+    $cta_href         = $has_ext_url
+        ? $booking_url
+        : 'https://www.getyourguide.com/s/?q=' . urlencode($act_search_query);
 ?>
 
 <main class="bg-funna-cream/30">
@@ -94,10 +100,10 @@
                 <p class="text-gray-500 text-xs md:text-sm">High-demand activity—we recommend booking at least 48 hours ahead for the best rates.</p>
             </div>
             <a href="<?php echo esc_url($cta_href); ?>"
-               <?php echo $has_ext_url ? 'target="_blank" rel="nofollow sponsored noopener"' : ''; ?>
-               class="inline-flex items-center justify-center bg-funna-red text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-navy transition-all shadow-sm shrink-0">
-                <?php echo $has_ext_url ? 'Check Availability' : 'Inquire to Book'; ?>
-                <i data-lucide="calendar-days" class="w-4 h-4 ml-2"></i>
+               target="_blank"
+               rel="nofollow sponsored noopener"
+               class="inline-flex items-center justify-center bg-funna-navy text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-teal transition-all shadow-sm shrink-0">
+                Check Tours &amp; Tickets &rarr;
             </a>
         </div>
 

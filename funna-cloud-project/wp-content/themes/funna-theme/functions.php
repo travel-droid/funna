@@ -1714,3 +1714,26 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
+
+/**
+ * Stay22 Script (Nova, Spark, and automatic link conversion) on all public front-end pages.
+ */
+function funna_output_stay22_script() {
+    if (is_admin()) {
+        return;
+    }
+    ?>
+<script>
+  (function (s, t, a, y, twenty, two) {
+    s.Stay22 = s.Stay22 || {};
+    s.Stay22.params = { lmaID: '6b10a7761f26c40d5f3b76c7' };
+    twenty = t.createElement(a);
+    two = t.getElementsByTagName(a)[0];
+    twenty.async = 1;
+    twenty.src = y;
+    two.parentNode.insertBefore(twenty, two);
+  })(window, document, 'script', 'https://lma.stay22.com/letmeallez.js');
+</script>
+    <?php
+}
+add_action('wp_head', 'funna_output_stay22_script', 20);

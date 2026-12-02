@@ -61,7 +61,7 @@
                         Fun-na Travel believes that strategic travel—whether through points, curated stays, or local discovery—has the power to transform lives by opening doors to experiences that might otherwise be out of reach. To support our mission of providing high-quality guides and independent analysis, we participate in various affiliate marketing programs.
                     </p>
                     <p>
-                        This means we may earn compensation when you click on links to <strong>credit cards, travel activities, booking platforms (including Booking.com), and recommended gear or products</strong>, or when an account is opened with our partners. This compensation may impact how or where these products appear on our site, including the order in which they are listed. 
+                        This means we may earn compensation when you click on links to <strong>credit cards, hotels, tours, travel activities, travel booking partners (including Booking.com, GetYourGuide, and Stay22), and recommended gear or products</strong>, or when a reservation or account is completed with our partners. This compensation may impact how or where these products appear on our site, including the order in which they are listed.
                     </p>
                     <p>
                         While we strive to feature the best options, our site does not cover every credit card, travel service, or product available on the market. All analysis and reviews are created and maintained by our editorial team and are not influenced, reviewed, or endorsed by any bank, partner, or third party prior to or after publication. Your support through these links helps keep our content free for all travelers.

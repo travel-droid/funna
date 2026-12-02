@@ -28,6 +28,15 @@
     $cash_high_num  = (is_numeric($cash_high) && (float) $cash_high > 0) ? (float) $cash_high : $cash_low_num;
     $resort_fee_num = (is_numeric($resort_fee) && (float) $resort_fee > 0) ? (float) $resort_fee : 0;
     $show_calc      = ($pts_low_num > 0 && $cash_low_num > 0);
+
+    $geo_meta         = funna_get_post_geo_meta($pid);
+    $dest_name_clean  = !empty($geo_meta['destination_name']) ? $geo_meta['destination_name'] : (string) $city;
+    $raw_booking_url  = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
+    $clean_hotel_name = trim(preg_replace('/\s*[:|–—].*$/u', '', html_entity_decode(wp_strip_all_tags(get_the_title()), ENT_QUOTES, 'UTF-8')));
+    $search_query     = trim($clean_hotel_name . ($dest_name_clean !== '' && stripos($clean_hotel_name, $dest_name_clean) === false ? ' ' . $dest_name_clean : ''));
+    $cash_booking_url = (!empty($raw_booking_url) && strpos($raw_booking_url, 'http') === 0)
+        ? $raw_booking_url
+        : 'https://www.booking.com/searchresults.html?ss=' . urlencode($search_query);
 ?>
 
 <main class="bg-funna-cream/30">
@@ -308,6 +317,19 @@
                         </div>
                     </section>
                 <?php endif; ?>
+
+                <div class="bg-white rounded-2xl border border-funna-navy/15 p-4 shadow-sm reveal">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Paying Cash or Comparing Rates?</span>
+                        <i data-lucide="external-link" class="w-3.5 h-3.5 text-funna-teal shrink-0"></i>
+                    </div>
+                    <a href="<?php echo esc_url($cash_booking_url); ?>"
+                       target="_blank"
+                       rel="nofollow sponsored noopener"
+                       class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-funna-navy text-white text-xs font-black tracking-brand hover:bg-funna-teal transition-colors shadow-sm">
+                        Check Live Cash Rates &rarr;
+                    </a>
+                </div>
 
                 <?php funna_render_best_card_box('accommodation', $pid, 'stack', 6); ?>
             </div>
