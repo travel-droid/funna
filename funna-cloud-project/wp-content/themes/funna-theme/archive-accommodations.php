@@ -58,9 +58,28 @@
                     <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
                     Resort Fees Waived
                 </button>
+                <label class="sr-only" for="filter-partner-select">Card Points Partner</label>
+                <select id="filter-partner-select"
+                        data-filter-select="partner"
+                        class="px-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer shrink-0">
+                    <option value="all">All Card Points</option>
+                    <option value="chase">Chase</option>
+                    <option value="amex">Amex</option>
+                    <option value="capital one">Capital One</option>
+                    <option value="bilt">Bilt</option>
+                </select>
             </div>
 
-            <div class="flex items-center gap-2.5 ml-auto shrink-0">
+            <div class="flex flex-wrap items-center gap-2 ml-auto shrink-0">
+                <label class="sr-only" for="filter-sort-select">Sort stays</label>
+                <select id="filter-sort-select"
+                        data-filter-sort
+                        class="px-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer">
+                    <option value="featured">Featured</option>
+                    <option value="points-asc">Lowest Points</option>
+                    <option value="cash-desc">Highest Cash Value</option>
+                    <option value="cpp-desc">Best CPP Value</option>
+                </select>
                 <span data-filter-count class="text-xs font-semibold text-funna-navy/70 whitespace-nowrap">
                     Showing <?php echo esc_html( $total_posts ); ?> of <?php echo esc_html( $total_posts ); ?>
                 </span>
@@ -91,10 +110,30 @@
             $pts_text    = is_numeric($points_low) ? 'From ' . number_format((float) $points_low) . ' pts/nt' : 'Award Rates';
             $cash_text   = is_numeric($cash_low) ? 'Cash ~$' . number_format((float) $cash_low) : '';
             $delay_class = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
+
+            $raw_partners  = get_post_meta($pid, 'transfer_partners', true);
+            $partner_norms = array();
+            if (is_array($raw_partners)) {
+                foreach ($raw_partners as $rp) {
+                    $norm_p = strtolower(trim((string) $rp));
+                    $norm_p = str_replace('american express', 'amex', $norm_p);
+                    if ($norm_p !== '' && !in_array($norm_p, $partner_norms, true)) {
+                        $partner_norms[] = $norm_p;
+                    }
+                }
+            }
+            $partners_attr = implode('|', $partner_norms);
+            $cpp_attr      = (is_numeric($cash_low) && is_numeric($points_low) && (float) $points_low > 0)
+                ? round(((float) $cash_low / (float) $points_low) * 100, 4)
+                : '';
         ?>
             <article data-filter-card
+                     data-index="<?php echo esc_attr($i); ?>"
                      data-loyalty="<?php echo esc_attr($loyalty_slug); ?>"
                      data-points-low="<?php echo esc_attr(is_numeric($points_low) ? $points_low : ''); ?>"
+                     data-cash-low="<?php echo esc_attr(is_numeric($cash_low) ? $cash_low : ''); ?>"
+                     data-cpp="<?php echo esc_attr($cpp_attr); ?>"
+                     data-transfer-partners="<?php echo esc_attr($partners_attr); ?>"
                      data-fees-waived="<?php echo $fees_waived ? 'true' : 'false'; ?>"
                      class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
 

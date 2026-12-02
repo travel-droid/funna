@@ -70,8 +70,8 @@
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex gap-7 text-[10px] font-black uppercase tracking-[0.18em]',
-                    'fallback_cb'    => false,
+                    'menu_class'     => 'flex gap-6 text-[10px] font-black uppercase tracking-[0.18em]',
+                    'fallback_cb'    => 'funna_primary_menu_fallback',
                 ) );
                 ?>
             </div>
@@ -109,7 +109,7 @@
                     'theme_location' => 'menu-1',
                     'container'      => false,
                     'menu_class'     => 'flex flex-col gap-6 text-2xl font-black text-white uppercase tracking-widest',
-                    'fallback_cb'    => false,
+                    'fallback_cb'    => 'funna_primary_menu_fallback',
                 ) );
                 ?>
             </div>

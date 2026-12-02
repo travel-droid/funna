@@ -248,7 +248,7 @@ function funna_render_best_card_box($context_type, $post_id) {
     $verified_str = funna_format_verified_date(get_post_meta($cid, 'last_verified_timestamp', true));
     $fee_label    = is_numeric($annual_fee) ? '$' . number_format((float) $annual_fee) . '/yr' : 'See Terms';
     ?>
-    <div class="bg-funna-navy text-white rounded-2xl p-6 shadow-lg border border-white/10 reveal">
+    <div id="funna-best-card-box" class="scroll-mt-28 bg-funna-navy text-white rounded-2xl p-5 md:p-6 shadow-lg border border-white/10 reveal">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span class="inline-flex items-center gap-1.5 bg-funna-red text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full">
                 <i data-lucide="sparkles" class="w-3 h-3"></i>
@@ -330,33 +330,200 @@ function funna_render_photo_credit($post_id) {
     <?php
 }
 
+function funna_clean_partner_display($label) {
+    $trimmed = trim((string) $label);
+    if ($trimmed === '') {
+        return '';
+    }
+    $lower = strtolower($trimmed);
+    if ($lower === 'american express membership rewards') {
+        return 'Amex Membership Rewards';
+    }
+    if ($lower === 'capital one') {
+        return 'Capital One Miles';
+    }
+    if ($lower === 'citi thankyou') {
+        return 'Citi ThankYou';
+    }
+    return $trimmed;
+}
+
+function funna_get_destination_routes_data($dest_id, $dest_title = '') {
+    $closest_raw = get_post_meta($dest_id, 'closest_airports', true);
+    $airport_codes = array();
+    if (is_array($closest_raw)) {
+        foreach ($closest_raw as $code) {
+            $clean = strtoupper(trim((string) $code));
+            if (preg_match('/^[A-Z]{3}$/', $clean) && !in_array($clean, $airport_codes, true)) {
+                $airport_codes[] = $clean;
+            }
+        }
+    }
+
+    $location_slug = strtolower(trim((string) get_post_meta($dest_id, 'location_slug', true)));
+    $slug_parts    = array_values(array_filter(explode('-', $location_slug), function($w) {
+        return strlen($w) >= 4 && !in_array($w, array('france', 'japan', 'mexico', 'hawaii', 'california'), true);
+    }));
+    $title_primary = strtolower(trim(preg_replace('/[:\-–].*$/u', '', (string) $dest_title)));
+
+    // Build airline lookup keyed by bq_sync_id
+    $airlines_map = array();
+    $airlines_q   = new WP_Query(array(
+        'post_type'      => 'airlines',
+        'posts_per_page' => 100,
+        'post_status'    => 'publish',
+        'no_found_rows'  => true,
+    ));
+    if ($airlines_q->have_posts()) {
+        foreach ($airlines_q->posts as $air_post) {
+            $aid     = $air_post->ID;
+            $sync_id = trim((string) get_post_meta($aid, 'bq_sync_id', true));
+            if ($sync_id === '') {
+                continue;
+            }
+            $raw_partners = get_post_meta($aid, 'transfer_partners', true);
+            $clean_list   = array();
+            if (is_array($raw_partners)) {
+                foreach ($raw_partners as $rp) {
+                    $c = funna_clean_partner_display($rp);
+                    if ($c !== '' && !in_array($c, $clean_list, true)) {
+                        $clean_list[] = $c;
+                    }
+                }
+            }
+            $airlines_map[$sync_id] = array(
+                'airline_name'      => get_post_meta($aid, 'airline_name', true) ?: get_the_title($aid),
+                'airline_code'      => strtoupper(trim((string) get_post_meta($aid, 'airline_code', true))),
+                'program_name'      => (string) get_post_meta($aid, 'points_program_name', true),
+                'alliance'          => (string) get_post_meta($aid, 'alliance', true),
+                'transfer_partners' => $clean_list,
+            );
+        }
+    }
+
+    $routes_q = new WP_Query(array(
+        'post_type'      => 'flight_routes',
+        'posts_per_page' => 100,
+        'post_status'    => 'publish',
+        'no_found_rows'  => true,
+    ));
+
+    $matched = array();
+    if ($routes_q->have_posts()) {
+        foreach ($routes_q->posts as $r_post) {
+            $rid       = $r_post->ID;
+            $dest_code = strtoupper(trim((string) get_post_meta($rid, 'destination_airport_code', true)));
+            $dest_city = trim((string) get_post_meta($rid, 'destination_city_name', true));
+            $city_low  = strtolower($dest_city);
+
+            $is_match = false;
+            if ($dest_code !== '' && in_array($dest_code, $airport_codes, true)) {
+                $is_match = true;
+            } elseif ($city_low !== '' && $title_primary !== '' && (strpos($city_low, $title_primary) !== false || strpos($title_primary, $city_low) !== false)) {
+                $is_match = true;
+            } else {
+                foreach ($slug_parts as $part) {
+                    if ($city_low !== '' && strpos($city_low, $part) !== false) {
+                        $is_match = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$is_match) {
+                continue;
+            }
+
+            $air_sync = trim((string) get_post_meta($rid, 'airline_sync_id', true));
+            $air_info = isset($airlines_map[$air_sync]) ? $airlines_map[$air_sync] : array(
+                'airline_name'      => 'Partner Airline',
+                'airline_code'      => '',
+                'program_name'      => '',
+                'alliance'          => '',
+                'transfer_partners' => array(),
+            );
+
+            $partners = $air_info['transfer_partners'];
+            $route_pts = get_post_meta($rid, 'best_points_to_use', true);
+            if (is_array($route_pts)) {
+                foreach ($route_pts as $rp) {
+                    $c = funna_clean_partner_display($rp);
+                    if ($c !== '' && !in_array($c, $partners, true)) {
+                        $partners[] = $c;
+                    }
+                }
+            }
+
+            $matched[] = array(
+                'route_id'          => (string) get_post_meta($rid, 'route_id', true),
+                'airline_name'      => (string) $air_info['airline_name'],
+                'airline_code'      => (string) $air_info['airline_code'],
+                'program_name'      => (string) $air_info['program_name'],
+                'origin_code'       => strtoupper(trim((string) get_post_meta($rid, 'origin_airport_code', true))),
+                'origin_city'       => trim((string) get_post_meta($rid, 'origin_city_name', true)),
+                'dest_code'         => $dest_code,
+                'dest_city'         => $dest_city,
+                'duration_hours'    => (string) get_post_meta($rid, 'flight_duration_hours', true),
+                'is_direct'         => funna_meta_bool($rid, 'is_direct_flight'),
+                'sweet_spot_notes'  => (string) get_post_meta($rid, 'award_sweet_spot_notes', true),
+                'transfer_partners' => array_values($partners),
+                'permalink'         => get_permalink($rid),
+            );
+        }
+    }
+
+    return array(
+        'primary_iata'  => !empty($airport_codes) ? $airport_codes[0] : '',
+        'airport_codes' => $airport_codes,
+        'routes'        => $matched,
+    );
+}
+
 /**
  * GLOBAL CAROUSEL HELPER (Enhanced)
  * Renders a horizontal-scroll carousel with scroll-snap and prev/next controls.
  */
 function render_destination_carousel($post_type, $title, $subtitle, $city_name) {
-    // Determine the correct meta key and value to filter by destination
-    $meta_key = 'city';
-    $meta_value = $city_name;
-    $compare = 'LIKE';
+    $dest_obj_id   = get_queried_object_id() ?: get_the_ID();
+    $location_slug = get_post_meta($dest_obj_id, 'location_slug', true);
+    $meta_query    = array();
 
     if ($post_type === 'flight_routes') {
-        $meta_key = 'destination_city_name';
-    } elseif ($post_type === 'dining' || $post_type === 'activities') {
-        $meta_key = 'location_slug';
-        $location_slug = get_post_meta(get_queried_object_id() ?: get_the_ID(), 'location_slug', true);
-        if (!empty($location_slug)) {
-            $meta_value = $location_slug;
-            $compare = '=';
+        $closest = get_post_meta($dest_obj_id, 'closest_airports', true);
+        $codes   = array();
+        if (is_array($closest)) {
+            foreach ($closest as $c) {
+                $clean = strtoupper(trim((string) $c));
+                if (preg_match('/^[A-Z]{3}$/', $clean)) {
+                    $codes[] = $clean;
+                }
+            }
         }
+        if (!empty($codes)) {
+            $meta_query = array(
+                'relation' => 'OR',
+                array('key' => 'destination_airport_code', 'value' => $codes, 'compare' => 'IN'),
+                array('key' => 'destination_city_name', 'value' => $city_name, 'compare' => 'LIKE'),
+            );
+        } else {
+            $meta_query = array(
+                array('key' => 'destination_city_name', 'value' => $city_name, 'compare' => 'LIKE'),
+            );
+        }
+    } elseif (in_array($post_type, array('accommodations', 'dining', 'activities'), true) && !empty($location_slug)) {
+        $meta_query = array(
+            array('key' => 'location_slug', 'value' => $location_slug, 'compare' => '='),
+        );
+    } else {
+        $meta_query = array(
+            array('key' => 'city', 'value' => $city_name, 'compare' => 'LIKE'),
+        );
     }
 
     $query = new WP_Query(array(
         'post_type'      => $post_type,
         'posts_per_page' => 8,
-        'meta_query'     => array(
-            array('key' => $meta_key, 'value' => $meta_value, 'compare' => $compare)
-        )
+        'meta_query'     => $meta_query,
     ));
 
     if (!$query->have_posts()) return;
@@ -545,3 +712,380 @@ function funna_maybe_flush_rewrites() {
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
+
+
+/**
+ * PHASE 3: FAQ HELPERS (shared by visible FAQ sections and FAQPage schema)
+ */
+function funna_get_faq_items($post_id) {
+    $raw = get_post_meta($post_id, 'faq_json', true);
+    if (is_string($raw)) {
+        $decoded = json_decode($raw, true);
+    } elseif (is_array($raw)) {
+        $decoded = $raw;
+    } else {
+        $decoded = null;
+    }
+    if (!is_array($decoded)) {
+        return array();
+    }
+    $items = array();
+    foreach ($decoded as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $q = trim((string) ($row['q'] ?? $row['question'] ?? ''));
+        $a = trim((string) ($row['a'] ?? $row['answer'] ?? ''));
+        if ($q !== '' && $a !== '') {
+            $items[] = array('q' => $q, 'a' => $a);
+        }
+    }
+    return $items;
+}
+
+function funna_render_faq_section($post_id, $heading = 'Frequently Asked Questions') {
+    $items = funna_get_faq_items($post_id);
+    if (empty($items)) {
+        return;
+    }
+    ?>
+    <section id="faq" class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal" aria-labelledby="faq-heading">
+        <h2 id="faq-heading" class="text-xl md:text-2xl font-black text-funna-navy mb-4 flex items-center gap-2.5 font-heading">
+            <i data-lucide="help-circle" class="w-5 h-5 text-funna-teal"></i>
+            <?php echo esc_html($heading); ?>
+        </h2>
+        <div class="divide-y divide-gray-100">
+            <?php foreach ($items as $item) : ?>
+                <div class="py-3 first:pt-0 last:pb-0">
+                    <h3 class="text-sm md:text-base font-black text-funna-navy mb-1"><?php echo esc_html($item['q']); ?></h3>
+                    <p class="text-gray-600 text-sm leading-relaxed"><?php echo esc_html($item['a']); ?></p>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php
+}
+
+/**
+ * PHASE 3: PRIMARY MENU FALLBACK (mirrors the live routes exactly)
+ */
+function funna_primary_nav_links() {
+    return array(
+        array('label' => 'Destinations', 'path' => '/destinations/'),
+        array('label' => 'Stays',        'path' => '/accommodations/'),
+        array('label' => 'Dining',       'path' => '/dining/'),
+        array('label' => 'Activities',   'path' => '/activities/'),
+        array('label' => 'About',        'path' => '/about/'),
+        array('label' => 'Contact',      'path' => '/contact/'),
+    );
+}
+
+function funna_primary_menu_fallback($args = array()) {
+    $menu_class = isset($args['menu_class']) ? $args['menu_class'] : '';
+    echo '<ul class="' . esc_attr($menu_class) . '">';
+    foreach (funna_primary_nav_links() as $link) {
+        echo '<li><a href="' . esc_url(home_url($link['path'])) . '" class="hover:text-funna-teal transition-colors">' . esc_html($link['label']) . '</a></li>';
+    }
+    echo '</ul>';
+}
+
+/**
+ * PHASE 3: SEO META, OPEN GRAPH & JSON-LD STRUCTURED DATA
+ */
+function funna_seo_plugin_active() {
+    return defined('WPSEO_VERSION') || defined('RANK_MATH_VERSION') || defined('AIOSEO_VERSION') || defined('SEOPRESS_VERSION');
+}
+
+function funna_seo_clean_text($text, $words = 32) {
+    $text = wp_strip_all_tags((string) $text, true);
+    $text = trim(preg_replace('/\s+/', ' ', $text));
+    return $text === '' ? '' : wp_trim_words($text, $words, '…');
+}
+
+function funna_seo_description_for($post_id) {
+    $desc = get_post_meta($post_id, 'seo_meta_description', true);
+    if (empty($desc)) {
+        foreach (array('content_intro_vibe', 'content_review', 'vibe', 'highlight_perk', 'award_sweet_spot_notes') as $key) {
+            $val = get_post_meta($post_id, $key, true);
+            if (!empty($val) && is_string($val)) {
+                $desc = $val;
+                break;
+            }
+        }
+    }
+    if (empty($desc)) {
+        $desc = get_the_excerpt($post_id);
+    }
+    return funna_seo_clean_text($desc);
+}
+
+function funna_seo_num($val) {
+    return (is_numeric($val) && $val !== '') ? (float) $val : null;
+}
+
+function funna_seo_geo($post_id) {
+    $lat = funna_seo_num(get_post_meta($post_id, 'latitude', true));
+    $lng = funna_seo_num(get_post_meta($post_id, 'longitude', true));
+    if ($lat === null || $lng === null) {
+        return null;
+    }
+    return array('@type' => 'GeoCoordinates', 'latitude' => $lat, 'longitude' => $lng);
+}
+
+function funna_seo_breadcrumb($archive_label, $post_type, $post_id) {
+    return array(
+        '@type'           => 'BreadcrumbList',
+        '@id'             => get_permalink($post_id) . '#breadcrumb',
+        'itemListElement' => array(
+            array('@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => home_url('/')),
+            array('@type' => 'ListItem', 'position' => 2, 'name' => $archive_label, 'item' => get_post_type_archive_link($post_type)),
+            array('@type' => 'ListItem', 'position' => 3, 'name' => wp_strip_all_tags(get_the_title($post_id)), 'item' => get_permalink($post_id)),
+        ),
+    );
+}
+
+function funna_seo_faq_node($post_id) {
+    $items = funna_get_faq_items($post_id);
+    if (empty($items)) {
+        return null;
+    }
+    $entities = array();
+    foreach ($items as $item) {
+        $entities[] = array(
+            '@type'          => 'Question',
+            'name'           => $item['q'],
+            'acceptedAnswer' => array('@type' => 'Answer', 'text' => $item['a']),
+        );
+    }
+    return array('@type' => 'FAQPage', '@id' => get_permalink($post_id) . '#faq', 'mainEntity' => $entities);
+}
+
+function funna_seo_strip_empty($node) {
+    foreach ($node as $k => $v) {
+        if ($v === null || $v === '' || (is_array($v) && empty($v))) {
+            unset($node[$k]);
+        }
+    }
+    return $node;
+}
+
+function funna_build_schema_graph() {
+    $site_url  = 'https://fun-na.com';
+    $graph     = array();
+
+    if (is_front_page()) {
+        $graph[] = array(
+            '@type'        => 'Organization',
+            '@id'          => $site_url . '/#organization',
+            'name'         => 'Fun-na Travel',
+            'url'          => $site_url,
+            'email'        => 'travel@fun-na.com',
+            'logo'         => get_template_directory_uri() . '/images/fun-na logo.png',
+            'contactPoint' => array(
+                '@type'       => 'ContactPoint',
+                'email'       => 'travel@fun-na.com',
+                'contactType' => 'customer support',
+            ),
+        );
+        $graph[] = array(
+            '@type'     => 'WebSite',
+            '@id'       => $site_url . '/#website',
+            'name'      => 'Fun-na Travel',
+            'url'       => $site_url,
+            'publisher' => array('@id' => $site_url . '/#organization'),
+        );
+        return $graph;
+    }
+
+    if (!is_singular()) {
+        return $graph;
+    }
+
+    $pid   = get_queried_object_id();
+    $ptype = get_post_type($pid);
+    $name  = wp_strip_all_tags(get_the_title($pid));
+    $url   = get_permalink($pid);
+    $image = get_post_meta($pid, 'hero_image_url', true);
+    $desc  = funna_seo_description_for($pid);
+    $geo   = funna_seo_geo($pid);
+
+    if ($ptype === 'accommodations') {
+        $cash_low  = funna_seo_num(get_post_meta($pid, 'cash_rate_low', true));
+        $cash_high = funna_seo_num(get_post_meta($pid, 'cash_rate_high', true));
+        $price_range = null;
+        if ($cash_low !== null) {
+            $price_range = '$' . number_format($cash_low);
+            if ($cash_high !== null && $cash_high > $cash_low) {
+                $price_range .= '–$' . number_format($cash_high);
+            }
+        }
+
+        $amenities = array();
+        $highlights = get_post_meta($pid, 'amenity_highlights', true);
+        if (is_array($highlights)) {
+            foreach ($highlights as $h) {
+                $h = trim((string) $h);
+                if ($h !== '') {
+                    $amenities[] = array('@type' => 'LocationFeatureSpecification', 'name' => $h, 'value' => true);
+                }
+            }
+        }
+        $flag_map = array(
+            'has_dedicated_spa'           => 'Spa',
+            'kids_club_available'         => 'Kids Club',
+            'has_club_lounge'             => 'Club Lounge',
+            'has_zero_entry_pool'         => 'Zero-Entry Pool',
+            'has_connecting_rooms'        => 'Connecting Rooms',
+            'waives_resort_fees_on_award' => 'Resort Fees Waived on Award Stays',
+        );
+        foreach ($flag_map as $key => $label) {
+            if (funna_meta_bool($pid, $key)) {
+                $amenities[] = array('@type' => 'LocationFeatureSpecification', 'name' => $label, 'value' => true);
+            }
+        }
+
+        $graph[] = funna_seo_strip_empty(array(
+            '@type'          => 'Hotel',
+            '@id'            => $url . '#hotel',
+            'name'           => $name,
+            'description'    => $desc,
+            'url'            => $url,
+            'image'          => $image ?: null,
+            'address'        => funna_seo_strip_empty(array(
+                '@type'           => 'PostalAddress',
+                'streetAddress'   => get_post_meta($pid, 'street_address', true),
+                'addressLocality' => get_post_meta($pid, 'city', true),
+                'addressCountry'  => get_post_meta($pid, 'country_code', true),
+            )),
+            'geo'            => $geo,
+            'priceRange'     => $price_range,
+            'amenityFeature' => $amenities,
+        ));
+        $faq = funna_seo_faq_node($pid);
+        if ($faq) {
+            $graph[] = $faq;
+        }
+        $graph[] = funna_seo_breadcrumb('Accommodations', 'accommodations', $pid);
+    } elseif ($ptype === 'dining') {
+        $cuisines = get_post_meta($pid, 'cuisine_type', true);
+        $graph[] = funna_seo_strip_empty(array(
+            '@type'               => 'Restaurant',
+            '@id'                 => $url . '#restaurant',
+            'name'                => $name,
+            'description'         => $desc,
+            'url'                 => $url,
+            'image'               => $image ?: null,
+            'address'             => funna_seo_strip_empty(array(
+                '@type'           => 'PostalAddress',
+                'streetAddress'   => get_post_meta($pid, 'street_address', true),
+                'addressLocality' => get_post_meta($pid, 'city', true),
+            )),
+            'geo'                 => $geo,
+            'priceRange'          => get_post_meta($pid, 'price_tier', true),
+            'servesCuisine'       => is_array($cuisines) ? array_values(array_filter(array_map('strval', $cuisines))) : null,
+            'acceptsReservations' => funna_meta_bool($pid, 'reservation_required'),
+        ));
+        $graph[] = funna_seo_breadcrumb('Dining', 'dining', $pid);
+    } elseif ($ptype === 'destinations') {
+        $graph[] = funna_seo_strip_empty(array(
+            '@type'       => 'TouristDestination',
+            '@id'         => $url . '#destination',
+            'name'        => $name,
+            'description' => $desc,
+            'url'         => $url,
+            'image'       => $image ?: null,
+            'geo'         => $geo,
+        ));
+        $faq = funna_seo_faq_node($pid);
+        if ($faq) {
+            $graph[] = $faq;
+        }
+        $graph[] = funna_seo_breadcrumb('Destinations', 'destinations', $pid);
+    } elseif ($ptype === 'activities') {
+        $graph[] = funna_seo_strip_empty(array(
+            '@type'       => 'TouristAttraction',
+            '@id'         => $url . '#attraction',
+            'name'        => $name,
+            'description' => $desc,
+            'url'         => $url,
+            'image'       => $image ?: null,
+            'address'     => funna_seo_strip_empty(array(
+                '@type'           => 'PostalAddress',
+                'streetAddress'   => get_post_meta($pid, 'street_address', true),
+                'addressLocality' => get_post_meta($pid, 'city', true),
+            )),
+            'geo'         => $geo,
+        ));
+        $graph[] = funna_seo_breadcrumb('Activities', 'activities', $pid);
+    }
+
+    return $graph;
+}
+
+function funna_output_seo_and_schema() {
+    if (is_admin() || is_feed()) {
+        return;
+    }
+
+    $json_flags      = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    $default_image   = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80';
+    $site_name       = 'Fun-na Travel';
+    $archive_copy    = array(
+        'destinations'   => 'Destination guides built around points sweet spots, award flights, and luxury stays.',
+        'accommodations' => 'Luxury hotels and resorts you can book on points, with award rates, cash comparisons, and elite perks.',
+        'dining'         => 'Curated restaurants near our featured points stays, from family-friendly tables to splurge-worthy dinners.',
+        'activities'     => 'Bucket-list experiences and family-friendly activities near our favorite award destinations.',
+        'credit_cards'   => 'Flagship travel and hotel rewards credit cards, compared for transfer partners and award value.',
+    );
+
+    $title = wp_get_document_title();
+    $desc  = 'Fun-na Travel: data-driven points strategy, luxury award stays, and family-friendly travel guides.';
+    $image = $default_image;
+    $url   = home_url(add_query_arg(array(), $GLOBALS['wp']->request ? '/' . $GLOBALS['wp']->request . '/' : '/'));
+    $type  = 'website';
+
+    if (is_singular()) {
+        $pid       = get_queried_object_id();
+        $seo_title = get_post_meta($pid, 'seo_meta_title', true);
+        $title     = !empty($seo_title) ? wp_strip_all_tags($seo_title) : wp_strip_all_tags(get_the_title($pid)) . ' – ' . $site_name;
+        $desc      = funna_seo_description_for($pid) ?: $desc;
+        $hero      = get_post_meta($pid, 'hero_image_url', true);
+        $image     = !empty($hero) ? $hero : $default_image;
+        $url       = get_permalink($pid);
+        $type      = is_front_page() ? 'website' : 'article';
+    } elseif (is_post_type_archive()) {
+        $pt = get_query_var('post_type');
+        $pt = is_array($pt) ? reset($pt) : $pt;
+        if (isset($archive_copy[$pt])) {
+            $desc = $archive_copy[$pt];
+        }
+        $url = get_post_type_archive_link($pt);
+    } elseif (is_front_page() || is_home()) {
+        $url = home_url('/');
+    }
+
+    if (!funna_seo_plugin_active()) {
+        echo "\n<!-- Fun-na SEO -->\n";
+        echo '<meta name="description" content="' . esc_attr($desc) . '">' . "\n";
+        echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
+        echo '<meta property="og:site_name" content="' . esc_attr($site_name) . '">' . "\n";
+        echo '<meta property="og:title" content="' . esc_attr($title) . '">' . "\n";
+        echo '<meta property="og:description" content="' . esc_attr($desc) . '">' . "\n";
+        echo '<meta property="og:image" content="' . esc_url($image) . '">' . "\n";
+        echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
+        echo '<meta property="og:type" content="' . esc_attr($type) . '">' . "\n";
+        echo '<meta name="twitter:card" content="summary_large_image">' . "\n";
+    }
+
+    $graph = funna_build_schema_graph();
+    if (!empty($graph) && !funna_seo_plugin_active()) {
+        $payload = wp_json_encode(array('@context' => 'https://schema.org', '@graph' => $graph), $json_flags);
+        if ($payload) {
+            echo '<script type="application/ld+json">' . str_replace('</', '<\/', $payload) . '</script>' . "\n";
+        }
+    }
+}
+add_action('wp_head', 'funna_output_seo_and_schema', 5);
+
+// WordPress already prints rel=canonical for singular posts; avoid duplicates.
+remove_action('wp_head', 'rel_canonical');

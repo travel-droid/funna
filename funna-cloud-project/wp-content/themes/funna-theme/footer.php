@@ -96,21 +96,33 @@
         if (!bar || !grid) return;
 
         const cards = Array.from(grid.querySelectorAll('[data-filter-card]'));
+        cards.forEach((card, idx) => {
+            if (!card.dataset.index) {
+                card.dataset.index = String(idx + 1);
+            }
+        });
+
         const counter = bar.querySelector('[data-filter-count]');
         const emptyState = document.querySelector('[data-filter-empty]');
         const resetButtons = document.querySelectorAll('[data-filter-reset]');
+        const sortSelect = bar.querySelector('[data-filter-sort]');
+        const filterSelects = Array.from(bar.querySelectorAll('[data-filter-select]'));
 
         const ACTIVE_CLASSES = ['bg-funna-red', 'text-white', 'border-funna-red', 'shadow-sm', 'shadow-funna-red/20'];
         const INACTIVE_CLASSES = ['bg-funna-cream', 'text-funna-navy', 'border-funna-navy/10', 'hover:border-funna-teal', 'hover:text-funna-teal'];
 
         const groupState = {};
         const toggleState = {};
+        const selectState = {};
 
         bar.querySelectorAll('[data-filter-group]').forEach((group) => {
             groupState[group.dataset.filterGroup] = 'all';
         });
         bar.querySelectorAll('[data-filter-toggle]').forEach((btn) => {
             toggleState[btn.dataset.filterToggle] = false;
+        });
+        filterSelects.forEach((sel) => {
+            selectState[sel.dataset.filterSelect] = sel.value || 'all';
         });
 
         function setPillVisual(btn, isActive) {
@@ -135,6 +147,10 @@
                 if (groupState.points === '30k-45k' && !(pts >= 30000 && pts <= 45000)) return false;
                 if (groupState.points === '45k-plus' && !(pts > 45000)) return false;
             }
+            if (selectState.partner && selectState.partner !== 'all') {
+                const partners = (card.dataset.transferPartners || '').toLowerCase();
+                if (!partners.includes(selectState.partner)) return false;
+            }
             if (toggleState['fees-waived'] && card.dataset.feesWaived !== 'true') return false;
 
             if (groupState.price && groupState.price !== 'all') {
@@ -157,7 +173,40 @@
             return true;
         }
 
+        function sortCards() {
+            if (!sortSelect) return;
+            const mode = sortSelect.value || 'featured';
+            const sorted = cards.slice().sort((a, b) => {
+                const idxA = parseInt(a.dataset.index || '0', 10);
+                const idxB = parseInt(b.dataset.index || '0', 10);
+                if (mode === 'points-asc') {
+                    const pA = parseFloat(a.dataset.pointsLow);
+                    const pB = parseFloat(b.dataset.pointsLow);
+                    const vA = Number.isNaN(pA) ? Number.POSITIVE_INFINITY : pA;
+                    const vB = Number.isNaN(pB) ? Number.POSITIVE_INFINITY : pB;
+                    return vA !== vB ? vA - vB : idxA - idxB;
+                }
+                if (mode === 'cash-desc') {
+                    const cA = parseFloat(a.dataset.cashLow);
+                    const cB = parseFloat(b.dataset.cashLow);
+                    const vA = Number.isNaN(cA) ? Number.NEGATIVE_INFINITY : cA;
+                    const vB = Number.isNaN(cB) ? Number.NEGATIVE_INFINITY : cB;
+                    return vB !== vA ? vB - vA : idxA - idxB;
+                }
+                if (mode === 'cpp-desc') {
+                    const rA = parseFloat(a.dataset.cpp);
+                    const rB = parseFloat(b.dataset.cpp);
+                    const vA = Number.isNaN(rA) ? Number.NEGATIVE_INFINITY : rA;
+                    const vB = Number.isNaN(rB) ? Number.NEGATIVE_INFINITY : rB;
+                    return vB !== vA ? vB - vA : idxA - idxB;
+                }
+                return idxA - idxB;
+            });
+            sorted.forEach((card) => grid.appendChild(card));
+        }
+
         function applyFilters() {
+            sortCards();
             let visible = 0;
             cards.forEach((card) => {
                 if (cardMatches(card)) {
@@ -200,10 +249,22 @@
             });
         });
 
+        filterSelects.forEach((sel) => {
+            sel.addEventListener('change', () => {
+                selectState[sel.dataset.filterSelect] = sel.value || 'all';
+                applyFilters();
+            });
+        });
+
+        if (sortSelect) {
+            sortSelect.addEventListener('change', applyFilters);
+        }
+
         resetButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
                 Object.keys(groupState).forEach((key) => { groupState[key] = 'all'; });
                 Object.keys(toggleState).forEach((key) => { toggleState[key] = false; });
+                Object.keys(selectState).forEach((key) => { selectState[key] = 'all'; });
 
                 bar.querySelectorAll('[data-filter-group]').forEach((group) => {
                     group.querySelectorAll('[data-filter-value]').forEach((pill) => {
@@ -213,9 +274,372 @@
                 bar.querySelectorAll('[data-filter-toggle]').forEach((pill) => {
                     setPillVisual(pill, false);
                 });
+                filterSelects.forEach((sel) => { sel.value = 'all'; });
+                if (sortSelect) { sortSelect.value = 'featured'; }
                 applyFilters();
             });
         });
+    })();
+
+    // Interactive "Points-to-Reality" Calculator (single-accommodations.php)
+    (function () {
+        const calc = document.querySelector('[data-points-calc]');
+        if (!calc) return;
+
+        const ptsLow = parseFloat(calc.dataset.pointsLow || '0');
+        const ptsHigh = parseFloat(calc.dataset.pointsHigh || '0') || ptsLow;
+        const cashLow = parseFloat(calc.dataset.cashLow || '0');
+        const cashHigh = parseFloat(calc.dataset.cashHigh || '0') || cashLow;
+        const resortFee = parseFloat(calc.dataset.resortFee || '0') || 0;
+        const waivesFees = calc.dataset.waivesFees === 'true';
+
+        if (!(ptsLow > 0 && cashLow > 0)) return;
+
+        const nightsRange = calc.querySelector('[data-calc-nights]');
+        const nightsDec = calc.querySelector('[data-calc-nights-dec]');
+        const nightsInc = calc.querySelector('[data-calc-nights-inc]');
+        const nightsLabel = calc.querySelector('[data-calc-nights-label]');
+        const tierButtons = Array.from(calc.querySelectorAll('[data-calc-tier]'));
+        const balanceInput = calc.querySelector('[data-calc-balance]');
+
+        const totalPointsEl = calc.querySelector('[data-calc-total-points]');
+        const nightlyPointsEl = calc.querySelector('[data-calc-nightly-points]');
+        const totalCashEl = calc.querySelector('[data-calc-total-cash]');
+        const cashNoteEl = calc.querySelector('[data-calc-cash-note]');
+        const feeBadgeTextEl = calc.querySelector('[data-calc-fee-badge-text]');
+        const cppEl = calc.querySelector('[data-calc-cpp]');
+        const cppPillEl = calc.querySelector('[data-calc-cpp-pill]');
+        const coverageTextEl = calc.querySelector('[data-calc-coverage-text]');
+        const gapLinkEl = calc.querySelector('[data-calc-gap-link]');
+
+        let currentTier = 'off-peak';
+
+        function fmtInt(n) {
+            return Math.round(n).toLocaleString('en-US');
+        }
+
+        function updateCalculator() {
+            let nights = parseInt(nightsRange ? nightsRange.value : '3', 10);
+            if (Number.isNaN(nights) || nights < 1) nights = 1;
+            if (nights > 10) nights = 10;
+            if (nightsRange && String(nights) !== nightsRange.value) {
+                nightsRange.value = String(nights);
+            }
+
+            const rawBal = parseFloat(balanceInput ? balanceInput.value : '0');
+            const balance = Number.isNaN(rawBal) || rawBal < 0 ? 0 : rawBal;
+
+            const nightlyPts = currentTier === 'peak' ? ptsHigh : ptsLow;
+            const nightlyCash = currentTier === 'peak' ? cashHigh : cashLow;
+
+            const totalPts = nightlyPts * nights;
+            const feeTotal = resortFee * nights;
+            const totalCash = (nightlyCash * nights) + feeTotal;
+            const cpp = (totalCash / totalPts) * 100;
+
+            if (nightsLabel) {
+                nightsLabel.textContent = `${nights} ${nights === 1 ? 'Night' : 'Nights'}`;
+            }
+            if (totalPointsEl) {
+                totalPointsEl.textContent = `${fmtInt(totalPts)} pts`;
+            }
+            if (nightlyPointsEl) {
+                nightlyPointsEl.textContent = `${fmtInt(nightlyPts)} pts / night`;
+            }
+            if (totalCashEl) {
+                totalCashEl.textContent = `$${fmtInt(totalCash)}`;
+            }
+            if (cashNoteEl) {
+                cashNoteEl.textContent = feeTotal > 0
+                    ? `Incl. $${fmtInt(feeTotal)} resort fees`
+                    : `$${fmtInt(nightlyCash)} / night`;
+            }
+            if (waivesFees && feeBadgeTextEl) {
+                feeBadgeTextEl.textContent = feeTotal > 0
+                    ? `Includes $${fmtInt(feeTotal)} waived resort fees`
+                    : 'Resort fees waived on award stays ($0 fees)';
+            }
+
+            if (cppEl) {
+                cppEl.textContent = `${cpp.toFixed(2)}\u00A2 / pt`;
+            }
+            if (cppPillEl) {
+                cppPillEl.className = 'text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ';
+                if (cpp >= 2.0) {
+                    cppPillEl.textContent = 'High Value Redemption';
+                    cppPillEl.className += 'bg-funna-teal/15 text-funna-navy border-funna-teal/30';
+                } else if (cpp >= 1.2) {
+                    cppPillEl.textContent = 'Solid Points Value';
+                    cppPillEl.className += 'bg-amber-100/80 text-funna-navy border-amber-300/60';
+                } else {
+                    cppPillEl.textContent = 'Consider Paying Cash';
+                    cppPillEl.className += 'bg-gray-100 text-gray-600 border-gray-200';
+                }
+            }
+
+            const gap = Math.ceil(totalPts - balance);
+            if (gap <= 0) {
+                if (coverageTextEl) {
+                    coverageTextEl.textContent = `You have enough points for this entire ${nights}-night stay!`;
+                }
+                if (gapLinkEl) {
+                    gapLinkEl.classList.add('hidden');
+                }
+            } else {
+                const coveredNights = Math.min(nights, Math.floor(balance / nightlyPts));
+                if (coverageTextEl) {
+                    coverageTextEl.textContent = `Your balance covers ${coveredNights} of ${nights} ${nights === 1 ? 'night' : 'nights'} \u2022 You need ${fmtInt(gap)} more points`;
+                }
+                if (gapLinkEl) {
+                    gapLinkEl.classList.remove('hidden');
+                }
+            }
+        }
+
+        if (nightsRange) {
+            nightsRange.addEventListener('input', updateCalculator);
+            nightsRange.addEventListener('change', updateCalculator);
+        }
+        if (nightsDec && nightsRange) {
+            nightsDec.addEventListener('click', () => {
+                const v = Math.max(1, (parseInt(nightsRange.value, 10) || 3) - 1);
+                nightsRange.value = String(v);
+                updateCalculator();
+            });
+        }
+        if (nightsInc && nightsRange) {
+            nightsInc.addEventListener('click', () => {
+                const v = Math.min(10, (parseInt(nightsRange.value, 10) || 3) + 1);
+                nightsRange.value = String(v);
+                updateCalculator();
+            });
+        }
+        tierButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                currentTier = btn.dataset.calcTier || 'off-peak';
+                tierButtons.forEach((b) => {
+                    const active = b === btn;
+                    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    if (active) {
+                        b.className = 'px-2.5 py-1 text-[11px] font-black rounded-full transition-all bg-funna-red text-white shadow-sm';
+                    } else {
+                        b.className = 'px-2.5 py-1 text-[11px] font-black rounded-full transition-all text-funna-navy/75 hover:text-funna-navy';
+                    }
+                });
+                updateCalculator();
+            });
+        });
+        if (balanceInput) {
+            balanceInput.addEventListener('input', updateCalculator);
+            balanceInput.addEventListener('change', updateCalculator);
+        }
+
+        updateCalculator();
+    })();
+
+    // Interactive "How to Fly Here" Widget (single-destinations.php)
+    (function () {
+        const widget = document.querySelector('[data-fly-widget]');
+        if (!widget) return;
+
+        let routes = [];
+        try {
+            routes = JSON.parse(widget.dataset.routes || '[]');
+            if (!Array.isArray(routes)) routes = [];
+        } catch (e) {
+            routes = [];
+        }
+
+        const primaryDestCode = (widget.dataset.destCode || '').trim().toUpperCase();
+        const destFallback = (widget.dataset.destFallback || '').trim();
+        const destShort = (widget.dataset.destShort || destFallback).trim();
+
+        const originInput = widget.querySelector('[data-fly-origin]');
+        const hubButtons = Array.from(widget.querySelectorAll('[data-fly-hub]'));
+        const departInput = widget.querySelector('[data-fly-depart]');
+        const returnInput = widget.querySelector('[data-fly-return]');
+        const cabinButtons = Array.from(widget.querySelectorAll('[data-fly-cabin]'));
+        const directBtn = widget.querySelector('[data-fly-direct]');
+        const ctaLink = widget.querySelector('[data-fly-cta]');
+        const ctaLabel = widget.querySelector('[data-fly-cta-label]');
+        const resultsEl = widget.querySelector('[data-fly-results]');
+
+        let cabin = 'economy';
+        let directOnly = false;
+
+        const HUB_ACTIVE = 'px-2.5 py-1 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-red text-white border-funna-red shadow-sm';
+        const HUB_INACTIVE = 'px-2.5 py-1 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function syncHubPills(originVal) {
+            hubButtons.forEach((btn) => {
+                const hub = (btn.dataset.flyHub || '').toUpperCase();
+                const isActive = hub === originVal;
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                btn.className = isActive ? HUB_ACTIVE : HUB_INACTIVE;
+            });
+        }
+
+        function buildGoogleFlightsUrl(originVal) {
+            const destTarget = /^[A-Z]{3}$/.test(primaryDestCode) ? primaryDestCode : destFallback;
+            let q = originVal ? `Flights from ${originVal} to ${destTarget}` : `Flights to ${destTarget}`;
+            const dep = departInput && departInput.value ? departInput.value.trim() : '';
+            const ret = returnInput && returnInput.value ? returnInput.value.trim() : '';
+            if (dep) q += ` on ${dep}`;
+            if (ret) q += ` returning ${ret}`;
+            if (directOnly) q += ' nonstop';
+            if (cabin === 'business') q += ' business class';
+            return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&hl=en&gl=us&curr=USD`;
+        }
+
+        function renderFlyWidget() {
+            const rawOrigin = originInput ? originInput.value : '';
+            const origin = rawOrigin.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+            if (originInput && originInput.value !== origin) {
+                originInput.value = origin;
+            }
+
+            syncHubPills(origin);
+
+            const gfUrl = buildGoogleFlightsUrl(origin);
+            const displayDest = primaryDestCode || destShort;
+            if (ctaLink) {
+                ctaLink.href = gfUrl;
+            }
+            if (ctaLabel) {
+                const routeText = origin ? `${origin} \u2192 ${displayDest}` : `To ${displayDest}`;
+                const cabinTag = cabin === 'business' ? ' \u2022 Biz' : '';
+                const nonstopTag = directOnly ? ' \u2022 Nonstop' : '';
+                ctaLabel.textContent = `Google Flights (${routeText}${cabinTag}${nonstopTag})`;
+            }
+
+            if (!resultsEl) return;
+
+            const matched = routes.filter((r) => {
+                if (origin && (r.origin_code || '').toUpperCase() !== origin) return false;
+                if (directOnly && !r.is_direct) return false;
+                return true;
+            });
+
+            if (matched.length > 0) {
+                resultsEl.innerHTML = matched.map((r) => {
+                    const partners = Array.isArray(r.transfer_partners) ? r.transfer_partners : [];
+                    const partnerHtml = partners.length > 0
+                        ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${partners.map((p) => `<span class="text-[10px] font-black bg-white text-funna-navy px-2.5 py-0.5 rounded-full border border-funna-teal/25 shadow-xs">${escapeHtml(p)}</span>`).join('')}</div>`
+                        : '';
+                    const stopBadge = r.is_direct
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-funna-teal/15 text-funna-navy border border-funna-teal/30">Nonstop</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gray-100 text-gray-600 border border-gray-200">Connecting</span>';
+                    const durHtml = r.duration_hours ? `<span class="text-[11px] font-bold text-gray-400">${escapeHtml(r.duration_hours)} hrs</span>` : '';
+                    const airlineTitle = r.airline_code ? `${r.airline_name} (${r.airline_code})` : r.airline_name;
+                    const programText = r.program_name ? ` \u2022 ${r.program_name}` : '';
+                    const linkHtml = r.permalink
+                        ? `<a href="${escapeHtml(r.permalink)}" class="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-funna-red hover:text-funna-navy mt-2.5 transition-colors">Route Sweet Spot &rarr;</a>`
+                        : '';
+
+                    return `
+                        <div class="bg-funna-cream/60 rounded-xl border border-funna-navy/10 p-4 flex flex-col justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                    <span class="text-sm font-black text-funna-navy font-heading">${escapeHtml(r.origin_code)} &rarr; ${escapeHtml(r.dest_code)}</span>
+                                    <div class="flex items-center gap-2">${durHtml}${stopBadge}</div>
+                                </div>
+                                <p class="text-xs font-black text-funna-teal uppercase tracking-wider mb-1.5">${escapeHtml(airlineTitle + programText)}</p>
+                                ${r.sweet_spot_notes ? `<p class="text-xs text-gray-600 leading-relaxed">${escapeHtml(r.sweet_spot_notes)}</p>` : ''}
+                                ${partnerHtml}
+                            </div>
+                            ${linkHtml}
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                const availableOrigins = Array.from(new Set(
+                    routes
+                        .filter((r) => !directOnly || r.is_direct)
+                        .map((r) => (r.origin_code || '').toUpperCase())
+                        .filter(Boolean)
+                ));
+                const originChipsHtml = availableOrigins.length > 0
+                    ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Synced award gateways:</span>
+                        ${availableOrigins.map((code) => `<button type="button" data-fly-origin-jump="${escapeHtml(code)}" class="px-2.5 py-0.5 text-[11px] font-black rounded-full bg-white text-funna-navy border border-funna-teal/35 hover:bg-funna-red hover:text-white hover:border-funna-red transition-colors cursor-pointer">${escapeHtml(code)}</button>`).join('')}
+                       </div>`
+                    : '';
+                const originNote = origin
+                    ? `No curated points route is synced directly from <strong>${escapeHtml(origin)}</strong>${directOnly ? ' (with Direct Flights Only enabled)' : ''} yet.`
+                    : `No curated points routes match the current filter.`;
+
+                resultsEl.innerHTML = `
+                    <div class="col-span-full bg-funna-cream/60 rounded-xl border border-funna-navy/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs text-gray-600 leading-relaxed">
+                            <p class="text-funna-navy font-semibold">${originNote} Use the <strong>Google Flights</strong> button to check live cash &amp; alliance schedules from ${escapeHtml(origin || 'your airport')}.</p>
+                            ${originChipsHtml}
+                        </div>
+                    </div>
+                `;
+
+                resultsEl.querySelectorAll('[data-fly-origin-jump]').forEach((jumpBtn) => {
+                    jumpBtn.addEventListener('click', () => {
+                        if (originInput) {
+                            originInput.value = jumpBtn.dataset.flyOriginJump || '';
+                            renderFlyWidget();
+                        }
+                    });
+                });
+            }
+        }
+
+        if (originInput) {
+            originInput.addEventListener('input', renderFlyWidget);
+            originInput.addEventListener('change', renderFlyWidget);
+        }
+        hubButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (originInput) {
+                    originInput.value = btn.dataset.flyHub || '';
+                }
+                renderFlyWidget();
+            });
+        });
+        if (departInput) {
+            departInput.addEventListener('change', renderFlyWidget);
+        }
+        if (returnInput) {
+            returnInput.addEventListener('change', renderFlyWidget);
+        }
+        cabinButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                cabin = btn.dataset.flyCabin || 'economy';
+                cabinButtons.forEach((b) => {
+                    const active = b === btn;
+                    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                    b.className = active
+                        ? 'px-3 py-1 text-[11px] font-black rounded-full transition-all bg-funna-navy text-white shadow-sm'
+                        : 'px-3 py-1 text-[11px] font-black rounded-full transition-all text-funna-navy/70 hover:text-funna-navy';
+                });
+                renderFlyWidget();
+            });
+        });
+        if (directBtn) {
+            directBtn.addEventListener('click', () => {
+                directOnly = !directOnly;
+                directBtn.setAttribute('aria-pressed', directOnly ? 'true' : 'false');
+                directBtn.className = directOnly
+                    ? 'px-3 py-1.5 text-[11px] font-black rounded-full border transition-all cursor-pointer inline-flex items-center gap-1.5 bg-funna-red text-white border-funna-red shadow-sm'
+                    : 'px-3 py-1.5 text-[11px] font-black rounded-full border transition-all cursor-pointer inline-flex items-center gap-1.5 bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+                renderFlyWidget();
+            });
+        }
+
+        renderFlyWidget();
     })();
 </script>
 </body>

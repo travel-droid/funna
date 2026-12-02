@@ -13,7 +13,8 @@
     $is_direct   = funna_meta_bool($pid, 'is_direct_flight');
 ?>
 
-<article class="bg-funna-cream/30">
+<main class="bg-funna-cream/30">
+<article>
     <section class="relative min-h-[40vh] md:min-h-[46vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1600&q=80"
@@ -78,6 +79,7 @@
         <?php endif; ?>
     </div>
 </article>
+</main>
 
 <?php endwhile; endif; ?>
 

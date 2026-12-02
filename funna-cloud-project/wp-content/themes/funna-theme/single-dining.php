@@ -23,7 +23,8 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
     $eyebrow_parts = array_filter(array($location, $price_tier));
 ?>
 
-<article class="bg-funna-cream/30">
+<main class="bg-funna-cream/30">
+<article>
     <section class="relative min-h-[44vh] md:min-h-[52vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
         <div class="absolute inset-0 z-0">
             <img src="<?php echo esc_url($hero_url); ?>"
@@ -155,6 +156,7 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
         </div>
     </div>
 </article>
+</main>
 
 <?php endwhile; endif; ?>
 
