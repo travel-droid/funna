@@ -17,7 +17,7 @@ WP_USER = os.environ.get("WP_USER")
 WP_APP_PASS = os.environ.get("WP_APP_PASS")
 PROJECT_ID = os.environ.get("PROJECT_ID", "fun-na")
 DATASET_ID = "travel_data"
-SYNC_WORKERS = int(os.environ.get("SYNC_WORKERS", "6"))
+SYNC_WORKERS = int(os.environ.get("SYNC_WORKERS", "8"))
 
 GEO_POST_TYPES = {"destinations", "accommodations", "dining", "activities"}
 
@@ -347,6 +347,20 @@ def sync_bq_to_wp(request):
         'flight_routes': 'flight_routes',
         'credit_cards': 'credit_cards',
     }
+
+    # Optional targeted sync: ?table=accommodations or ?tables=accommodations,destinations,credit_cards
+    requested_tables = None
+    try:
+        raw_t = request.args.get("tables") or request.args.get("table")
+        if raw_t:
+            requested_tables = [t.strip().lower() for t in str(raw_t).split(",") if t.strip()]
+    except Exception:
+        requested_tables = None
+
+    if requested_tables:
+        sync_map = {k: v for k, v in sync_map.items() if k in requested_tables}
+        if not sync_map:
+            return {"status": "Error", "message": f"No valid tables matched: {requested_tables}"}, 400
 
     summary = {}
     has_errors = False

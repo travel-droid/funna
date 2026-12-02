@@ -87,6 +87,7 @@
                     <option value="chase">Chase</option>
                     <option value="amex">Amex</option>
                     <option value="capital one">Capital One</option>
+                    <option value="citi">Citi</option>
                     <option value="bilt">Bilt</option>
                 </select>
             </div>

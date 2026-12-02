@@ -752,13 +752,37 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         );
     }
 
+    $carousel_limit = ($post_type === 'accommodations') ? 18 : (($post_type === 'flight_routes') ? 8 : 12);
     $query = new WP_Query(array(
         'post_type'      => $post_type,
-        'posts_per_page' => 8,
+        'posts_per_page' => $carousel_limit,
         'meta_query'     => $meta_query,
     ));
 
     if (!$query->have_posts()) return;
+
+    $total_found = (int) $query->found_posts;
+    $view_all_url = '';
+    $view_all_label = '';
+    if (in_array($post_type, array('accommodations', 'dining', 'activities'), true)) {
+        $archive_base = get_post_type_archive_link($post_type);
+        if ($archive_base) {
+            $dest_geo = funna_get_post_geo_meta($dest_obj_id);
+            $q_args   = array();
+            if (!empty($dest_geo['region_slug'])) {
+                $q_args['region'] = $dest_geo['region_slug'];
+            }
+            if (!empty($dest_geo['country_slug'])) {
+                $q_args['country'] = $dest_geo['country_slug'];
+            }
+            if (!empty($dest_geo['dest_slug'])) {
+                $q_args['dest'] = $dest_geo['dest_slug'];
+            }
+            $view_all_url = !empty($q_args) ? add_query_arg($q_args, $archive_base) : $archive_base;
+            $noun = ($post_type === 'accommodations') ? 'stays' : (($post_type === 'dining') ? 'dining' : 'activities');
+            $view_all_label = 'View all ' . number_format($total_found) . ' ' . $noun;
+        }
+    }
 
     $carousel_id = function_exists('wp_unique_id') ? wp_unique_id('funna-carousel-') : 'funna-carousel-' . sanitize_html_class($post_type);
     $fallback_img = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80';
@@ -779,6 +803,13 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
             </div>
 
             <div class="flex items-center gap-2 flex-shrink-0">
+                <?php if (!empty($view_all_url)) : ?>
+                    <a href="<?php echo esc_url($view_all_url); ?>"
+                       class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-navy/15 text-[11px] font-black text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-colors mr-1 whitespace-nowrap">
+                        <?php echo esc_html($view_all_label); ?>
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                <?php endif; ?>
                 <button type="button"
                         aria-label="Scroll <?php echo esc_attr($title); ?> left"
                         onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', -1)"
@@ -927,7 +958,7 @@ add_action( 'init', 'funna_register_taxonomies', 11 );
  */
 function funna_archive_posts_per_page( $query ) {
     if ( ! is_admin() && $query->is_main_query() && $query->is_post_type_archive( array( 'destinations', 'accommodations', 'dining', 'activities', 'credit_cards' ) ) ) {
-        $query->set( 'posts_per_page', 100 );
+        $query->set( 'posts_per_page', 500 );
     }
 }
 add_action( 'pre_get_posts', 'funna_archive_posts_per_page' );
