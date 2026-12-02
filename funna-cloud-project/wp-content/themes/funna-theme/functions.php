@@ -315,17 +315,18 @@ function funna_render_photo_credit($post_id) {
     if (empty($credit_name)) {
         return;
     }
-    $credit_url   = get_post_meta($post_id, 'photo_credit_url', true);
+    $credit_url   = (string) get_post_meta($post_id, 'photo_credit_url', true);
+    $is_wikimedia = (stripos($credit_url, 'wikimedia.org') !== false);
+    $is_unsplash  = !$is_wikimedia && (stripos($credit_url, 'unsplash.com') !== false || empty($credit_url));
     $unsplash_url = 'https://unsplash.com/?utm_source=fun_na&utm_medium=referral';
     ?>
-    <div class="absolute bottom-3 right-4 z-20 text-[10px] text-white/80 bg-funna-navy/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-white/15">
+    <div class="absolute bottom-3 right-4 z-20 max-w-[calc(100%-2rem)] truncate text-[10px] text-white/80 bg-funna-navy/65 backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-white/15">
         Photo by
         <?php if (!empty($credit_url)) : ?>
-            <a href="<?php echo esc_url($credit_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors"><?php echo esc_html($credit_name); ?></a>
+            <a href="<?php echo esc_url($credit_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors"><?php echo esc_html($credit_name); ?></a><?php if ($is_unsplash) : ?> on <a href="<?php echo esc_url($unsplash_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors">Unsplash</a><?php endif; ?>
         <?php else : ?>
-            <span><?php echo esc_html($credit_name); ?></span>
+            <span><?php echo esc_html($credit_name); ?></span><?php if ($is_unsplash) : ?> on <a href="<?php echo esc_url($unsplash_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors">Unsplash</a><?php endif; ?>
         <?php endif; ?>
-        on <a href="<?php echo esc_url($unsplash_url); ?>" target="_blank" rel="noopener noreferrer" class="underline hover:text-white transition-colors">Unsplash</a>
     </div>
     <?php
 }

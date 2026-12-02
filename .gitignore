@@ -1,4 +1,5 @@
 *.json
+image_audit_report.html
 .env
 *.pem
 *.key
