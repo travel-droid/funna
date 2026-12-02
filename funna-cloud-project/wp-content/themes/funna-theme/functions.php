@@ -766,6 +766,8 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         $fallback_img = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80';
     } elseif ($post_type === 'accommodations') {
         $fallback_img = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
+    } elseif ($post_type === 'flight_routes') {
+        $fallback_img = 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=80';
     }
     ?>
     <section class="reveal px-6 mb-10">
