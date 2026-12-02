@@ -24,6 +24,17 @@
     $airport_codes     = $route_bundle['airport_codes'];
     $dest_routes       = $route_bundle['routes'];
     $dest_short_name   = trim(preg_replace('/[:\-–].*$/u', '', (string) $dest_title)) ?: $dest_title;
+    $dest_lat_raw      = get_post_meta($dest_id, 'latitude', true);
+    $dest_lng_raw      = get_post_meta($dest_id, 'longitude', true);
+    $has_dest_coords   = is_numeric($dest_lat_raw) && is_numeric($dest_lng_raw) && ((float) $dest_lat_raw != 0.0 || (float) $dest_lng_raw != 0.0);
+    $map_pois          = funna_get_destination_map_pois($dest_id);
+    $show_concierge_map = $has_dest_coords || !empty($map_pois);
+    $poi_counts        = array('all' => count($map_pois), 'stay' => 0, 'dining' => 0, 'activity' => 0);
+    foreach ($map_pois as $mp) {
+        if (isset($poi_counts[$mp['type']])) {
+            $poi_counts[$mp['type']]++;
+        }
+    }
 ?>
 
 <main class="bg-funna-cream/30">
@@ -128,6 +139,96 @@
             </div>
         </aside>
     </div>
+
+    <?php if ($show_concierge_map) :
+        $map_pill_base     = 'px-3 py-1 text-[11px] font-semibold rounded-full border transition-all cursor-pointer shrink-0 whitespace-nowrap inline-flex items-center gap-1.5';
+        $map_pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
+        $map_pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+        $carto_key_val     = defined('FUNNA_CARTO_KEY') ? (string) FUNNA_CARTO_KEY : '';
+    ?>
+    <section class="reveal px-6 mb-10" aria-labelledby="concierge-map-heading">
+        <style>
+            #funna-concierge-map { isolation: isolate; }
+            #funna-concierge-map .leaflet-tile-pane { filter: saturate(0.75) contrast(0.95); }
+            #funna-concierge-map .funna-map-popup .leaflet-popup-content-wrapper {
+                border-radius: 1rem;
+                padding: 0;
+                overflow: hidden;
+                box-shadow: 0 14px 32px rgba(11, 50, 82, 0.18);
+                border: 1px solid rgba(11, 50, 82, 0.10);
+            }
+            #funna-concierge-map .funna-map-popup .leaflet-popup-content {
+                margin: 0;
+                width: 240px !important;
+            }
+            #funna-concierge-map .funna-map-popup .leaflet-popup-tip {
+                background: #ffffff;
+            }
+            #funna-concierge-map .leaflet-popup-close-button {
+                color: #ffffff;
+                background: rgba(11, 50, 82, 0.65);
+                border-radius: 9999px;
+                width: 22px;
+                height: 22px;
+                line-height: 20px;
+                top: 8px;
+                right: 8px;
+                font-size: 14px;
+                font-weight: 700;
+            }
+            #funna-concierge-map .leaflet-popup-close-button:hover {
+                background: #d82823;
+                color: #ffffff;
+            }
+        </style>
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-4">
+                <div>
+                    <span class="eyebrow">Explore the Area</span>
+                    <h2 id="concierge-map-heading" class="text-2xl md:text-3xl font-black text-funna-navy font-heading leading-tight">
+                        Interactive Concierge Map
+                    </h2>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2" data-map-controls>
+                    <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap" role="group" aria-label="Filter map places">
+                        <button type="button" data-map-filter="all" aria-pressed="true" class="<?php echo esc_attr("$map_pill_base $map_pill_active"); ?>">
+                            All Places (<?php echo esc_html($poi_counts['all']); ?>)
+                        </button>
+                        <button type="button" data-map-filter="stay" aria-pressed="false" class="<?php echo esc_attr("$map_pill_base $map_pill_inactive"); ?>">
+                            <span class="w-2 h-2 rounded-full bg-funna-navy inline-block" aria-hidden="true"></span>
+                            Stays (<?php echo esc_html($poi_counts['stay']); ?>)
+                        </button>
+                        <button type="button" data-map-filter="dining" aria-pressed="false" class="<?php echo esc_attr("$map_pill_base $map_pill_inactive"); ?>">
+                            <span class="w-2 h-2 rounded-full bg-funna-red inline-block" aria-hidden="true"></span>
+                            Dining (<?php echo esc_html($poi_counts['dining']); ?>)
+                        </button>
+                        <button type="button" data-map-filter="activity" aria-pressed="false" class="<?php echo esc_attr("$map_pill_base $map_pill_inactive"); ?>">
+                            <span class="w-2 h-2 rounded-full bg-funna-teal inline-block" aria-hidden="true"></span>
+                            Activities (<?php echo esc_html($poi_counts['activity']); ?>)
+                        </button>
+                    </div>
+
+                    <button type="button"
+                            data-map-reset
+                            class="px-3 py-1 text-[11px] font-bold rounded-full border border-funna-navy/15 bg-white text-funna-navy hover:border-funna-teal hover:text-funna-teal transition-colors cursor-pointer inline-flex items-center gap-1 ml-auto lg:ml-1 shrink-0">
+                        <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+                        Reset View
+                    </button>
+                </div>
+            </div>
+
+            <div id="funna-concierge-map"
+                 data-concierge-map
+                 data-pois="<?php echo esc_attr(wp_json_encode($map_pois)); ?>"
+                 data-center-lat="<?php echo esc_attr($has_dest_coords ? round((float) $dest_lat_raw, 6) : ''); ?>"
+                 data-center-lng="<?php echo esc_attr($has_dest_coords ? round((float) $dest_lng_raw, 6) : ''); ?>"
+                 data-carto-key="<?php echo esc_attr($carto_key_val); ?>"
+                 class="h-[380px] md:h-[480px] rounded-2xl overflow-hidden border border-funna-navy/10 shadow-sm relative z-10 bg-funna-cream">
+            </div>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <div class="pb-6 overflow-hidden">
         <section class="reveal px-6 mb-8">

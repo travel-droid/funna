@@ -57,6 +57,28 @@ function funna_scripts() {
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
 		wp_enqueue_script( 'comment-reply' );
 	}
+	if ( is_singular( 'destinations' ) ) {
+		wp_enqueue_style(
+			'leaflet',
+			'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css',
+			array(),
+			'1.9.4'
+		);
+		wp_enqueue_script(
+			'leaflet',
+			'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+			array(),
+			'1.9.4',
+			true
+		);
+		wp_enqueue_script(
+			'funna-concierge-map',
+			get_template_directory_uri() . '/assets/js/concierge-map.js',
+			array( 'leaflet' ),
+			_S_VERSION,
+			true
+		);
+	}
 }
 add_action( 'wp_enqueue_scripts', 'funna_scripts' );
 
@@ -478,6 +500,139 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
         'airport_codes' => $airport_codes,
         'routes'        => $matched,
     );
+}
+
+function funna_format_points_k($pts) {
+    $val = (float) $pts;
+    if ($val >= 1000) {
+        $k = $val / 1000;
+        return (floor($k) == $k ? number_format($k, 0) : rtrim(rtrim(number_format($k, 1), '0'), '.')) . 'k';
+    }
+    return number_format($val, 0);
+}
+
+function funna_get_destination_map_pois($dest_post_id) {
+    $location_slug = trim((string) get_post_meta($dest_post_id, 'location_slug', true));
+    $sources = array(
+        array(
+            'post_type' => 'accommodations',
+            'poi_type'  => 'stay',
+            'top_ids'   => get_post_meta($dest_post_id, 'top_accommodation_ids', true),
+        ),
+        array(
+            'post_type' => 'dining',
+            'poi_type'  => 'dining',
+            'top_ids'   => get_post_meta($dest_post_id, 'top_dining_ids', true),
+        ),
+        array(
+            'post_type' => 'activities',
+            'poi_type'  => 'activity',
+            'top_ids'   => get_post_meta($dest_post_id, 'top_activity_ids', true),
+        ),
+    );
+
+    $pois     = array();
+    $seen_ids = array();
+
+    foreach ($sources as $src) {
+        $clauses = array();
+        if ($location_slug !== '') {
+            $clauses[] = array(
+                'key'     => 'location_slug',
+                'value'   => $location_slug,
+                'compare' => '=',
+            );
+        }
+        $top_ids = is_array($src['top_ids']) ? array_values(array_filter(array_map('strval', $src['top_ids']))) : array();
+        if (!empty($top_ids)) {
+            $clauses[] = array(
+                'key'     => 'bq_sync_id',
+                'value'   => $top_ids,
+                'compare' => 'IN',
+            );
+        }
+        if (empty($clauses)) {
+            continue;
+        }
+        $meta_query = count($clauses) > 1 ? array_merge(array('relation' => 'OR'), $clauses) : $clauses;
+
+        $q = new WP_Query(array(
+            'post_type'      => $src['post_type'],
+            'post_status'    => 'publish',
+            'posts_per_page' => 50,
+            'no_found_rows'  => true,
+            'meta_query'     => $meta_query,
+        ));
+
+        if (!$q->have_posts()) {
+            continue;
+        }
+
+        foreach ($q->posts as $p) {
+            $pid = (int) $p->ID;
+            if (isset($seen_ids[$pid])) {
+                continue;
+            }
+            $seen_ids[$pid] = true;
+
+            $lat_raw = get_post_meta($pid, 'latitude', true);
+            $lng_raw = get_post_meta($pid, 'longitude', true);
+            if (!is_numeric($lat_raw) || !is_numeric($lng_raw)) {
+                continue;
+            }
+            $lat = (float) $lat_raw;
+            $lng = (float) $lng_raw;
+            if (($lat == 0.0 && $lng == 0.0) || abs($lat) > 90 || abs($lng) > 180) {
+                continue;
+            }
+
+            $badge = '';
+            if ($src['poi_type'] === 'stay') {
+                $p_low  = get_post_meta($pid, 'points_cost_low', true);
+                $p_high = get_post_meta($pid, 'points_cost_high', true);
+                if (is_numeric($p_low) && (float) $p_low > 0) {
+                    if (is_numeric($p_high) && (float) $p_high > (float) $p_low) {
+                        $badge = funna_format_points_k($p_low) . '–' . funna_format_points_k($p_high) . ' pts';
+                    } else {
+                        $badge = funna_format_points_k($p_low) . ' pts';
+                    }
+                } else {
+                    $badge = funna_format_slug(get_post_meta($pid, 'loyalty_program_slug', true)) ?: 'Points Stay';
+                }
+            } elseif ($src['poi_type'] === 'dining') {
+                $price    = trim((string) get_post_meta($pid, 'price_tier', true));
+                $cuisines = get_post_meta($pid, 'cuisine_type', true);
+                $first_c  = (is_array($cuisines) && !empty($cuisines[0])) ? trim((string) $cuisines[0]) : '';
+                $parts    = array_filter(array($price, $first_c));
+                $badge    = !empty($parts) ? implode(' • ', $parts) : 'Curated Dining';
+            } else {
+                $dur   = get_post_meta($pid, 'duration_hours', true);
+                $inten = trim((string) get_post_meta($pid, 'intensity_level', true));
+                $parts = array();
+                if (is_numeric($dur) && (float) $dur > 0) {
+                    $parts[] = rtrim(rtrim(number_format((float) $dur, 1), '0'), '.') . ' hrs';
+                }
+                if ($inten !== '') {
+                    $parts[] = $inten;
+                }
+                $badge = !empty($parts) ? implode(' • ', $parts) : 'Curated Activity';
+            }
+
+            $pois[] = array(
+                'id'      => $pid,
+                'title'   => html_entity_decode(wp_strip_all_tags(get_the_title($pid)), ENT_QUOTES, 'UTF-8'),
+                'type'    => $src['poi_type'],
+                'url'     => get_permalink($pid),
+                'lat'     => round($lat, 6),
+                'lng'     => round($lng, 6),
+                'image'   => trim((string) get_post_meta($pid, 'hero_image_url', true)),
+                'address' => trim((string) get_post_meta($pid, 'street_address', true)),
+                'badge'   => $badge,
+            );
+        }
+    }
+
+    return $pois;
 }
 
 /**
