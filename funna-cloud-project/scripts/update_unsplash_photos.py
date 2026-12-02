@@ -66,19 +66,13 @@ def place_from_slug(slug):
 def build_query(table, row):
     place = place_from_slug(row.get("location_slug"))
     if table == "destinations":
-        return f"{place} scenic travel landscape"
+        return f"{place} scenic travel skyline"
     if table == "accommodations":
         city = (row.get("city") or place).strip()
-        return f"{city} luxury resort hotel"
+        return f"{city} luxury hotel resort"
     if table == "dining":
-        cuisines = row.get("cuisine_type") or []
-        cuisine = cuisines[0] if cuisines else ""
-        return f"{cuisine} restaurant {place}".strip()
-    # activities: derive subject from the sync id (e.g. act_shark_snorkel -> "shark snorkel")
-    sync_words = [w for w in str(row.get("bq_sync_id", "")).split("_")[1:] if w not in GENERIC_WORDS]
-    subject = " ".join(sync_words)
-    city_word = place.split(" ")[0] if place else ""
-    return f"{subject} {city_word}".strip()
+        return f"{place} restaurant dining food"
+    return f"{place} landmarks sightseeing travel"
 
 
 def fallback_query(table, row):
@@ -98,7 +92,7 @@ def merge_url_params(base_url, params):
     return urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query)))
 
 
-def search_unsplash(access_key, query_text, seen_ids, cache, dry_run):
+def search_unsplash(access_key, query_text, seen_ids, cache, pending_downloads, rate_state):
     headers = {
         "Authorization": f"Client-ID {access_key}",
         "Accept-Version": "v1",
@@ -106,21 +100,24 @@ def search_unsplash(access_key, query_text, seen_ids, cache, dry_run):
     }
     if query_text not in cache:
         url = "https://api.unsplash.com/search/photos?" + urllib.parse.urlencode(
-            {"query": query_text, "orientation": "landscape", "per_page": 10, "content_filter": "high"}
+            {"query": query_text, "orientation": "landscape", "per_page": 25, "content_filter": "high"}
         )
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as resp:
+            rem = resp.headers.get("X-Ratelimit-Remaining")
+            if rem is not None and str(rem).isdigit():
+                rate_state["remaining"] = int(rem)
             cache[query_text] = json.loads(resp.read().decode("utf-8")).get("results", [])
 
     for photo in cache[query_text]:
-        if photo["id"] in seen_ids:
+        raw_path = urllib.parse.urlparse(photo.get("urls", {}).get("raw", "")).path.strip("/")
+        if photo["id"] in seen_ids or (raw_path and raw_path in seen_ids):
             continue
         seen_ids.add(photo["id"])
+        if raw_path:
+            seen_ids.add(raw_path)
         dl = photo.get("links", {}).get("download_location")
-        if dl and not dry_run:
-            try:
-                urllib.request.urlopen(urllib.request.Request(dl, headers=headers), timeout=10).read()
-            except Exception as exc:  # non-fatal: tracking ping only
-                print(f"  (download_location ping failed: {exc})")
+        if dl:
+            pending_downloads.append(dl)
         return photo
     return None
 
@@ -142,6 +139,8 @@ def main():
 
     bq_exe = find_bq()
     seen_ids, cache = set(), {}
+    pending_downloads = []
+    rate_state = {"remaining": 50}
 
     # Avoid re-using photos already assigned elsewhere on the site
     for table in TABLES:
@@ -169,16 +168,14 @@ def main():
             for row in rows:
                 bq_id = row["bq_sync_id"]
                 q = build_query(table, row)
-                photo = search_unsplash(access_key, q, seen_ids, cache, args.dry_run)
+                photo = search_unsplash(access_key, q, seen_ids, cache, pending_downloads, rate_state)
                 if not photo:
                     q = fallback_query(table, row)
-                    photo = search_unsplash(access_key, q, seen_ids, cache, args.dry_run)
+                    photo = search_unsplash(access_key, q, seen_ids, cache, pending_downloads, rate_state)
                 if not photo:
                     print(f"SKIP {bq_id}: no Unsplash match")
                     continue
 
-                raw_path = urllib.parse.urlparse(photo["urls"]["raw"]).path.strip("/")
-                seen_ids.add(raw_path)
                 image_url = merge_url_params(photo["urls"]["raw"], {"auto": "format", "fit": "crop", "w": "1600", "q": "80"})
                 credit_name = photo["user"]["name"]
                 credit_url = merge_url_params(photo["user"]["links"]["html"], {"utm_source": "fun_na", "utm_medium": "referral"})
@@ -196,6 +193,27 @@ def main():
                 run_bq(bq_exe, "\n".join(statements))
                 print(f"COMMITTED {len(statements)} updates to {table}")
                 total_updates += len(statements)
+
+    # Trigger Unsplash download_location pings after all search calls succeed
+    if pending_downloads and not args.dry_run:
+        headers = {
+            "Authorization": f"Client-ID {access_key}",
+            "Accept-Version": "v1",
+            "User-Agent": "fun-na-travel/1.0",
+        }
+        pinged = 0
+        for dl in pending_downloads:
+            if rate_state["remaining"] <= 1:
+                break
+            try:
+                with urllib.request.urlopen(urllib.request.Request(dl, headers=headers), timeout=10) as resp:
+                    rem = resp.headers.get("X-Ratelimit-Remaining")
+                    if rem is not None and str(rem).isdigit():
+                        rate_state["remaining"] = int(rem)
+                pinged += 1
+            except Exception:
+                break
+        print(f"Triggered {pinged}/{len(pending_downloads)} Unsplash download_location pings (remaining quota={rate_state['remaining']}).")
 
     print(f"\nDone. {'(dry run) ' if args.dry_run else ''}{total_updates} rows updated.")
 
