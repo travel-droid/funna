@@ -289,6 +289,7 @@
             }
             if (toggleState.family && card.dataset.family !== 'true') return false;
             if (toggleState['kids-menu'] && card.dataset.kidsMenu !== 'true') return false;
+            if (toggleState.accolade && card.dataset.accolade !== 'true') return false;
 
             if (groupState.intensity && groupState.intensity !== 'all') {
                 if ((card.dataset.intensity || '') !== groupState.intensity) return false;

@@ -26,7 +26,7 @@ ARRAY_META_FIELDS = {
     "top_activity_ids", "location_packing_list_ids", "best_months_to_visit",
     "closest_airports", "activity_type", "included_in_cost",
     "required_gear_product_ids", "hub_airports", "best_points_to_use",
-    "associated_destination_slugs", "destination_types",
+    "associated_destination_slugs", "destination_types", "must_try_dishes",
 }
 
 BOOLEAN_META_FIELDS = {

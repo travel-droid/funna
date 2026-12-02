@@ -8,19 +8,30 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
     $hero_url     = funna_image_or_fallback(get_post_meta($pid, 'hero_image_url', true), $dining_fallback);
     $location     = funna_format_slug(get_post_meta($pid, 'location_slug', true));
     $price_tier   = get_post_meta($pid, 'price_tier', true);
+    $accolade     = trim((string) get_post_meta($pid, 'accolade_badge', true));
+    $neighborhood = trim((string) get_post_meta($pid, 'neighborhood', true));
+    $know_before  = trim((string) get_post_meta($pid, 'know_before_you_go', true));
+    $must_try_raw = get_post_meta($pid, 'must_try_dishes', true);
     $vibe         = get_post_meta($pid, 'vibe', true);
     $address      = get_post_meta($pid, 'street_address', true);
     $review       = get_post_meta($pid, 'content_review', true);
     $cuisines     = get_post_meta($pid, 'cuisine_type', true);
     $dietary      = get_post_meta($pid, 'dietary_accommodations', true);
     $must_order   = get_post_meta($pid, 'must_order_items', true);
+    $dishes_list  = (!empty($must_try_raw) && is_array($must_try_raw))
+        ? array_values(array_filter(array_map('trim', $must_try_raw)))
+        : ((!empty($must_order) && is_array($must_order)) ? array_values(array_filter(array_map('trim', $must_order))) : array());
+
+    $is_michelin  = (stripos($accolade, 'Michelin') === 0 || strcasecmp($accolade, 'Bib Gourmand') === 0);
+    $is_critic    = (strcasecmp($accolade, "Critic's Pick") === 0);
+    $show_accolade = ($accolade !== '' && strcasecmp($accolade, 'Local Classic') !== 0);
 
     $res_required = funna_meta_bool($pid, 'reservation_required');
     $family_ok    = funna_meta_bool($pid, 'is_family_friendly');
     $kids_menu    = funna_meta_bool($pid, 'kids_menu_available');
 
     $cuisine_text  = (!empty($cuisines) && is_array($cuisines)) ? implode(' • ', $cuisines) : '';
-    $eyebrow_parts = array_filter(array($location, $price_tier));
+    $eyebrow_parts = array_filter(array($neighborhood ?: $location, $price_tier));
 ?>
 
 <main class="bg-funna-cream/30">
@@ -36,17 +47,31 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
                 <?php funna_render_geo_breadcrumbs($pid, 'Dining', 'dining', true); ?>
-                <?php if (!empty($eyebrow_parts)) : ?>
-                    <span class="inline-block text-funna-teal font-black uppercase tracking-[0.2em] text-xs mb-2">
-                        <?php echo esc_html(implode(' • ', $eyebrow_parts)); ?>
-                    </span>
-                <?php endif; ?>
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <?php if ($show_accolade) : ?>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider shadow-md border <?php echo $is_michelin ? 'bg-amber-400 text-funna-navy border-amber-200' : 'bg-funna-teal text-funna-navy border-white/30'; ?>">
+                            <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                            <?php echo esc_html($accolade); ?>
+                        </span>
+                    <?php endif; ?>
+                    <?php if (!empty($eyebrow_parts)) : ?>
+                        <span class="inline-block text-funna-teal font-black uppercase tracking-[0.2em] text-xs">
+                            <?php echo esc_html(implode(' • ', $eyebrow_parts)); ?>
+                        </span>
+                    <?php endif; ?>
+                </div>
 
                 <h1 class="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-4 leading-tight drop-shadow-md font-heading">
                     <?php the_title(); ?>
                 </h1>
 
                 <div class="flex flex-wrap gap-2.5 text-xs md:text-sm font-bold text-white/95">
+                    <?php if (!empty($neighborhood)) : ?>
+                        <span class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-funna-red"></i>
+                            <?php echo esc_html($neighborhood); ?>
+                        </span>
+                    <?php endif; ?>
                     <?php if (!empty($cuisine_text)) : ?>
                         <span class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20">
                             <i data-lucide="utensils" class="w-4 h-4 text-funna-teal"></i>
@@ -82,25 +107,41 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
             </p>
         </div>
 
-        <?php if (!empty($must_order) && is_array($must_order)) : ?>
+        <?php if (!empty($dishes_list) || !empty($know_before)) : ?>
             <div class="bg-funna-teal/10 border-l-8 border-funna-navy rounded-r-2xl p-6 md:p-8 shadow-sm relative overflow-hidden reveal">
                 <div class="absolute right-4 top-4 opacity-10">
                     <i data-lucide="chef-hat" class="w-24 h-24 text-funna-navy"></i>
                 </div>
 
-                <div class="relative z-10">
-                    <h3 class="text-2xl font-black text-funna-navy mb-4 flex items-center gap-2.5 font-heading">
+                <div class="relative z-10 space-y-5">
+                    <h3 class="text-2xl font-black text-funna-navy flex items-center gap-2.5 font-heading">
                         <i data-lucide="sparkles" class="w-5 h-5 text-funna-teal"></i>
-                        Must-Order Dishes
+                        What to Order &amp; Know Before You Go
                     </h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <?php foreach ($must_order as $dish) : ?>
-                            <div class="bg-white/85 px-4 py-3 rounded-xl border border-funna-teal/20 flex items-center gap-2.5 text-sm text-funna-navy font-bold">
-                                <i data-lucide="check-circle" class="w-4 h-4 text-funna-teal flex-shrink-0"></i>
-                                <span><?php echo esc_html($dish); ?></span>
+
+                    <?php if (!empty($dishes_list)) : ?>
+                        <div>
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-2">Must-Try Dishes</span>
+                            <div class="flex flex-wrap gap-2">
+                                <?php foreach ($dishes_list as $dish) : ?>
+                                    <span class="inline-flex items-center gap-1.5 bg-white/90 px-3.5 py-2 rounded-full border border-funna-teal/25 text-xs md:text-sm text-funna-navy font-bold shadow-xs">
+                                        <i data-lucide="check-circle" class="w-3.5 h-3.5 text-funna-teal flex-shrink-0"></i>
+                                        <?php echo esc_html($dish); ?>
+                                    </span>
+                                <?php endforeach; ?>
                             </div>
-                        <?php endforeach; ?>
-                    </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($know_before)) : ?>
+                        <div class="bg-white/85 rounded-xl border border-funna-navy/10 p-4 flex items-start gap-3">
+                            <i data-lucide="lightbulb" class="w-5 h-5 text-funna-red flex-shrink-0 mt-0.5"></i>
+                            <div>
+                                <span class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-0.5">Know Before You Go</span>
+                                <p class="text-sm text-funna-navy font-medium leading-relaxed"><?php echo esc_html($know_before); ?></p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         <?php endif; ?>

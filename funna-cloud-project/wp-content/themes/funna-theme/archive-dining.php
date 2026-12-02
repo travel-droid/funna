@@ -62,6 +62,10 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
             <?php endif; ?>
 
             <div class="max-w-full flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar md:flex-wrap">
+                <button type="button" data-filter-toggle="accolade" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1">
+                    <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                    Michelin &amp; Award-Winning
+                </button>
                 <button type="button" data-filter-toggle="family" aria-pressed="false" class="<?php echo esc_attr( "$pill_base $pill_inactive" ); ?> inline-flex items-center gap-1">
                     <i data-lucide="users" class="w-3.5 h-3.5"></i>
                     Family-Friendly
@@ -82,6 +86,11 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
             $geo          = funna_get_post_geo_meta($pid);
             $hero_url     = funna_image_or_fallback(get_post_meta($pid, 'hero_image_url', true), $dining_fallback);
             $price_tier   = trim((string) get_post_meta($pid, 'price_tier', true));
+            $accolade     = trim((string) get_post_meta($pid, 'accolade_badge', true));
+            $neighborhood = trim((string) get_post_meta($pid, 'neighborhood', true));
+            $is_michelin  = (stripos($accolade, 'Michelin') === 0 || strcasecmp($accolade, 'Bib Gourmand') === 0);
+            $is_critic    = (strcasecmp($accolade, "Critic's Pick") === 0);
+            $has_accolade = ($is_michelin || $is_critic);
             $family_ok    = funna_meta_bool($pid, 'is_family_friendly');
             $kids_menu    = funna_meta_bool($pid, 'kids_menu_available');
             $vibe         = get_post_meta($pid, 'vibe', true);
@@ -90,6 +99,7 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
             if ($location === '') {
                 $location = funna_format_slug(get_post_meta($pid, 'location_slug', true));
             }
+            $loc_with_nbhd = !empty($neighborhood) ? $location . ' · ' . $neighborhood : $location;
             $cuisines     = get_post_meta($pid, 'cuisine_type', true);
             $cuisine_text = (!empty($cuisines) && is_array($cuisines)) ? implode(' • ', array_slice($cuisines, 0, 2)) : 'Curated Kitchen';
             $badge_parts  = array_filter(array($price_tier, $cuisine_text));
@@ -104,6 +114,7 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                      data-dest="<?php echo esc_attr($geo['dest_slug']); ?>"
                      data-dest-label="<?php echo esc_attr($geo['destination_name']); ?>"
                      data-price="<?php echo esc_attr($price_tier); ?>"
+                     data-accolade="<?php echo $has_accolade ? 'true' : 'false'; ?>"
                      data-family="<?php echo $family_ok ? 'true' : 'false'; ?>"
                      data-kids-menu="<?php echo $kids_menu ? 'true' : 'false'; ?>"
                      class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
@@ -118,14 +129,23 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                             <span class="truncate"><?php echo esc_html($badge_label); ?></span>
                         </span>
                     </div>
+
+                    <?php if ($has_accolade) : ?>
+                        <div class="absolute bottom-3 left-3.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md border <?php echo $is_michelin ? 'bg-amber-400 text-funna-navy border-amber-200' : 'bg-funna-teal text-funna-navy border-white/30'; ?>">
+                            <span class="inline-flex items-center gap-1">
+                                <i data-lucide="award" class="w-3 h-3 flex-shrink-0"></i>
+                                <?php echo esc_html($accolade); ?>
+                            </span>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="p-5 flex flex-col flex-grow">
-                    <?php if (!empty($location)) : ?>
+                    <?php if (!empty($loc_with_nbhd)) : ?>
                         <div class="mb-2">
                             <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 border border-funna-navy/10 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider max-w-full">
                                 <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
-                                <span class="truncate"><?php echo esc_html($location); ?></span>
+                                <span class="truncate"><?php echo esc_html($loc_with_nbhd); ?></span>
                             </span>
                         </div>
                     <?php endif; ?>
