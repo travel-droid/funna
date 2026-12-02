@@ -29,14 +29,7 @@
     $resort_fee_num = (is_numeric($resort_fee) && (float) $resort_fee > 0) ? (float) $resort_fee : 0;
     $show_calc      = ($pts_low_num > 0 && $cash_low_num > 0);
 
-    $geo_meta         = funna_get_post_geo_meta($pid);
-    $dest_name_clean  = !empty($geo_meta['destination_name']) ? $geo_meta['destination_name'] : (string) $city;
-    $raw_booking_url  = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
-    $clean_hotel_name = trim(preg_replace('/\s*[:|–—].*$/u', '', html_entity_decode(wp_strip_all_tags(get_the_title()), ENT_QUOTES, 'UTF-8')));
-    $search_query     = trim($clean_hotel_name . ($dest_name_clean !== '' && stripos($clean_hotel_name, $dest_name_clean) === false ? ' ' . $dest_name_clean : ''));
-    $cash_booking_url = (!empty($raw_booking_url) && strpos($raw_booking_url, 'http') === 0)
-        ? $raw_booking_url
-        : 'https://www.booking.com/searchresults.html?ss=' . urlencode($search_query);
+    $cash_booking_url = funna_build_stay22_booking_url($pid, 'stay');
 ?>
 
 <main class="bg-funna-cream/30">

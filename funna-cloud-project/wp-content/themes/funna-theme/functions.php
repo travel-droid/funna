@@ -1716,6 +1716,81 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 remove_action('wp_head', 'rel_canonical');
 
 /**
+ * Stay22 Affiliate ID & native Allez deep-link builder for stays and activities.
+ */
+if ( ! defined( 'FUNNA_STAY22_AID' ) ) {
+    define( 'FUNNA_STAY22_AID', 'funna' );
+}
+
+function funna_build_stay22_booking_url($post_id, $type = 'stay') {
+    $raw_affiliate = trim((string) get_post_meta($post_id, 'booking_affiliate_url', true));
+    if ($raw_affiliate !== '' && stripos($raw_affiliate, 'https://') === 0 && filter_var($raw_affiliate, FILTER_VALIDATE_URL)) {
+        $host = strtolower((string) wp_parse_url($raw_affiliate, PHP_URL_HOST));
+        $is_self_or_placeholder = (
+            $host === '' ||
+            strpos($host, 'fun-na.com') !== false ||
+            strpos($host, 'example.com') !== false ||
+            strpos($host, 'localhost') !== false ||
+            strpos(strtolower($raw_affiliate), 'placeholder') !== false
+        );
+        if (!$is_self_or_placeholder) {
+            return $raw_affiliate;
+        }
+    }
+
+    $raw_title   = html_entity_decode(wp_strip_all_tags(get_the_title($post_id)), ENT_QUOTES, 'UTF-8');
+    $clean_title = trim(preg_replace('/\s*[:|–—].*$/u', '', $raw_title));
+    if ($clean_title === '') {
+        $clean_title = trim($raw_title);
+    }
+
+    $geo     = funna_get_post_geo_meta($post_id);
+    $street  = trim((string) get_post_meta($post_id, 'street_address', true));
+    $dest    = !empty($geo['destination_name']) ? trim((string) $geo['destination_name']) : trim((string) get_post_meta($post_id, 'city', true));
+    $country = !empty($geo['country']) ? trim((string) $geo['country']) : '';
+
+    $parts = array();
+    if ($clean_title !== '') {
+        $parts[] = $clean_title;
+    }
+
+    if ($type === 'stay') {
+        if ($street !== '' && stripos($clean_title, $street) === false) {
+            $parts[] = $street;
+        }
+        if ($dest !== '' && ( $street !== '' || stripos($clean_title, $dest) === false ) && stripos($street, $dest) === false) {
+            $parts[] = $dest;
+        }
+        if ($country !== '' && strcasecmp($country, $dest) !== 0 && stripos(implode(' ', $parts), $country) === false) {
+            $parts[] = $country;
+        }
+        $address = implode(', ', array_filter($parts));
+        $url     = 'https://www.stay22.com/allez/roam?aid=' . rawurlencode(FUNNA_STAY22_AID);
+
+        $lat_raw = get_post_meta($post_id, 'latitude', true);
+        $lng_raw = get_post_meta($post_id, 'longitude', true);
+        if (is_numeric($lat_raw) && is_numeric($lng_raw)) {
+            $lat = (float) $lat_raw;
+            $lng = (float) $lng_raw;
+            if (!($lat == 0.0 && $lng == 0.0) && abs($lat) <= 90 && abs($lng) <= 180) {
+                $url .= '&lat=' . rawurlencode((string) round($lat, 6)) . '&lng=' . rawurlencode((string) round($lng, 6));
+            }
+        }
+        return $url . '&address=' . rawurlencode($address);
+    }
+
+    // Activity -> Stay22 Allez GetYourGuide deep link
+    if ($dest !== '' && stripos($clean_title, $dest) === false) {
+        $parts[] = $dest;
+    }
+    if ($country !== '' && strcasecmp($country, $dest) !== 0 && stripos(implode(' ', $parts), $country) === false) {
+        $parts[] = $country;
+    }
+    $address = implode(', ', array_filter($parts));
+    return 'https://www.stay22.com/allez/getyourguide?aid=' . rawurlencode(FUNNA_STAY22_AID) . '&address=' . rawurlencode($address);
+}
+
+/**
  * Stay22 Script (Nova, Spark, and automatic link conversion) on all public front-end pages.
  */
 function funna_output_stay22_script() {
