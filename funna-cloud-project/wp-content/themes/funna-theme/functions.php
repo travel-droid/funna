@@ -886,27 +886,114 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
  */
 function funna_register_custom_post_types() {
     $post_types = array(
-        'accommodations' => array('singular' => 'Accommodation', 'plural' => 'Accommodations'),
-        'dining'         => array('singular' => 'Dining',        'plural' => 'Dining'),
-        'destinations'   => array('singular' => 'Destination',   'plural' => 'Destinations'),
-        'activities'     => array('singular' => 'Activity',      'plural' => 'Activities'),
-        'airlines'       => array('singular' => 'Airline',       'plural' => 'Airlines'),
-        'flight_routes'  => array('singular' => 'Flight Route',  'plural' => 'Flight Routes'),
-        'credit_cards'   => array('singular' => 'Credit Card',   'plural' => 'Credit Cards'),
+        'accommodations' => array('singular' => 'Accommodation', 'plural' => 'Accommodations', 'rewrite_slug' => 'accommodations'),
+        'dining'         => array('singular' => 'Dining',        'plural' => 'Dining',         'rewrite_slug' => 'dining'),
+        'destinations'   => array('singular' => 'Destination',   'plural' => 'Destinations',   'rewrite_slug' => 'destinations'),
+        'activities'     => array('singular' => 'Activity',      'plural' => 'Activities',     'rewrite_slug' => 'activities'),
+        'airlines'       => array('singular' => 'Airline',       'plural' => 'Airlines',       'rewrite_slug' => 'airlines'),
+        'flight_routes'  => array('singular' => 'Flight Route',  'plural' => 'Flight Routes',  'rewrite_slug' => 'flight-routes'),
+        'credit_cards'   => array('singular' => 'Credit Card',   'plural' => 'Credit Cards',   'rewrite_slug' => 'credit-cards'),
     );
 
-    foreach ( $post_types as $slug => $labels ) {
+    foreach ( $post_types as $slug => $cfg ) {
         register_post_type( $slug, array(
-            'labels'       => array( 'name' => $labels['plural'], 'singular_name' => $labels['singular'] ),
+            'labels'       => array( 'name' => $cfg['plural'], 'singular_name' => $cfg['singular'] ),
             'public'       => true,
             'has_archive'  => true,
             'show_in_rest' => true,
+            'rest_base'    => $slug,
+            'rewrite'      => array(
+                'slug'       => $cfg['rewrite_slug'],
+                'with_front' => false,
+            ),
             'supports'     => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
             'menu_icon'    => 'dashicons-location',
         ) );
     }
 }
 add_action( 'init', 'funna_register_custom_post_types' );
+
+/**
+ * Allow REST API lookup by ?bq_sync_id=... so BigQuery syncs always match existing posts
+ * even when WordPress slugs are clean SEO URLs.
+ */
+function funna_register_rest_bq_sync_id_filters() {
+    $cpts = array( 'destinations', 'accommodations', 'dining', 'activities', 'airlines', 'flight_routes', 'credit_cards' );
+    foreach ( $cpts as $cpt ) {
+        add_filter( "rest_{$cpt}_query", function( $args, $request ) {
+            $sync_id = $request->get_param( 'bq_sync_id' );
+            if ( ! empty( $sync_id ) ) {
+                $clean = sanitize_text_field( (string) $sync_id );
+                $args['meta_query'] = array(
+                    'relation' => 'OR',
+                    array( 'key' => 'bq_sync_id',   'value' => $clean, 'compare' => '=' ),
+                    array( 'key' => 'route_id',     'value' => $clean, 'compare' => '=' ),
+                    array( 'key' => 'airline_code', 'value' => $clean, 'compare' => '=' ),
+                );
+            }
+            return $args;
+        }, 10, 2 );
+    }
+}
+add_action( 'rest_api_init', 'funna_register_rest_bq_sync_id_filters' );
+
+/**
+ * 301 Permanent Redirects from legacy underscore/bq_sync_id URLs to clean SEO URLs.
+ */
+function funna_seo_legacy_redirects() {
+    if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+        return;
+    }
+
+    $req_uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+    $req_path = (string) wp_parse_url( $req_uri, PHP_URL_PATH );
+    $trimmed  = trim( $req_path, '/' );
+
+    // 1. Legacy underscore CPT archive bases (/credit_cards -> /credit-cards, /flight_routes -> /flight-routes)
+    if ( $trimmed === 'credit_cards' ) {
+        wp_redirect( home_url( '/credit-cards/' ), 301 );
+        exit;
+    }
+    if ( $trimmed === 'flight_routes' ) {
+        wp_redirect( home_url( '/flight-routes/' ), 301 );
+        exit;
+    }
+
+    if ( ! is_404() || $trimmed === '' ) {
+        return;
+    }
+
+    // 2. Legacy single URLs using bq_sync_id / route_id / airline_code as slug
+    $parts = explode( '/', $trimmed );
+    $last  = sanitize_text_field( urldecode( end( $parts ) ) );
+    if ( $last === '' ) {
+        return;
+    }
+
+    $post_types = array( 'destinations', 'accommodations', 'dining', 'activities', 'airlines', 'flight_routes', 'credit_cards' );
+    $q = new WP_Query( array(
+        'post_type'      => $post_types,
+        'post_status'    => 'publish',
+        'posts_per_page' => 1,
+        'no_found_rows'  => true,
+        'fields'         => 'ids',
+        'meta_query'     => array(
+            'relation' => 'OR',
+            array( 'key' => 'bq_sync_id',   'value' => $last, 'compare' => '=' ),
+            array( 'key' => 'route_id',     'value' => $last, 'compare' => '=' ),
+            array( 'key' => 'airline_code', 'value' => $last, 'compare' => '=' ),
+        ),
+    ) );
+
+    if ( ! empty( $q->posts ) ) {
+        $target = get_permalink( (int) $q->posts[0] );
+        if ( $target ) {
+            wp_redirect( $target, 301 );
+            exit;
+        }
+    }
+}
+add_action( 'template_redirect', 'funna_seo_legacy_redirects', 1 );
 
 /**
  * SHARED GEOGRAPHIC & DESTINATION-TYPE TAXONOMIES
@@ -1026,9 +1113,9 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261203' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261204' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261203' );
+        update_option( 'funna_rewrite_ver', '20261204' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );

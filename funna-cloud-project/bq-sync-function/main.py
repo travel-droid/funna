@@ -4,6 +4,7 @@ import os
 import re
 import base64
 import threading
+import unicodedata
 import concurrent.futures
 from datetime import date, datetime
 from decimal import Decimal
@@ -67,9 +68,61 @@ def build_auth_headers():
 
 def slugify_term(name: str) -> str:
     """Match WordPress sanitize_title() behavior for ASCII taxonomy terms."""
-    cleaned = str(name or "").strip().lower().replace("&", "")
+    norm = unicodedata.normalize("NFKD", str(name or "")).encode("ascii", "ignore").decode("ascii")
+    cleaned = norm.strip().lower().replace("&", "")
+    cleaned = re.sub(r"['’ʻ`]", "", cleaned)
     cleaned = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
     return cleaned
+
+
+def build_seo_slug(data: dict, post_type: str, bq_id: str) -> str:
+    """Generate a clean, concise, hyphenated, non-duplicative SEO slug for any CPT."""
+    raw_title = (
+        data.get("post_title")
+        or data.get("card_name")
+        or data.get("airline_name")
+        or ""
+    )
+    primary = re.split(r"[:|–—]", str(raw_title))[0].strip()
+
+    if post_type == "destinations":
+        base = data.get("destination_name") or primary or re.sub(r"^dest_", "", bq_id)
+        slug = slugify_term(base)
+        return slug or slugify_term(bq_id)
+
+    if post_type in ("accommodations", "dining", "activities"):
+        name_slug = slugify_term(primary)
+        city_raw = data.get("destination_name") or data.get("city") or ""
+        city_slug = slugify_term(city_raw)
+        if not name_slug:
+            stripped = re.sub(r"^(acc|din|act)_", "", bq_id)
+            name_slug = slugify_term(stripped)
+        elif city_slug and city_slug not in name_slug:
+            # Append city for strong local SEO & uniqueness without duplicating it
+            name_slug = f"{name_slug}-{city_slug}"
+        # Trim to <= 75 chars on a hyphen boundary for clean URLs
+        if len(name_slug) > 75:
+            name_slug = name_slug[:75].rsplit("-", 1)[0].strip("-")
+        return name_slug or slugify_term(bq_id)
+
+    if post_type == "credit_cards":
+        base = data.get("card_name") or primary or re.sub(r"^card_", "", bq_id)
+        return slugify_term(base) or slugify_term(bq_id)
+
+    if post_type == "airlines":
+        base = data.get("airline_name") or primary or re.sub(r"^airline_", "", bq_id)
+        return slugify_term(base) or slugify_term(bq_id)
+
+    if post_type == "flight_routes":
+        orig = slugify_term(data.get("origin_airport_code") or "")
+        dest = slugify_term(data.get("destination_airport_code") or "")
+        air_id = re.sub(r"^airline_", "", str(data.get("airline_sync_id") or "")).strip()
+        air = slugify_term(air_id)
+        if orig and dest:
+            return f"{orig}-to-{dest}-{air}" if air else f"{orig}-to-{dest}"
+        return slugify_term(re.sub(r"^route_", "", bq_id)) or slugify_term(bq_id)
+
+    return slugify_term(bq_id)
 
 
 def serialize_meta_value(key, value):
@@ -254,10 +307,11 @@ def sync_row_to_wp(
         or data.get("airline_name")
         or bq_id.replace('_', ' ').title()
     )
+    seo_slug = build_seo_slug(data, post_type, bq_id)
     wp_payload = {
         "title": str(post_title),
         "status": "publish",
-        "slug": bq_id,
+        "slug": seo_slug,
         "meta": {key: serialize_meta_value(key, value) for key, value in data.items()},
     }
 
@@ -283,16 +337,25 @@ def sync_row_to_wp(
             wp_payload["destination_type"] = type_ids
 
     endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{post_type}"
-    search_url = f"{endpoint}?slug={bq_id}&status=any"
 
     try:
-        search_res = session.get(search_url, headers=headers, timeout=30)
-        if search_res.status_code != 200:
-            print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text[:200]}")
-            return False
+        # 1. Primary lookup by exact bq_sync_id meta (via REST filter in functions.php)
+        existing = []
+        for lookup_url in (
+            f"{endpoint}?bq_sync_id={bq_id}&status=any",
+            f"{endpoint}?slug={seo_slug}&status=any",
+            f"{endpoint}?slug={bq_id}&status=any",
+        ):
+            search_res = session.get(lookup_url, headers=headers, timeout=30)
+            if search_res.status_code != 200:
+                print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text[:200]}")
+                return False
+            batch = search_res.json()
+            if isinstance(batch, list) and len(batch) > 0:
+                existing = batch
+                break
 
-        existing = search_res.json()
-        if isinstance(existing, list) and len(existing) > 0:
+        if existing:
             wp_id = existing[0]['id']
             res = session.post(f"{endpoint}/{wp_id}", headers=headers, json=wp_payload, timeout=30)
             action = "UPDATED"
