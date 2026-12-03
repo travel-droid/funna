@@ -1959,7 +1959,7 @@ function funna_points_finder_body_class( $classes ) {
 add_filter( 'body_class', 'funna_points_finder_body_class' );
 
 function funna_get_points_finder_dataset() {
-    $cache_key = 'funna_pf_dataset_v1';
+    $cache_key = 'funna_pf_dataset_v2';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['stays'], $cached['routes'], $cached['cards'] ) ) {
         return $cached;
@@ -2227,39 +2227,36 @@ function funna_build_stay22_booking_url($post_id, $type = 'stay') {
     }
 
     if ($type === 'stay') {
+        $loc_parts = array();
         if ($street !== '' && stripos($clean_title, $street) === false) {
-            $parts[] = $street;
+            $loc_parts[] = $street;
         }
-        if ($dest !== '' && ( $street !== '' || stripos($clean_title, $dest) === false ) && stripos($street, $dest) === false) {
-            $parts[] = $dest;
+        if ($dest !== '') {
+            $loc_parts[] = $dest;
         }
-        if ($country !== '' && strcasecmp($country, $dest) !== 0 && stripos(implode(' ', $parts), $country) === false) {
-            $parts[] = $country;
+        if ($country !== '' && strcasecmp($country, $dest) !== 0) {
+            $loc_parts[] = $country;
         }
-        $address = implode(', ', array_filter($parts));
-        $url     = 'https://www.stay22.com/allez/roam?aid=' . rawurlencode(FUNNA_STAY22_AID);
-
-        $lat_raw = get_post_meta($post_id, 'latitude', true);
-        $lng_raw = get_post_meta($post_id, 'longitude', true);
-        if (is_numeric($lat_raw) && is_numeric($lng_raw)) {
-            $lat = (float) $lat_raw;
-            $lng = (float) $lng_raw;
-            if (!($lat == 0.0 && $lng == 0.0) && abs($lat) <= 90 && abs($lng) <= 180) {
-                $url .= '&lat=' . rawurlencode((string) round($lat, 6)) . '&lng=' . rawurlencode((string) round($lng, 6));
-            }
+        $address = implode(', ', array_filter($loc_parts));
+        if ($address === '') {
+            $address = $clean_title;
         }
-        return $url . '&address=' . rawurlencode($address);
+        // Use Stay22's native /allez/booking + hotelname= resolver so Booking.com lands directly
+        // on the exact property ID (dest_type=hotel&dest_id=...) or /hotel/{cc}/{slug}.html page.
+        return 'https://www.stay22.com/allez/booking?aid=' . rawurlencode(FUNNA_STAY22_AID)
+            . '&hotelname=' . rawurlencode($clean_title)
+            . '&address=' . rawurlencode($address);
     }
 
-    // Activity -> Stay22 Allez GetYourGuide deep link
-    if ($dest !== '' && stripos($clean_title, $dest) === false) {
-        $parts[] = $dest;
+    // Activity -> clean landmark query routed through Stay22 Allez GetYourGuide
+    $landmark_q = preg_replace('/^(conquering|exploring|discovering|experiencing|visiting|inside|walking|strolling|touring)\s+(the\s+)?/iu', '', $clean_title);
+    $landmark_q = trim((string) $landmark_q) ?: $clean_title;
+    $q_parts    = array($landmark_q);
+    if ($dest !== '' && stripos($landmark_q, $dest) === false) {
+        $q_parts[] = $dest;
     }
-    if ($country !== '' && strcasecmp($country, $dest) !== 0 && stripos(implode(' ', $parts), $country) === false) {
-        $parts[] = $country;
-    }
-    $address = implode(', ', array_filter($parts));
-    return 'https://www.stay22.com/allez/getyourguide?aid=' . rawurlencode(FUNNA_STAY22_AID) . '&address=' . rawurlencode($address);
+    $gyg_target = 'https://www.getyourguide.com/s/?q=' . rawurlencode(implode(' ', array_filter($q_parts)));
+    return 'https://www.stay22.com/allez/getyourguide?aid=' . rawurlencode(FUNNA_STAY22_AID) . '&link=' . rawurlencode($gyg_target);
 }
 
 /**
