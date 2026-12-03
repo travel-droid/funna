@@ -223,6 +223,9 @@
                 ['country', geoState.country],
                 ['dest', geoState.dest],
                 ['type', groupState.type || 'all'],
+                ['duration', groupState.duration || selectState.duration || 'all'],
+                ['price', groupState.price || selectState.price || 'all'],
+                ['intensity', groupState.intensity || selectState.intensity || 'all'],
             ];
             pairs.forEach(([k, v]) => {
                 if (v && v !== 'all') {
@@ -257,6 +260,24 @@
                     typeGroup.querySelectorAll('[data-filter-value]').forEach((b) => setPillVisual(b, b === matchBtn));
                 }
             }
+
+            ['duration', 'price', 'intensity'].forEach((paramKey) => {
+                const pv = (params.get(paramKey) || '').trim().toLowerCase();
+                if (!pv) return;
+                if (Object.prototype.hasOwnProperty.call(groupState, paramKey)) {
+                    const grp = bar.querySelector(`[data-filter-group="${paramKey}"]`);
+                    const btn = grp ? grp.querySelector(`[data-filter-value="${pv}"]`) : null;
+                    if (btn) {
+                        groupState[paramKey] = pv;
+                        grp.querySelectorAll('[data-filter-value]').forEach((b) => setPillVisual(b, b === btn));
+                    }
+                }
+                const sel = bar.querySelector(`[data-filter-select="${paramKey}"]`);
+                if (sel && Array.from(sel.options).some((o) => o.value === pv)) {
+                    selectState[paramKey] = pv;
+                    sel.value = pv;
+                }
+            });
         }
 
         function cardMatches(card) {
@@ -295,11 +316,21 @@
             if (groupState.intensity && groupState.intensity !== 'all') {
                 if ((card.dataset.intensity || '') !== groupState.intensity) return false;
             }
-            if (groupState.duration && groupState.duration !== 'all') {
+            if (selectState.intensity && selectState.intensity !== 'all') {
+                if ((card.dataset.intensity || '') !== selectState.intensity) return false;
+            }
+            if (selectState.price && selectState.price !== 'all') {
+                if ((card.dataset.price || '') !== selectState.price) return false;
+            }
+            const activeDur = (groupState.duration && groupState.duration !== 'all') ? groupState.duration : (selectState.duration || 'all');
+            if (activeDur && activeDur !== 'all') {
                 const dur = parseFloat(card.dataset.duration);
                 if (Number.isNaN(dur)) return false;
-                if (groupState.duration === 'under-3' && !(dur < 3)) return false;
-                if (groupState.duration === '3-plus' && !(dur >= 3)) return false;
+                if (activeDur === 'quick' && !(dur < 2)) return false;
+                if (activeDur === 'half-day' && !(dur >= 2 && dur <= 4)) return false;
+                if (activeDur === 'full-day' && !(dur > 4)) return false;
+                if (activeDur === 'under-3' && !(dur < 3)) return false;
+                if (activeDur === '3-plus' && !(dur >= 3)) return false;
             }
             if (toggleState.stroller && card.dataset.stroller !== 'true') return false;
 
@@ -504,7 +535,7 @@
         filterSelects.forEach((sel) => {
             sel.addEventListener('change', () => {
                 selectState[sel.dataset.filterSelect] = sel.value || 'all';
-                applyFilters(false);
+                applyFilters(true);
             });
         });
 

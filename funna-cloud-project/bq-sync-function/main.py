@@ -18,7 +18,7 @@ WP_USER = os.environ.get("WP_USER")
 WP_APP_PASS = os.environ.get("WP_APP_PASS")
 PROJECT_ID = os.environ.get("PROJECT_ID", "fun-na")
 DATASET_ID = "travel_data"
-SYNC_WORKERS = int(os.environ.get("SYNC_WORKERS", "8"))
+SYNC_WORKERS = int(os.environ.get("SYNC_WORKERS", "4"))
 
 GEO_POST_TYPES = {"destinations", "accommodations", "dining", "activities"}
 
@@ -279,12 +279,33 @@ def ensure_destination_types(
     return term_ids
 
 
+def ensure_activity_types(
+    session: requests.Session,
+    headers: dict,
+    types_list,
+    act_type_cache: dict,
+) -> list[int]:
+    """Ensure activity_type terms exist and return their term IDs."""
+    if not types_list or not isinstance(types_list, (list, tuple)):
+        return []
+    term_ids = []
+    for raw in types_list:
+        label = str(raw or "").strip()
+        if not label:
+            continue
+        tid = ensure_term(session, headers, "activity_type", label, 0, act_type_cache)
+        if tid and tid not in term_ids:
+            term_ids.append(tid)
+    return term_ids
+
+
 def sync_row_to_wp(
     row_data,
     post_type: str,
     headers: dict,
     geo_cache: dict,
     type_cache: dict,
+    act_type_cache: dict,
     dest_types_by_slug: dict,
 ):
     """Handles the Create or Update logic for a single row."""
@@ -335,6 +356,16 @@ def sync_row_to_wp(
         )
         if type_ids:
             wp_payload["destination_type"] = type_ids
+
+    if post_type == "activities":
+        act_type_ids = ensure_activity_types(
+            session,
+            headers,
+            data.get("activity_type") or [],
+            act_type_cache,
+        )
+        if act_type_ids:
+            wp_payload["activity_type"] = act_type_ids
 
     endpoint = f"{WP_BASE_URL}/wp-json/wp/v2/{post_type}"
 
@@ -387,6 +418,7 @@ def sync_bq_to_wp(request):
 
     geo_cache = preload_taxonomy_terms(init_session, headers, "geo_region")
     type_cache = preload_taxonomy_terms(init_session, headers, "destination_type")
+    act_type_cache = preload_taxonomy_terms(init_session, headers, "activity_type")
 
     dest_types_by_slug = {}
     try:
@@ -445,6 +477,7 @@ def sync_bq_to_wp(request):
                         headers,
                         geo_cache,
                         type_cache,
+                        act_type_cache,
                         dest_types_by_slug,
                     )
                     for row in rows

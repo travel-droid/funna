@@ -1061,6 +1061,24 @@ function funna_register_taxonomies() {
             'with_front' => false,
         ),
     ) );
+
+    register_taxonomy( 'activity_type', array( 'activities' ), array(
+        'labels'            => array(
+            'name'          => 'Activity Types',
+            'singular_name' => 'Activity Type',
+            'menu_name'     => 'Activity Types',
+        ),
+        'hierarchical'      => false,
+        'public'            => true,
+        'show_ui'           => true,
+        'show_in_rest'      => true,
+        'show_admin_column' => true,
+        'rest_base'         => 'activity_type',
+        'rewrite'           => array(
+            'slug'       => 'activity-type',
+            'with_front' => false,
+        ),
+    ) );
 }
 add_action( 'init', 'funna_register_taxonomies', 11 );
 
@@ -1095,9 +1113,9 @@ function funna_register_all_rest_meta_fields() {
             'boolean'=> ['visa_required_us_citizens']
         ),
         'activities' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'minimum_age', 'duration_hours', 'intensity_level', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
+            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'minimum_age', 'duration_hours', 'intensity_level', 'best_time_of_day', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
             'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls', 'destination_types', 'recommended_card_ids'],
-            'boolean'=> ['is_stroller_friendly', 'needs_advance_booking']
+            'boolean'=> ['is_stroller_friendly', 'is_family_friendly', 'needs_advance_booking']
         ),
         'airlines' => array(
             'string' => ['bq_sync_id', 'airline_name', 'airline_code', 'points_program_name', 'alliance', 'logo_url'],
@@ -1137,12 +1155,158 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261205' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261206' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261205' );
+        update_option( 'funna_rewrite_ver', '20261206' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
+
+/**
+ * NEARBY DINING & STAYS FOR ACTIVITY GUIDES (Haversine + nearby_dining_ids)
+ */
+function funna_haversine_miles($lat1, $lng1, $lat2, $lng2) {
+    $r = 3958.8;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) * sin($dLat / 2)
+       + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) * sin($dLng / 2);
+    $c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+    return $r * $c;
+}
+
+function funna_format_distance_miles($miles) {
+    if ($miles === null || !is_numeric($miles)) {
+        return '';
+    }
+    $m = (float) $miles;
+    if ($m < 0.1) {
+        return '< 0.1 mi away';
+    }
+    if ($m < 10.0) {
+        return number_format($m, 1) . ' mi away';
+    }
+    return number_format($m, 0) . ' mi away';
+}
+
+function funna_get_nearby_places_for_activity($post_id, $limit = 3) {
+    $loc_slug = trim((string) get_post_meta($post_id, 'location_slug', true));
+    $lat_raw  = get_post_meta($post_id, 'latitude', true);
+    $lng_raw  = get_post_meta($post_id, 'longitude', true);
+    $has_gps  = is_numeric($lat_raw) && is_numeric($lng_raw)
+        && !((float) $lat_raw == 0.0 && (float) $lng_raw == 0.0)
+        && abs((float) $lat_raw) <= 90 && abs((float) $lng_raw) <= 180;
+    $alat = $has_gps ? (float) $lat_raw : 0.0;
+    $alng = $has_gps ? (float) $lng_raw : 0.0;
+
+    // 1. Resolve Nearby Dining (prefer explicit nearby_dining_ids, then GPS proximity in same location_slug)
+    $dining_out = array();
+    $seen_din   = array();
+    $din_fb     = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=75';
+
+    $nearby_ids = get_post_meta($post_id, 'nearby_dining_ids', true);
+    $din_posts  = array();
+    if (is_array($nearby_ids) && !empty($nearby_ids)) {
+        $clean_ids = array_values(array_filter(array_map('strval', $nearby_ids)));
+        if (!empty($clean_ids)) {
+            $dq = new WP_Query(array(
+                'post_type'      => 'dining',
+                'post_status'    => 'publish',
+                'posts_per_page' => max($limit * 2, 8),
+                'no_found_rows'  => true,
+                'meta_query'     => array(array('key' => 'bq_sync_id', 'value' => $clean_ids, 'compare' => 'IN')),
+            ));
+            $din_posts = $dq->posts;
+        }
+    }
+    if (count($din_posts) < $limit && $loc_slug !== '') {
+        $dq2 = new WP_Query(array(
+            'post_type'      => 'dining',
+            'post_status'    => 'publish',
+            'posts_per_page' => 24,
+            'no_found_rows'  => true,
+            'meta_query'     => array(array('key' => 'location_slug', 'value' => $loc_slug, 'compare' => '=')),
+        ));
+        $din_posts = array_merge($din_posts, $dq2->posts);
+    }
+
+    $scored_din = array();
+    foreach ($din_posts as $dp) {
+        $did = (int) $dp->ID;
+        if (isset($seen_din[$did])) {
+            continue;
+        }
+        $seen_din[$did] = true;
+        $dlat = get_post_meta($did, 'latitude', true);
+        $dlng = get_post_meta($did, 'longitude', true);
+        $dist = null;
+        if ($has_gps && is_numeric($dlat) && is_numeric($dlng) && !((float) $dlat == 0.0 && (float) $dlng == 0.0)) {
+            $dist = funna_haversine_miles($alat, $alng, (float) $dlat, (float) $dlng);
+        }
+        $cuisines = get_post_meta($did, 'cuisine_type', true);
+        $first_c  = (is_array($cuisines) && !empty($cuisines[0])) ? (string) $cuisines[0] : '';
+        $price    = (string) get_post_meta($did, 'price_tier', true);
+        $accolade = (string) get_post_meta($did, 'accolade_badge', true);
+        $scored_din[] = array(
+            'id'       => $did,
+            'title'    => html_entity_decode(wp_strip_all_tags(get_the_title($did)), ENT_QUOTES, 'UTF-8'),
+            'url'      => get_permalink($did),
+            'image'    => funna_image_or_fallback(get_post_meta($did, 'hero_image_url', true), $din_fb),
+            'meta'     => implode(' • ', array_filter(array($price, $first_c))),
+            'badge'    => ($accolade !== '' && $accolade !== 'Local Classic') ? $accolade : '',
+            'dist_num' => $dist !== null ? $dist : 999.0,
+            'distance' => funna_format_distance_miles($dist),
+        );
+    }
+    usort($scored_din, function ($a, $b) {
+        return $a['dist_num'] <=> $b['dist_num'];
+    });
+    $dining_out = array_slice($scored_din, 0, $limit);
+
+    // 2. Resolve Nearby Stays in same location_slug by Haversine GPS proximity
+    $stays_out = array();
+    $stay_fb   = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=75';
+    if ($loc_slug !== '') {
+        $sq = new WP_Query(array(
+            'post_type'      => 'accommodations',
+            'post_status'    => 'publish',
+            'posts_per_page' => 30,
+            'no_found_rows'  => true,
+            'meta_query'     => array(array('key' => 'location_slug', 'value' => $loc_slug, 'compare' => '=')),
+        ));
+        $scored_stays = array();
+        foreach ($sq->posts as $sp) {
+            $sid  = (int) $sp->ID;
+            $slat = get_post_meta($sid, 'latitude', true);
+            $slng = get_post_meta($sid, 'longitude', true);
+            $dist = null;
+            if ($has_gps && is_numeric($slat) && is_numeric($slng) && !((float) $slat == 0.0 && (float) $slng == 0.0)) {
+                $dist = funna_haversine_miles($alat, $alng, (float) $slat, (float) $slng);
+            }
+            $pts_low = get_post_meta($sid, 'points_cost_low', true);
+            $loyalty = funna_format_slug(get_post_meta($sid, 'loyalty_program_slug', true)) ?: 'Points Stay';
+            $scored_stays[] = array(
+                'id'       => $sid,
+                'title'    => trim(preg_replace('/\s*[:|–—].*$/u', '', html_entity_decode(wp_strip_all_tags(get_the_title($sid)), ENT_QUOTES, 'UTF-8'))),
+                'url'      => get_permalink($sid),
+                'image'    => funna_image_or_fallback(get_post_meta($sid, 'hero_image_url', true), $stay_fb),
+                'meta'     => is_numeric($pts_low) ? 'From ' . number_format((float) $pts_low) . ' pts/nt' : $loyalty,
+                'badge'    => $loyalty,
+                'dist_num' => $dist !== null ? $dist : 999.0,
+                'distance' => funna_format_distance_miles($dist),
+            );
+        }
+        usort($scored_stays, function ($a, $b) {
+            return $a['dist_num'] <=> $b['dist_num'];
+        });
+        $stays_out = array_slice($scored_stays, 0, $limit);
+    }
+
+    return array(
+        'dining' => $dining_out,
+        'stays'  => $stays_out,
+    );
+}
 
 /**
  * GEOGRAPHIC HIERARCHY & BREADCRUMB HELPERS
@@ -1695,7 +1859,7 @@ function funna_output_seo_and_schema() {
         $image     = !empty($hero) ? $hero : $default_image;
         $url       = get_permalink($pid);
         $type      = is_front_page() ? 'website' : 'article';
-    } elseif (is_tax(array('geo_region', 'destination_type'))) {
+    } elseif (is_tax(array('geo_region', 'destination_type', 'activity_type'))) {
         $term = get_queried_object();
         if ($term && !is_wp_error($term)) {
             $term_link = get_term_link($term);

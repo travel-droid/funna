@@ -236,10 +236,14 @@ class ExtractedActivity(BaseModel):
     )
     activity_short_slug: str = Field(description="Short snake_case slug, e.g. 'colosseum_underground'")
     post_title: str = Field(description="Editorial activity title")
-    activity_type: List[str] = Field(description="1 to 3 category tags, e.g. ['Cultural', 'Guided Tour']")
+    activity_type: List[str] = Field(
+        description="1 or 2 standardized categories strictly from: 'Outdoor & Nature', 'Museums & Culture', 'Food & Drink', 'Family & Kids', 'Tours & Cruises', 'Nightlife & Shows'"
+    )
     minimum_age: int = Field(description="Minimum recommended age in years (0 for all ages)")
     duration_hours: float = Field(description="Typical duration in hours, e.g. 2.5")
-    intensity_level: str = Field(description="Strictly one of: 'Low', 'Medium', 'High'")
+    intensity_level: str = Field(description="Strictly one of: 'Relaxed', 'Moderate', 'Active'")
+    best_time_of_day: str = Field(default="Morning", description="Strictly one of: 'Morning', 'Afternoon', 'Sunset / Evening', 'Anytime'")
+    is_family_friendly: bool = Field(default=True, description="True if welcoming and suitable for families with children")
     is_stroller_friendly: bool = Field(description="True if accessible with a stroller / easy for young families")
     cash_cost_adult: int = Field(description="Approximate adult ticket/tour cost in USD integer (0 if free)")
     cash_cost_child: int = Field(description="Approximate child cost in USD integer (0 if free)")
@@ -1128,17 +1132,31 @@ def normalize_bundle(
             acid = f"{acid}_{idx}"
         seen_act_ids.add(acid)
 
-        intensity = str(ac.get("intensity_level") or "Low").strip().title()
-        if intensity not in ("Low", "Medium", "High"):
-            intensity = "Low"
+        intensity = str(ac.get("intensity_level") or "Relaxed").strip().title()
+        if intensity == "Low":
+            intensity = "Relaxed"
+        elif intensity == "Medium":
+            intensity = "Moderate"
+        elif intensity == "High":
+            intensity = "Active"
+        if intensity not in ("Relaxed", "Moderate", "Active"):
+            intensity = "Relaxed"
+
+        allowed_act_types = {"Outdoor & Nature", "Museums & Culture", "Food & Drink", "Family & Kids", "Tours & Cruises", "Nightlife & Shows"}
+        clean_act_types = [str(x).strip() for x in (ac.get("activity_type") or []) if str(x).strip() in allowed_act_types][:2] or ["Museums & Culture"]
+        best_time = str(ac.get("best_time_of_day") or "Morning").strip()
+        if best_time not in ("Morning", "Afternoon", "Sunset / Evening", "Anytime"):
+            best_time = "Morning"
 
         act_rows.append({
             "bq_sync_id": acid,
             "location_slug": loc_slug,
-            "activity_type": [str(x).strip() for x in (ac.get("activity_type") or ["Sightseeing"]) if str(x).strip()][:3],
+            "activity_type": clean_act_types,
             "minimum_age": max(0, int(ac.get("minimum_age") or 0)),
             "duration_hours": round(max(0.5, float(ac.get("duration_hours") or 2.0)), 1),
             "intensity_level": intensity,
+            "best_time_of_day": best_time,
+            "is_family_friendly": bool(ac.get("is_family_friendly", True)),
             "is_stroller_friendly": bool(ac.get("is_stroller_friendly")),
             "cash_cost_adult": max(0, int(ac.get("cash_cost_adult") or 0)),
             "cash_cost_child": max(0, int(ac.get("cash_cost_child") or 0)),
@@ -1578,6 +1596,8 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
           CAST({sql_lit(ac['minimum_age'])} AS INT64) AS minimum_age,
           CAST({sql_lit(ac['duration_hours'])} AS FLOAT64) AS duration_hours,
           {sql_lit(ac['intensity_level'])} AS intensity_level,
+          {sql_lit(ac['best_time_of_day'])} AS best_time_of_day,
+          {sql_lit(ac['is_family_friendly'])} AS is_family_friendly,
           {sql_lit(ac['is_stroller_friendly'])} AS is_stroller_friendly,
           CAST({sql_lit(ac['cash_cost_adult'])} AS INT64) AS cash_cost_adult,
           CAST({sql_lit(ac['cash_cost_child'])} AS INT64) AS cash_cost_child,
@@ -1609,6 +1629,8 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       minimum_age = S.minimum_age,
       duration_hours = S.duration_hours,
       intensity_level = S.intensity_level,
+      best_time_of_day = S.best_time_of_day,
+      is_family_friendly = S.is_family_friendly,
       is_stroller_friendly = S.is_stroller_friendly,
       cash_cost_adult = S.cash_cost_adult,
       cash_cost_child = S.cash_cost_child,
@@ -1626,7 +1648,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       insider_tips = S.insider_tips
     WHEN NOT MATCHED THEN INSERT (
       bq_sync_id, wp_post_id, location_slug, region, country, destination_name, activity_type, minimum_age,
-      duration_hours, intensity_level, is_stroller_friendly, cash_cost_adult,
+      duration_hours, intensity_level, best_time_of_day, is_family_friendly, is_stroller_friendly, cash_cost_adult,
       cash_cost_child, booking_affiliate_url, needs_advance_booking,
       included_in_cost, nearby_dining_ids, required_gear_product_ids,
       seo_meta_title, seo_meta_description, latitude, longitude, street_address,
@@ -1634,7 +1656,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       photo_credit_name, photo_credit_url
     ) VALUES (
       S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.activity_type, S.minimum_age,
-      S.duration_hours, S.intensity_level, S.is_stroller_friendly, S.cash_cost_adult,
+      S.duration_hours, S.intensity_level, S.best_time_of_day, S.is_family_friendly, S.is_stroller_friendly, S.cash_cost_adult,
       S.cash_cost_child, S.booking_affiliate_url, S.needs_advance_booking,
       S.included_in_cost, S.nearby_dining_ids, S.required_gear_product_ids,
       S.seo_meta_title, S.seo_meta_description, S.latitude, S.longitude, S.street_address,
@@ -2044,15 +2066,28 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
         if acid in ex_act_ids:
             continue
         ex_act_ids.add(acid)
-        intensity = str(ac.get("intensity_level") or "Low").strip().title()
-        if intensity not in ("Low", "Medium", "High"):
-            intensity = "Low"
+        intensity = str(ac.get("intensity_level") or "Relaxed").strip().title()
+        if intensity == "Low":
+            intensity = "Relaxed"
+        elif intensity == "Medium":
+            intensity = "Moderate"
+        elif intensity == "High":
+            intensity = "Active"
+        if intensity not in ("Relaxed", "Moderate", "Active"):
+            intensity = "Relaxed"
+        allowed_act_types = {"Outdoor & Nature", "Museums & Culture", "Food & Drink", "Family & Kids", "Tours & Cruises", "Nightlife & Shows"}
+        clean_act_types = [str(x).strip() for x in (ac.get("activity_type") or []) if str(x).strip() in allowed_act_types][:2] or ["Museums & Culture"]
+        best_time = str(ac.get("best_time_of_day") or "Morning").strip()
+        if best_time not in ("Morning", "Afternoon", "Sunset / Evening", "Anytime"):
+            best_time = "Morning"
         new_acts.append({
             "bq_sync_id": acid, "location_slug": loc_slug, "region": region, "country": country, "destination_name": dest_name,
-            "activity_type": [str(x).strip() for x in (ac.get("activity_type") or ["Sightseeing"]) if str(x).strip()][:3],
+            "activity_type": clean_act_types,
             "minimum_age": max(0, int(ac.get("minimum_age") or 0)),
             "duration_hours": round(max(0.5, float(ac.get("duration_hours") or 2.0)), 1),
             "intensity_level": intensity,
+            "best_time_of_day": best_time,
+            "is_family_friendly": bool(ac.get("is_family_friendly", True)),
             "is_stroller_friendly": bool(ac.get("is_stroller_friendly")),
             "cash_cost_adult": max(0, int(ac.get("cash_cost_adult") or 0)),
             "cash_cost_child": max(0, int(ac.get("cash_cost_child") or 0)),
@@ -2215,6 +2250,7 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
               {sql_lit(ac['region'])} AS region, {sql_lit(ac['country'])} AS country, {sql_lit(ac['destination_name'])} AS destination_name,
               {sql_lit(ac['activity_type'])} AS activity_type, CAST({sql_lit(ac['minimum_age'])} AS INT64) AS minimum_age,
               CAST({sql_lit(ac['duration_hours'])} AS FLOAT64) AS duration_hours, {sql_lit(ac['intensity_level'])} AS intensity_level,
+              {sql_lit(ac['best_time_of_day'])} AS best_time_of_day, {sql_lit(ac['is_family_friendly'])} AS is_family_friendly,
               {sql_lit(ac['is_stroller_friendly'])} AS is_stroller_friendly, CAST({sql_lit(ac['cash_cost_adult'])} AS INT64) AS cash_cost_adult,
               CAST({sql_lit(ac['cash_cost_child'])} AS INT64) AS cash_cost_child, {sql_lit(ac['booking_affiliate_url'])} AS booking_affiliate_url,
               {sql_lit(ac['needs_advance_booking'])} AS needs_advance_booking, {sql_lit(ac['included_in_cost'])} AS included_in_cost,
@@ -2232,7 +2268,7 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             USING ({' UNION ALL '.join(act_sel)}) S ON T.bq_sync_id = S.bq_sync_id
             WHEN NOT MATCHED THEN INSERT (
               bq_sync_id, wp_post_id, location_slug, region, country, destination_name, activity_type, minimum_age,
-              duration_hours, intensity_level, is_stroller_friendly, cash_cost_adult,
+              duration_hours, intensity_level, best_time_of_day, is_family_friendly, is_stroller_friendly, cash_cost_adult,
               cash_cost_child, booking_affiliate_url, needs_advance_booking,
               included_in_cost, nearby_dining_ids, required_gear_product_ids,
               seo_meta_title, seo_meta_description, latitude, longitude, street_address,
@@ -2240,7 +2276,7 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
               photo_credit_name, photo_credit_url
             ) VALUES (
               S.bq_sync_id, NULL, S.location_slug, S.region, S.country, S.destination_name, S.activity_type, S.minimum_age,
-              S.duration_hours, S.intensity_level, S.is_stroller_friendly, S.cash_cost_adult,
+              S.duration_hours, S.intensity_level, S.best_time_of_day, S.is_family_friendly, S.is_stroller_friendly, S.cash_cost_adult,
               S.cash_cost_child, S.booking_affiliate_url, S.needs_advance_booking,
               S.included_in_cost, S.nearby_dining_ids, S.required_gear_product_ids,
               S.seo_meta_title, S.seo_meta_description, S.latitude, S.longitude, S.street_address,
