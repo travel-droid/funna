@@ -79,6 +79,18 @@ function funna_scripts() {
 			true
 		);
 	}
+	if ( ! is_admin() && ! current_user_can( 'manage_options' ) ) {
+		wp_enqueue_script(
+			'funna-analytics',
+			get_template_directory_uri() . '/assets/js/funna-analytics.js',
+			array(),
+			'1.0.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
 }
 add_action( 'wp_enqueue_scripts', 'funna_scripts' );
 
@@ -1714,6 +1726,35 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
+
+/**
+ * Google Analytics 4 (GA4) Measurement ID & gtag.js injection on public front-end pages.
+ * Skipped for WP Admin and logged-in administrators so editorial sessions don't pollute metrics.
+ */
+if ( ! defined( 'FUNNA_GA4_ID' ) ) {
+    define( 'FUNNA_GA4_ID', 'G-GFN0FPBXH1' );
+}
+
+function funna_output_ga4_script() {
+    if ( is_admin() || current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    $ga4_id = FUNNA_GA4_ID;
+    if ( empty( $ga4_id ) ) {
+        return;
+    }
+    ?>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=<?php echo esc_attr( $ga4_id ); ?>"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', '<?php echo esc_js( $ga4_id ); ?>');
+</script>
+    <?php
+}
+add_action('wp_head', 'funna_output_ga4_script', 1);
 
 /**
  * Stay22 Affiliate ID & native Allez deep-link builder for stays and activities.

@@ -94,6 +94,8 @@
             <a href="<?php echo esc_url($cta_href); ?>"
                target="_blank"
                rel="nofollow sponsored noopener"
+               data-ga-event="stay22_booking_click"
+               data-booking-type="activity"
                class="inline-flex items-center justify-center bg-funna-navy text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-teal transition-all shadow-sm shrink-0 whitespace-nowrap">
                 Check Tours &amp; Tickets &rarr;
             </a>

@@ -145,6 +145,9 @@ if (!$is_stack) {
                     <a href="<?php echo esc_url($referral_url); ?>"
                        target="_blank"
                        rel="nofollow sponsored noopener"
+                       data-ga-event="credit_card_cta_click"
+                       data-card-name="<?php echo esc_attr($card_name); ?>"
+                       data-page-type="<?php echo esc_attr($context); ?>"
                        class="inline-flex items-center justify-center w-full bg-funna-red text-white py-2.5 px-4 rounded-full font-black text-[10px] tracking-brand hover:bg-white hover:text-funna-navy transition-all shadow-md">
                         View Offer
                         <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5"></i>

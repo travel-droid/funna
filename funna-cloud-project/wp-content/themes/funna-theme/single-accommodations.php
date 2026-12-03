@@ -319,6 +319,8 @@
                     <a href="<?php echo esc_url($cash_booking_url); ?>"
                        target="_blank"
                        rel="nofollow sponsored noopener"
+                       data-ga-event="stay22_booking_click"
+                       data-booking-type="stay"
                        class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-funna-navy text-white text-xs font-black tracking-brand hover:bg-funna-teal transition-colors shadow-sm">
                         Check Live Cash Rates &rarr;
                     </a>
