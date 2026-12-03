@@ -562,8 +562,10 @@
 
         const ptsLow = parseFloat(calc.dataset.pointsLow || '0');
         const ptsHigh = parseFloat(calc.dataset.pointsHigh || '0') || ptsLow;
+        const ptsStd = parseFloat(calc.dataset.pointsStandard || '0') || Math.round((ptsLow + ptsHigh) / 2);
         const cashLow = parseFloat(calc.dataset.cashLow || '0');
         const cashHigh = parseFloat(calc.dataset.cashHigh || '0') || cashLow;
+        const cashStd = parseFloat(calc.dataset.cashStandard || '0') || Math.round((cashLow + cashHigh) / 2);
         const resortFee = parseFloat(calc.dataset.resortFee || '0') || 0;
         const waivesFees = calc.dataset.waivesFees === 'true';
 
@@ -586,7 +588,7 @@
         const coverageTextEl = calc.querySelector('[data-calc-coverage-text]');
         const gapLinkEl = calc.querySelector('[data-calc-gap-link]');
 
-        let currentTier = 'off-peak';
+        let currentTier = tierButtons.some((b) => b.dataset.calcTier === 'standard') ? 'standard' : 'off-peak';
 
         function fmtInt(n) {
             return Math.round(n).toLocaleString('en-US');
@@ -603,12 +605,12 @@
             const rawBal = parseFloat(balanceInput ? balanceInput.value : '0');
             const balance = Number.isNaN(rawBal) || rawBal < 0 ? 0 : rawBal;
 
-            const nightlyPts = currentTier === 'peak' ? ptsHigh : ptsLow;
-            const nightlyCash = currentTier === 'peak' ? cashHigh : cashLow;
+            const nightlyPts = currentTier === 'peak' ? ptsHigh : (currentTier === 'standard' ? ptsStd : ptsLow);
+            const nightlyCash = currentTier === 'peak' ? cashHigh : (currentTier === 'standard' ? cashStd : cashLow);
 
             const totalPts = nightlyPts * nights;
             const feeTotal = resortFee * nights;
-            const totalCash = (nightlyCash * nights) + feeTotal;
+            const totalCash = (nightlyCash * nights) + (waivesFees ? feeTotal : 0);
             const cpp = (totalCash / totalPts) * 100;
 
             if (nightsLabel) {
@@ -624,8 +626,8 @@
                 totalCashEl.textContent = `$${fmtInt(totalCash)}`;
             }
             if (cashNoteEl) {
-                cashNoteEl.textContent = feeTotal > 0
-                    ? `Incl. $${fmtInt(feeTotal)} resort fees`
+                cashNoteEl.textContent = (waivesFees && feeTotal > 0)
+                    ? `Incl. $${fmtInt(feeTotal)} waived fees`
                     : `$${fmtInt(nightlyCash)} / night`;
             }
             if (waivesFees && feeBadgeTextEl) {

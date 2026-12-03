@@ -194,11 +194,13 @@
                 <?php if ($show_calc) :
                     $default_nights     = 3;
                     $default_balance    = 60000;
-                    $init_total_pts     = $pts_low_num * $default_nights;
+                    $pts_std_num        = (int) round(($pts_low_num + $pts_high_num) / 2);
+                    $cash_std_num       = (int) round(($cash_low_num + $cash_high_num) / 2);
+                    $init_total_pts     = $pts_std_num * $default_nights;
                     $init_fee_total     = $resort_fee_num * $default_nights;
-                    $init_total_cash    = ($cash_low_num * $default_nights) + $init_fee_total;
-                    $init_cpp           = ($init_total_cash / $init_total_pts) * 100;
-                    $init_covered       = (int) floor($default_balance / $pts_low_num);
+                    $init_cash_avoided  = ($cash_std_num * $default_nights) + ($waives_fees ? $init_fee_total : 0);
+                    $init_cpp           = ($init_cash_avoided / $init_total_pts) * 100;
+                    $init_covered       = (int) floor($default_balance / $pts_std_num);
                     $init_gap           = max(0, (int) ceil($init_total_pts - $default_balance));
                     if ($init_cpp >= 2.0) {
                         $init_cpp_label = 'High Value Redemption';
@@ -210,11 +212,25 @@
                         $init_cpp_label = 'Consider Paying Cash';
                         $init_cpp_class = 'bg-gray-100 text-gray-600 border-gray-200';
                     }
+                    $loyalty_slug_raw = strtolower(trim((string) get_post_meta($pid, 'loyalty_program_slug', true)));
+                    if ($loyalty_slug_raw === 'world-of-hyatt') {
+                        $chart_note = 'World of Hyatt 3-tier award chart (Off-Peak / Standard / Peak)';
+                    } elseif ($loyalty_slug_raw === 'wyndham-rewards') {
+                        $chart_note = 'Wyndham Rewards fixed 3-tier chart (7.5k / 15k / 30k)';
+                    } elseif ($loyalty_slug_raw === 'accor-live-limitless') {
+                        $chart_note = 'Accor ALL fixed-value redemption (2,000 pts = €40)';
+                    } elseif ($loyalty_slug_raw === 'independent-luxury') {
+                        $chart_note = 'Card portal estimate (~1.0–1.25¢/pt via FHR / Chase Travel)';
+                    } else {
+                        $chart_note = 'Dynamic award pricing (typical low / standard / peak range)';
+                    }
                 ?>
                     <section data-points-calc
                              data-points-low="<?php echo esc_attr($pts_low_num); ?>"
+                             data-points-standard="<?php echo esc_attr($pts_std_num); ?>"
                              data-points-high="<?php echo esc_attr($pts_high_num); ?>"
                              data-cash-low="<?php echo esc_attr($cash_low_num); ?>"
+                             data-cash-standard="<?php echo esc_attr($cash_std_num); ?>"
                              data-cash-high="<?php echo esc_attr($cash_high_num); ?>"
                              data-resort-fee="<?php echo esc_attr($resort_fee_num); ?>"
                              data-waives-fees="<?php echo $waives_fees ? 'true' : 'false'; ?>"
@@ -244,18 +260,19 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+                            <div class="space-y-2.5">
                                 <div>
-                                    <span class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-1">Rate Tier</span>
-                                    <div class="grid grid-cols-2 bg-funna-cream p-0.5 rounded-full border border-funna-navy/10" role="group" aria-label="Award rate tier">
-                                        <button type="button" data-calc-tier="off-peak" aria-pressed="true" class="px-2.5 py-1 text-[11px] font-black rounded-full transition-all bg-funna-red text-white shadow-sm">Off-Peak</button>
-                                        <button type="button" data-calc-tier="peak" aria-pressed="false" class="px-2.5 py-1 text-[11px] font-black rounded-full transition-all text-funna-navy/75 hover:text-funna-navy">Peak</button>
+                                    <span class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-1">Award Tier</span>
+                                    <div class="grid grid-cols-3 bg-funna-cream p-0.5 rounded-full border border-funna-navy/10" role="group" aria-label="Award rate tier">
+                                        <button type="button" data-calc-tier="off-peak" aria-pressed="false" class="px-2 py-1 text-[11px] font-black rounded-full transition-all text-funna-navy/75 hover:text-funna-navy">Off-Peak</button>
+                                        <button type="button" data-calc-tier="standard" aria-pressed="true" class="px-2 py-1 text-[11px] font-black rounded-full transition-all bg-funna-red text-white shadow-sm">Standard</button>
+                                        <button type="button" data-calc-tier="peak" aria-pressed="false" class="px-2 py-1 text-[11px] font-black rounded-full transition-all text-funna-navy/75 hover:text-funna-navy">Peak</button>
                                     </div>
                                 </div>
 
                                 <div>
                                     <label for="calc-points-balance" class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-1">Your Points Balance</label>
-                                    <input id="calc-points-balance" type="number" min="0" step="5000" value="60000" data-calc-balance class="w-full px-3 py-1 text-xs font-black text-funna-navy bg-funna-cream rounded-full border border-funna-navy/15 focus:outline-none focus:border-funna-teal">
+                                    <input id="calc-points-balance" type="number" min="0" step="5000" value="60000" data-calc-balance class="w-full px-3 py-1.5 text-xs font-black text-funna-navy bg-funna-cream rounded-full border border-funna-navy/15 focus:outline-none focus:border-funna-teal">
                                 </div>
                             </div>
 
@@ -263,16 +280,20 @@
                                 <div class="bg-funna-cream/70 rounded-xl p-3 border border-funna-teal/20">
                                     <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400 mb-0.5">Total Points Needed</span>
                                     <span data-calc-total-points class="text-base md:text-lg font-black text-funna-navy leading-tight block"><?php echo esc_html(number_format($init_total_pts) . ' pts'); ?></span>
-                                    <span data-calc-nightly-points class="text-[10px] font-bold text-funna-teal block mt-0.5"><?php echo esc_html(number_format($pts_low_num) . ' pts / night'); ?></span>
+                                    <span data-calc-nightly-points class="text-[10px] font-bold text-funna-teal block mt-0.5"><?php echo esc_html(number_format($pts_std_num) . ' pts / night'); ?></span>
                                 </div>
                                 <div class="bg-funna-cream/70 rounded-xl p-3 border border-gray-100">
-                                    <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400 mb-0.5">Total Cash Cost</span>
-                                    <span data-calc-total-cash class="text-base md:text-lg font-black text-gray-700 leading-tight block"><?php echo esc_html('$' . number_format($init_total_cash)); ?></span>
+                                    <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400 mb-0.5">Est. Cash Value</span>
+                                    <span data-calc-total-cash class="text-base md:text-lg font-black text-gray-700 leading-tight block"><?php echo esc_html('$' . number_format($init_cash_avoided)); ?></span>
                                     <span data-calc-cash-note class="text-[10px] font-semibold text-gray-400 block mt-0.5">
-                                        <?php echo $init_fee_total > 0 ? esc_html('Incl. $' . number_format($init_fee_total) . ' resort fees') : esc_html('$' . number_format($cash_low_num) . ' / night'); ?>
+                                        <?php echo ($waives_fees && $init_fee_total > 0) ? esc_html('Incl. $' . number_format($init_fee_total) . ' waived fees') : esc_html('$' . number_format($cash_std_num) . ' / night'); ?>
                                     </span>
                                 </div>
                             </div>
+
+                            <p class="text-[10px] text-gray-400 font-semibold leading-snug px-0.5">
+                                <?php echo esc_html($chart_note); ?>
+                            </p>
 
                             <?php if ($waives_fees) : ?>
                                 <div data-calc-fee-badge class="flex items-center gap-1.5 text-[11px] font-bold text-funna-navy bg-funna-teal/10 border border-funna-teal/25 px-3 py-1.5 rounded-xl">
