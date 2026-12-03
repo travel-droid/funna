@@ -79,6 +79,18 @@ function funna_scripts() {
 			true
 		);
 	}
+	if ( funna_is_points_finder() ) {
+		wp_enqueue_script(
+			'funna-points-finder',
+			get_template_directory_uri() . '/assets/js/points-finder.js',
+			array(),
+			'1.0.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
 	if ( ! is_admin() && ! current_user_can( 'manage_options' ) ) {
 		wp_enqueue_script(
 			'funna-analytics',
@@ -1125,9 +1137,9 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261204' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261205' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261204' );
+        update_option( 'funna_rewrite_ver', '20261205' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
@@ -1346,12 +1358,12 @@ function funna_render_faq_section($post_id, $heading = 'Frequently Asked Questio
  */
 function funna_primary_nav_links() {
     return array(
-        array('label' => 'Destinations', 'path' => '/destinations/'),
-        array('label' => 'Stays',        'path' => '/accommodations/'),
-        array('label' => 'Dining',       'path' => '/dining/'),
-        array('label' => 'Activities',   'path' => '/activities/'),
-        array('label' => 'About',        'path' => '/about/'),
-        array('label' => 'Contact',      'path' => '/contact/'),
+        array('label' => 'Destinations',  'path' => '/destinations/'),
+        array('label' => 'Stays',         'path' => '/accommodations/'),
+        array('label' => 'Points Finder', 'path' => '/points-finder/'),
+        array('label' => 'Dining',        'path' => '/dining/'),
+        array('label' => 'Activities',    'path' => '/activities/'),
+        array('label' => 'About',         'path' => '/about/'),
     );
 }
 
@@ -1669,7 +1681,12 @@ function funna_output_seo_and_schema() {
     $url   = home_url(add_query_arg(array(), $GLOBALS['wp']->request ? '/' . $GLOBALS['wp']->request . '/' : '/'));
     $type  = 'website';
 
-    if (is_singular()) {
+    if (funna_is_points_finder()) {
+        $title = 'Points Finder: Where Can My Points Take Me? – ' . $site_name;
+        $desc  = 'Reverse-search 350+ points-bookable luxury stays and award flight routes by your points currency, balance, stay length, and home airport.';
+        $url   = home_url('/points-finder/');
+        $type  = 'website';
+    } elseif (is_singular()) {
         $pid       = get_queried_object_id();
         $seo_title = get_post_meta($pid, 'seo_meta_title', true);
         $title     = !empty($seo_title) ? wp_strip_all_tags($seo_title) : wp_strip_all_tags(get_the_title($pid)) . ' – ' . $site_name;
@@ -1726,6 +1743,255 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
+
+/**
+ * POINTS FINDER (/points-finder/) — Stateless Virtual Route, SEO & Dataset Builder
+ */
+function funna_register_points_finder_route() {
+    add_rewrite_rule( '^points-finder/?$', 'index.php?funna_points_finder=1', 'top' );
+}
+add_action( 'init', 'funna_register_points_finder_route', 12 );
+
+function funna_points_finder_query_vars( $vars ) {
+    $vars[] = 'funna_points_finder';
+    return $vars;
+}
+add_filter( 'query_vars', 'funna_points_finder_query_vars' );
+
+function funna_is_points_finder() {
+    return ( get_query_var( 'funna_points_finder' ) == '1' ) || is_page( 'points-finder' );
+}
+
+function funna_points_finder_template_include( $template ) {
+    if ( funna_is_points_finder() ) {
+        status_header( 200 );
+        global $wp_query;
+        if ( $wp_query ) {
+            $wp_query->is_404 = false;
+        }
+        $pf_tpl = get_template_directory() . '/page-points-finder.php';
+        if ( file_exists( $pf_tpl ) ) {
+            return $pf_tpl;
+        }
+    }
+    return $template;
+}
+add_filter( 'template_include', 'funna_points_finder_template_include', 99 );
+
+function funna_points_finder_document_title( $parts ) {
+    if ( funna_is_points_finder() ) {
+        $parts['title'] = 'Points Finder: Where Can My Points Take Me?';
+    }
+    return $parts;
+}
+add_filter( 'document_title_parts', 'funna_points_finder_document_title' );
+
+function funna_points_finder_body_class( $classes ) {
+    if ( funna_is_points_finder() ) {
+        $classes[] = 'funna-points-finder-page';
+    }
+    return $classes;
+}
+add_filter( 'body_class', 'funna_points_finder_body_class' );
+
+function funna_get_points_finder_dataset() {
+    $cache_key = 'funna_pf_dataset_v1';
+    $cached    = get_transient( $cache_key );
+    if ( is_array( $cached ) && isset( $cached['stays'], $cached['routes'], $cached['cards'] ) ) {
+        return $cached;
+    }
+
+    // 1. Stays (accommodations)
+    $stays   = array();
+    $regions = array();
+    $stays_q = new WP_Query( array(
+        'post_type'      => 'accommodations',
+        'post_status'    => 'publish',
+        'posts_per_page' => 500,
+        'no_found_rows'  => true,
+    ) );
+    $stay_fallback = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=75';
+    foreach ( $stays_q->posts as $p ) {
+        $pid     = (int) $p->ID;
+        $pts_low = get_post_meta( $pid, 'points_cost_low', true );
+        if ( ! is_numeric( $pts_low ) || (float) $pts_low <= 0 ) {
+            continue;
+        }
+        $pts_high   = get_post_meta( $pid, 'points_cost_high', true );
+        $cash_low   = get_post_meta( $pid, 'cash_rate_low', true );
+        $cash_high  = get_post_meta( $pid, 'cash_rate_high', true );
+        $resort_fee = get_post_meta( $pid, 'resort_fee_cash', true );
+        $geo        = funna_get_post_geo_meta( $pid );
+        $loc_slug   = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+        $loyalty    = trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) );
+        $raw_tp     = get_post_meta( $pid, 'transfer_partners', true );
+        $partners   = array();
+        if ( is_array( $raw_tp ) ) {
+            foreach ( $raw_tp as $tp ) {
+                $t = trim( (string) $tp );
+                if ( $t !== '' && ! in_array( $t, $partners, true ) ) {
+                    $partners[] = $t;
+                }
+            }
+        }
+        $max_occ = get_post_meta( $pid, 'max_room_occupancy', true );
+        $is_family = funna_meta_bool( $pid, 'is_family_friendly' )
+            || funna_meta_bool( $pid, 'kids_club_available' )
+            || funna_meta_bool( $pid, 'has_connecting_rooms' )
+            || funna_meta_bool( $pid, 'has_zero_entry_pool' )
+            || ( is_numeric( $max_occ ) && (int) $max_occ >= 4 );
+
+        $raw_title   = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+        $short_title = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) ) ?: $raw_title;
+        $reg_val     = $geo['region'];
+        if ( $reg_val !== '' && ! in_array( $reg_val, $regions, true ) ) {
+            $regions[] = $reg_val;
+        }
+
+        $stays[] = array(
+            'id'                 => $pid,
+            'title'              => $short_title,
+            'full_title'         => $raw_title,
+            'url'                => get_permalink( $pid ),
+            'image'              => funna_image_or_fallback( get_post_meta( $pid, 'hero_image_url', true ), $stay_fallback ),
+            'destination_name'   => $geo['destination_name'] ?: (string) get_post_meta( $pid, 'city', true ),
+            'location_slug'      => $loc_slug,
+            'region'             => $reg_val,
+            'region_slug'        => $geo['region_slug'],
+            'country'            => $geo['country'],
+            'loyalty_program'    => $loyalty,
+            'loyalty_label'      => funna_format_slug( $loyalty ) ?: 'Points Partner',
+            'points_low'         => (int) round( (float) $pts_low ),
+            'points_high'        => ( is_numeric( $pts_high ) && (float) $pts_high > 0 ) ? (int) round( (float) $pts_high ) : (int) round( (float) $pts_low ),
+            'cash_low'           => ( is_numeric( $cash_low ) && (float) $cash_low > 0 ) ? (int) round( (float) $cash_low ) : 0,
+            'cash_high'          => ( is_numeric( $cash_high ) && (float) $cash_high > 0 ) ? (int) round( (float) $cash_high ) : ( ( is_numeric( $cash_low ) && (float) $cash_low > 0 ) ? (int) round( (float) $cash_low ) : 0 ),
+            'resort_fee'         => ( is_numeric( $resort_fee ) && (float) $resort_fee > 0 ) ? (int) round( (float) $resort_fee ) : 0,
+            'waives_resort_fee'  => funna_meta_bool( $pid, 'waives_resort_fees_on_award' ),
+            'is_family_friendly' => $is_family,
+            'transfer_partners'  => $partners,
+            'stay22_url'         => funna_build_stay22_booking_url( $pid, 'stay' ),
+        );
+    }
+    sort( $regions );
+
+    // 2. Airlines lookup map
+    $airlines_map = array();
+    $air_q = new WP_Query( array(
+        'post_type'      => 'airlines',
+        'post_status'    => 'publish',
+        'posts_per_page' => 50,
+        'no_found_rows'  => true,
+    ) );
+    foreach ( $air_q->posts as $ap ) {
+        $aid  = (int) $ap->ID;
+        $sid  = trim( (string) get_post_meta( $aid, 'bq_sync_id', true ) );
+        $code = strtoupper( trim( (string) get_post_meta( $aid, 'airline_code', true ) ) );
+        $info = array(
+            'name'     => (string) ( get_post_meta( $aid, 'airline_name', true ) ?: get_the_title( $aid ) ),
+            'program'  => (string) get_post_meta( $aid, 'points_program_name', true ),
+            'alliance' => (string) get_post_meta( $aid, 'alliance', true ),
+            'partners' => is_array( get_post_meta( $aid, 'transfer_partners', true ) ) ? get_post_meta( $aid, 'transfer_partners', true ) : array(),
+        );
+        if ( $sid !== '' ) {
+            $airlines_map[ $sid ] = $info;
+        }
+        if ( $code !== '' ) {
+            $airlines_map[ $code ] = $info;
+        }
+    }
+
+    // 3. Flight Routes & deduplicated Origin Airports
+    $routes       = array();
+    $airports_map = array();
+    $routes_q = new WP_Query( array(
+        'post_type'      => 'flight_routes',
+        'post_status'    => 'publish',
+        'posts_per_page' => 200,
+        'no_found_rows'  => true,
+    ) );
+    foreach ( $routes_q->posts as $rp ) {
+        $rid        = (int) $rp->ID;
+        $orig_code  = strtoupper( trim( (string) get_post_meta( $rid, 'origin_airport_code', true ) ) );
+        $orig_city  = trim( (string) get_post_meta( $rid, 'origin_city_name', true ) );
+        $dest_code  = strtoupper( trim( (string) get_post_meta( $rid, 'destination_airport_code', true ) ) );
+        $dest_city  = trim( (string) get_post_meta( $rid, 'destination_city_name', true ) );
+        $air_sid    = trim( (string) get_post_meta( $rid, 'airline_sync_id', true ) );
+        $air_info   = isset( $airlines_map[ $air_sid ] ) ? $airlines_map[ $air_sid ] : array( 'name' => '', 'program' => '', 'alliance' => '', 'partners' => array() );
+        $best_pts   = get_post_meta( $rid, 'best_points_to_use', true );
+        $merged_tp  = array();
+        foreach ( array_merge( is_array( $best_pts ) ? $best_pts : array(), $air_info['partners'] ) as $tp ) {
+            $t = trim( (string) $tp );
+            if ( $t !== '' && ! in_array( $t, $merged_tp, true ) ) {
+                $merged_tp[] = $t;
+            }
+        }
+        if ( $orig_code !== '' && ! isset( $airports_map[ $orig_code ] ) ) {
+            $airports_map[ $orig_code ] = $orig_city !== '' ? "{$orig_code} — {$orig_city}" : $orig_code;
+        }
+        $gf_query = trim( 'Flights from ' . ( $orig_code ?: $orig_city ) . ' to ' . ( $dest_code ?: $dest_city ) );
+        $routes[] = array(
+            'id'                => $rid,
+            'title'             => html_entity_decode( wp_strip_all_tags( get_the_title( $rid ) ), ENT_QUOTES, 'UTF-8' ),
+            'url'               => get_permalink( $rid ),
+            'origin_code'       => $orig_code,
+            'origin_city'       => $orig_city,
+            'dest_code'         => $dest_code,
+            'dest_city'         => $dest_city,
+            'duration'          => (string) get_post_meta( $rid, 'flight_duration_hours', true ),
+            'is_direct'         => funna_meta_bool( $rid, 'is_direct_flight' ),
+            'airline'           => $air_info['name'],
+            'program'           => $air_info['program'],
+            'sweet_spot_notes'  => (string) get_post_meta( $rid, 'award_sweet_spot_notes', true ),
+            'transfer_partners' => $merged_tp,
+            'google_flights_url'=> 'https://www.google.com/travel/flights?q=' . rawurlencode( $gf_query ),
+        );
+    }
+    ksort( $airports_map );
+    $airports = array();
+    foreach ( $airports_map as $code => $label ) {
+        $airports[] = array( 'code' => $code, 'label' => $label );
+    }
+
+    // 4. Active Credit Cards
+    $cards = array();
+    $cards_q = new WP_Query( array(
+        'post_type'      => 'credit_cards',
+        'post_status'    => 'publish',
+        'posts_per_page' => 50,
+        'no_found_rows'  => true,
+    ) );
+    foreach ( $cards_q->posts as $cp ) {
+        $cid = (int) $cp->ID;
+        if ( ! funna_meta_bool( $cid, 'is_active' ) ) {
+            continue;
+        }
+        $raw_tp = get_post_meta( $cid, 'transfer_partners', true );
+        $fee    = get_post_meta( $cid, 'annual_fee', true );
+        $cards[] = array(
+            'id'        => $cid,
+            'name'      => (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) ),
+            'issuer'    => (string) get_post_meta( $cid, 'issuer', true ),
+            'ecosystem' => (string) get_post_meta( $cid, 'points_ecosystem', true ),
+            'bonus'     => (string) get_post_meta( $cid, 'current_bonus', true ),
+            'spend'     => (string) get_post_meta( $cid, 'spend_requirement', true ),
+            'fee'       => is_numeric( $fee ) ? '$' . number_format( (float) $fee ) . '/yr' : 'See Terms',
+            'perk'      => (string) get_post_meta( $cid, 'highlight_perk', true ),
+            'best_for'  => (string) ( get_post_meta( $cid, 'best_for_tag', true ) ?: 'Top Points Pick' ),
+            'url'       => (string) ( get_post_meta( $cid, 'referral_url', true ) ?: home_url( '/credit-cards/' ) ),
+            'partners'  => is_array( $raw_tp ) ? array_values( array_map( 'strval', $raw_tp ) ) : array(),
+        );
+    }
+
+    $dataset = array(
+        'stays'    => $stays,
+        'routes'   => $routes,
+        'airports' => $airports,
+        'regions'  => $regions,
+        'cards'    => $cards,
+    );
+    set_transient( $cache_key, $dataset, HOUR_IN_SECONDS );
+    return $dataset;
+}
 
 /**
  * Google Analytics 4 (GA4) Measurement ID & gtag.js injection on public front-end pages.

@@ -33,6 +33,7 @@
             <div class="md:col-span-3 space-y-3">
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Points Strategy</h4>
                 <ul class="space-y-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
+                    <li><a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="hover:text-funna-red transition-colors">Points Finder Tool</a></li>
                     <li><a href="<?php echo esc_url(home_url('/credit-cards/')); ?>" class="hover:text-funna-red transition-colors">Credit Card Offers</a></li>
                     <li><a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="hover:text-funna-red transition-colors">Transfer Partners</a></li>
                     <li><a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="hover:text-funna-red transition-colors">Elite Status Perks</a></li>

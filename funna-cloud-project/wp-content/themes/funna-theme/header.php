@@ -59,7 +59,7 @@
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
     <?php 
-        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes')) || is_page(array('about', 'contact')) || is_page_template(array('page-about.php', 'page-contact.php')); 
+        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes')) || is_page(array('about', 'contact', 'points-finder')) || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php')) || (function_exists('funna_is_points_finder') && funna_is_points_finder()); 
     ?>
 
     <header>
@@ -89,8 +89,9 @@
                 </button>
                 <div class="hidden lg:flex items-center gap-5">
                     <a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="text-[10px] font-black uppercase tracking-widest hover:text-funna-teal transition-colors">Explore</a>
-                    <a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="bg-funna-red text-white px-6 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20">
-                        Points Stays
+                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="bg-funna-red text-white px-5 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20 inline-flex items-center gap-1.5">
+                        <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                        Points Finder
                     </a>
                 </div>
             </div>
