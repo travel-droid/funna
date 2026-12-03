@@ -2202,7 +2202,8 @@ function funna_build_stay22_booking_url($post_id, $type = 'stay') {
             strpos($host, 'fun-na.com') !== false ||
             strpos($host, 'example.com') !== false ||
             strpos($host, 'localhost') !== false ||
-            strpos(strtolower($raw_affiliate), 'placeholder') !== false
+            strpos(strtolower($raw_affiliate), 'placeholder') !== false ||
+            strpos(strtolower($raw_affiliate), 'example-') !== false
         );
         if (!$is_self_or_placeholder) {
             return $raw_affiliate;
