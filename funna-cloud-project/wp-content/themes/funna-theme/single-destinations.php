@@ -18,6 +18,16 @@
 
     // Dynamic Logistics
     $transfer_partners = get_post_meta($dest_id, 'transfer_partners', true);
+    $top_redemptions   = funna_resolve_top_redemptions($dest_id);
+    if (empty($transfer_partners) || !is_array($transfer_partners)) {
+        $transfer_partners = array(
+            'Chase Ultimate Rewards',
+            'Amex Membership Rewards',
+            'Bilt Rewards',
+            'Capital One Miles',
+            'Citi ThankYou',
+        );
+    }
     $visa_required     = funna_meta_bool($dest_id, 'visa_required_us_citizens');
     $route_bundle      = funna_get_destination_routes_data($dest_id, $dest_title);
     $primary_iata      = $route_bundle['primary_iata'];
@@ -113,31 +123,70 @@
             <div class="lg:sticky lg:top-24 space-y-5">
 
                 <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 reveal">
-                    <span class="eyebrow text-funna-red mb-1 block">Points Strategy</span>
-                    <h3 class="text-xl font-black text-funna-navy mb-4 font-heading leading-tight">Best Partners to Use</h3>
-
-                    <div class="space-y-2.5">
-                        <?php if (!empty($transfer_partners) && is_array($transfer_partners)) :
-                            foreach ($transfer_partners as $partner) : ?>
-                            <div class="flex items-center gap-3 bg-funna-cream/60 p-3 rounded-xl border border-funna-teal/10 group hover:bg-funna-teal transition-all duration-200">
-                                <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center text-funna-navy font-black text-xs shadow-sm">
-                                    <?php echo esc_html(strtoupper(substr($partner, 0, 2))); ?>
-                                </div>
-                                <div>
-                                    <p class="font-black text-sm text-funna-navy group-hover:text-white transition-colors"><?php echo esc_html($partner); ?></p>
-                                    <p class="text-[10px] text-funna-teal group-hover:text-white/80 uppercase font-black tracking-wider">1:1 Transfer</p>
-                                </div>
-                            </div>
-                        <?php endforeach;
-                        else : ?>
-                            <p class="text-gray-500 text-xs leading-relaxed">Check the hotel and route cards below for program-specific transfer partners.</p>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="eyebrow text-funna-red !mb-0">Points Strategy</span>
+                        <?php if (!empty($top_redemptions)) : ?>
+                            <span class="text-[10px] font-black uppercase tracking-wider text-funna-teal">Top <?php echo esc_html(count($top_redemptions)); ?> Ranked</span>
                         <?php endif; ?>
                     </div>
+                    <h3 class="text-xl font-black text-funna-navy mb-1.5 font-heading leading-tight">Best Partners to Use</h3>
+                    <p class="text-xs text-gray-500 mb-4 leading-relaxed">
+                        Click a currency below to jump to its highest-value redemptions in <?php echo esc_html($dest_short_name); ?>.
+                    </p>
+
+                    <div class="space-y-2.5">
+                        <?php foreach ($transfer_partners as $partner) :
+                            $pinfo = funna_get_partner_ecosystem_details($partner);
+                            $match_cnt = 0;
+                            foreach ($top_redemptions as $tr) {
+                                if (!empty($tr['ecosystems']) && in_array($pinfo['code'], $tr['ecosystems'], true)) {
+                                    $match_cnt++;
+                                }
+                            }
+                        ?>
+                            <a href="#best-redemptions"
+                               data-partner-jump="<?php echo esc_attr($pinfo['code']); ?>"
+                               class="flex items-center justify-between gap-3 bg-funna-cream/65 p-3 rounded-xl border border-funna-teal/15 group hover:bg-funna-navy hover:border-funna-navy transition-all duration-200">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center text-funna-navy font-black text-xs shadow-sm shrink-0">
+                                        <?php echo esc_html($pinfo['badge']); ?>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="font-black text-sm text-funna-navy group-hover:text-white transition-colors truncate"><?php echo esc_html($pinfo['name']); ?></p>
+                                        <p class="text-[10px] text-funna-teal group-hover:text-funna-teal uppercase font-extrabold tracking-wider truncate"><?php echo esc_html($pinfo['ratio_note']); ?></p>
+                                    </div>
+                                </div>
+                                <?php if ($match_cnt > 0) : ?>
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-white text-funna-navy shrink-0 shadow-sm">
+                                        <?php echo esc_html($match_cnt); ?> picks
+                                    </span>
+                                <?php endif; ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if (!empty($top_redemptions)) : ?>
+                        <a href="#best-redemptions"
+                           data-partner-jump="all"
+                           class="mt-4 w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-funna-red text-white text-[10px] font-black uppercase tracking-widest hover:bg-funna-navy transition-colors shadow-sm">
+                            See Top <?php echo esc_html(count($top_redemptions)); ?> Redemptions
+                            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                        </a>
+                    <?php endif; ?>
                 </div>
 
             </div>
         </aside>
     </div>
+
+    <?php
+    get_template_part('template-parts/best-partners-redemptions', null, array(
+        'context'      => 'destination',
+        'dest_id'      => $dest_id,
+        'subject_name' => $dest_short_name,
+        'items'        => $top_redemptions,
+    ));
+    ?>
 
     <div class="max-w-7xl mx-auto px-6 lg:px-10 mb-10">
         <?php funna_render_best_card_box('destination', $dest_id, 'grid', 6, $dest_short_name); ?>

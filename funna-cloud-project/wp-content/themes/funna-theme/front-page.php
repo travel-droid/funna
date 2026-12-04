@@ -215,105 +215,12 @@ $trip_types = array(
         <?php endif; ?>
     </section>
 
-    <!-- Featured Points Stays Row -->
-    <section class="bg-white border-t border-gray-100 py-12">
-        <div class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5 reveal">
-                <div>
-                    <span class="eyebrow">Points vs. Cash</span>
-                    <h2 class="text-2xl md:text-4xl font-black text-funna-navy font-heading leading-tight">
-                        Featured Points Stays
-                    </h2>
-                </div>
-                <a href="<?php echo esc_url(home_url('/accommodations/')); ?>"
-                   class="inline-flex items-center text-funna-red font-black text-[10px] tracking-brand hover:text-funna-navy transition-colors">
-                    All Points Stays
-                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5"></i>
-                </a>
-            </div>
-
-            <?php
-            $stays_query = new WP_Query(array(
-                'post_type'      => 'accommodations',
-                'posts_per_page' => 4,
-                'post_status'    => 'publish',
-            ));
-            if ($stays_query->have_posts()) : ?>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <?php $j = 1; while ($stays_query->have_posts()) : $stays_query->the_post();
-                        $pid        = get_the_ID();
-                        $hero_url   = funna_image_or_fallback(get_post_meta($pid, 'hero_image_url', true), $stay_fallback);
-                        $city       = get_post_meta($pid, 'city', true);
-                        $loyalty    = funna_format_slug(get_post_meta($pid, 'loyalty_program_slug', true));
-                        $pts_low    = get_post_meta($pid, 'points_cost_low', true);
-                        $cash_low   = get_post_meta($pid, 'cash_rate_low', true);
-                        $cash_high  = get_post_meta($pid, 'cash_rate_high', true);
-
-                        $pts_label  = is_numeric($pts_low) ? number_format((float) $pts_low) . ' pts/nt' : 'Award Rates';
-                        if (is_numeric($cash_low) && is_numeric($cash_high) && (float) $cash_high > (float) $cash_low) {
-                            $cash_label = '$' . number_format((float) $cash_low) . '–$' . number_format((float) $cash_high) . '/nt';
-                        } elseif (is_numeric($cash_low)) {
-                            $cash_label = 'From $' . number_format((float) $cash_low) . '/nt';
-                        } else {
-                            $cash_label = 'Cash Rates Vary';
-                        }
-                        $delay_class = 'reveal-delay-' . (($j % 3 == 0) ? 3 : ($j % 3));
-                    ?>
-                        <article class="group reveal <?php echo esc_attr($delay_class); ?> bg-funna-cream/40 rounded-2xl border border-gray-100 overflow-hidden hover:bg-white hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
-                            <div class="relative h-44 overflow-hidden bg-funna-navy">
-                                <img src="<?php echo esc_url($hero_url); ?>"
-                                     alt="<?php echo esc_attr(get_the_title()); ?>"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
-
-                                <?php if (!empty($loyalty)) : ?>
-                                    <div class="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider shadow-md">
-                                        <span class="flex items-center gap-1">
-                                            <i data-lucide="star" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
-                                            <span class="truncate"><?php echo esc_html($loyalty); ?></span>
-                                        </span>
-                                    </div>
-                                <?php endif; ?>
-                            </div>
-
-                            <div class="p-4 md:p-5 flex flex-col flex-grow">
-                                <?php if (!empty($city)) : ?>
-                                    <p class="text-[10px] font-black uppercase tracking-[0.16em] text-funna-teal mb-1 flex items-center gap-1">
-                                        <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
-                                        <?php echo esc_html($city); ?>
-                                    </p>
-                                <?php endif; ?>
-
-                                <h3 class="text-lg font-black text-funna-navy font-heading mb-3 leading-snug group-hover:text-funna-teal transition-colors line-clamp-2">
-                                    <?php the_title(); ?>
-                                </h3>
-
-                                <div class="grid grid-cols-2 gap-2 mb-3.5 mt-auto">
-                                    <div class="bg-white rounded-xl p-2.5 border border-funna-teal/20">
-                                        <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400">Points</span>
-                                        <span class="text-xs font-black text-funna-navy"><?php echo esc_html($pts_label); ?></span>
-                                    </div>
-                                    <div class="bg-white rounded-xl p-2.5 border border-gray-100">
-                                        <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400">Cash</span>
-                                        <span class="text-xs font-black text-gray-700"><?php echo esc_html($cash_label); ?></span>
-                                    </div>
-                                </div>
-
-                                <a href="<?php the_permalink(); ?>"
-                                   class="inline-flex items-center justify-center w-full py-2.5 bg-funna-navy text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-red transition-colors">
-                                    Compare Stay
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5"></i>
-                                </a>
-                            </div>
-                        </article>
-                    <?php $j++; endwhile; wp_reset_postdata(); ?>
-                </div>
-            <?php else : ?>
-                <div class="bg-funna-cream/40 rounded-2xl p-8 text-center border border-gray-100 text-gray-500">
-                    Points stay guides are syncing soon.
-                </div>
-            <?php endif; ?>
-        </div>
-    </section>
+    <!-- Best Partners to Use: Top 10 Global Points Redemptions -->
+    <?php
+    get_template_part('template-parts/best-partners-redemptions', null, array(
+        'context' => 'global',
+    ));
+    ?>
 </main>
 
 <?php get_footer(); ?>
