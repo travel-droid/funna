@@ -91,6 +91,18 @@ function funna_scripts() {
 			)
 		);
 	}
+	if ( ! is_admin() ) {
+		wp_enqueue_script(
+			'funna-global-search',
+			get_template_directory_uri() . '/assets/js/global-search.js',
+			array(),
+			'1.0.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
 	if ( ! is_admin() && ! current_user_can( 'manage_options' ) ) {
 		wp_enqueue_script(
 			'funna-analytics',
@@ -1907,6 +1919,185 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
+
+/**
+ * GLOBAL INSTANT TYPEAHEAD SEARCH INDEX (/wp-json/funna/v1/search-index) & MODAL
+ */
+function funna_flush_search_index_cache( $post_id ) {
+    $pt = get_post_type( $post_id );
+    if ( in_array( $pt, array( 'destinations', 'accommodations', 'dining', 'activities' ), true ) ) {
+        delete_transient( 'funna_global_search_index_v1' );
+    }
+    if ( in_array( $pt, array( 'accommodations', 'flight_routes', 'credit_cards', 'airlines' ), true ) ) {
+        delete_transient( 'funna_pf_dataset_v2' );
+    }
+}
+add_action( 'save_post', 'funna_flush_search_index_cache' );
+add_action( 'deleted_post', 'funna_flush_search_index_cache' );
+
+function funna_build_global_search_index() {
+    $cache_key = 'funna_global_search_index_v1';
+    $cached    = get_transient( $cache_key );
+    if ( is_array( $cached ) ) {
+        return $cached;
+    }
+
+    $silo_map = array(
+        'destinations'   => 'destination',
+        'accommodations' => 'stay',
+        'dining'         => 'dining',
+        'activities'     => 'activity',
+    );
+
+    $q = new WP_Query( array(
+        'post_type'      => array_keys( $silo_map ),
+        'post_status'    => 'publish',
+        'posts_per_page' => 1500,
+        'no_found_rows'  => true,
+        'orderby'        => 'title',
+        'order'          => 'ASC',
+    ) );
+
+    $items = array();
+    foreach ( $q->posts as $p ) {
+        $pid  = (int) $p->ID;
+        $pt   = $p->post_type;
+        $silo = isset( $silo_map[ $pt ] ) ? $silo_map[ $pt ] : 'page';
+
+        $raw_title   = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+        $short_title = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) ) ?: $raw_title;
+
+        $geo      = funna_get_post_geo_meta( $pid );
+        $dest_nm  = $geo['destination_name'];
+        $country  = $geo['country'];
+        $region   = $geo['region'];
+        $loc_slug = (string) get_post_meta( $pid, 'location_slug', true );
+
+        if ( $silo === 'destination' ) {
+            $title = $dest_nm !== '' ? $dest_nm : $short_title;
+            $loc   = ( $country !== '' && strcasecmp( $country, $title ) !== 0 ) ? $country : $region;
+            $badge = $region;
+        } else {
+            $title = $short_title;
+            if ( $dest_nm !== '' && $country !== '' && strcasecmp( $dest_nm, $country ) !== 0 ) {
+                $loc = "{$dest_nm}, {$country}";
+            } else {
+                $loc = $dest_nm !== '' ? $dest_nm : $country;
+            }
+            $badge = '';
+        }
+
+        $kw_parts = array( $raw_title, $loc_slug, $dest_nm, $country, $region );
+
+        if ( $silo === 'stay' ) {
+            $pts_low = get_post_meta( $pid, 'points_cost_low', true );
+            $loyalty = (string) get_post_meta( $pid, 'loyalty_program_slug', true );
+            $loy_lbl = funna_format_slug( $loyalty );
+            $nbhd    = (string) get_post_meta( $pid, 'neighborhood_vibe', true );
+            $partners = get_post_meta( $pid, 'transfer_partners', true );
+            if ( is_numeric( $pts_low ) && (float) $pts_low > 0 ) {
+                $badge = funna_format_points_k( $pts_low ) . ' pts/nt';
+            } else {
+                $badge = $loy_lbl;
+            }
+            $kw_parts[] = $loyalty;
+            $kw_parts[] = $loy_lbl;
+            $kw_parts[] = $nbhd;
+            if ( is_array( $partners ) ) {
+                $kw_parts = array_merge( $kw_parts, $partners );
+            }
+            if ( funna_meta_bool( $pid, 'waives_resort_fees_on_award' ) ) {
+                $kw_parts[] = 'no resort fees waived';
+            }
+        } elseif ( $silo === 'dining' ) {
+            $accolade = trim( (string) get_post_meta( $pid, 'accolade_badge', true ) );
+            $price    = trim( (string) get_post_meta( $pid, 'price_tier', true ) );
+            $nbhd     = trim( (string) get_post_meta( $pid, 'neighborhood', true ) );
+            $cuisines = get_post_meta( $pid, 'cuisine_type', true );
+            $dishes   = get_post_meta( $pid, 'must_try_dishes', true );
+            if ( $accolade !== '' && strcasecmp( $accolade, 'Local Classic' ) !== 0 ) {
+                $badge = $accolade;
+            } elseif ( is_array( $cuisines ) && ! empty( $cuisines[0] ) ) {
+                $badge = trim( (string) $cuisines[0] ) . ( $price !== '' ? ' • ' . $price : '' );
+            } else {
+                $badge = $price;
+            }
+            $kw_parts[] = $accolade;
+            $kw_parts[] = $nbhd;
+            if ( is_array( $cuisines ) ) {
+                $kw_parts = array_merge( $kw_parts, $cuisines );
+            }
+            if ( is_array( $dishes ) ) {
+                $kw_parts = array_merge( $kw_parts, array_slice( $dishes, 0, 3 ) );
+            }
+        } elseif ( $silo === 'activity' ) {
+            $cost      = get_post_meta( $pid, 'cash_cost_adult', true );
+            $act_types = get_post_meta( $pid, 'activity_type', true );
+            $inten     = (string) get_post_meta( $pid, 'intensity_level', true );
+            $is_free   = is_numeric( $cost ) && (int) $cost === 0;
+            if ( $is_free ) {
+                $badge      = 'Free';
+                $kw_parts[] = 'free';
+            } elseif ( is_array( $act_types ) && ! empty( $act_types[0] ) ) {
+                $badge = (string) $act_types[0];
+            }
+            $kw_parts[] = $inten;
+            if ( is_array( $act_types ) ) {
+                $kw_parts = array_merge( $kw_parts, $act_types );
+            }
+            if ( funna_meta_bool( $pid, 'is_stroller_friendly' ) || funna_meta_bool( $pid, 'is_family_friendly' ) ) {
+                $kw_parts[] = 'family kids stroller';
+            }
+        } elseif ( $silo === 'destination' ) {
+            $dtypes = get_post_meta( $pid, 'destination_types', true );
+            $airpts = get_post_meta( $pid, 'closest_airports', true );
+            if ( is_array( $dtypes ) ) {
+                $kw_parts = array_merge( $kw_parts, $dtypes );
+            }
+            if ( is_array( $airpts ) ) {
+                $kw_parts = array_merge( $kw_parts, $airpts );
+            }
+        }
+
+        $kw_clean = strtolower( trim( preg_replace( '/\s+/', ' ', implode( ' ', array_filter( array_map( 'strval', $kw_parts ) ) ) ) ) );
+        $rel_url  = wp_make_link_relative( get_permalink( $pid ) );
+
+        $items[] = array(
+            't'   => $title,
+            'u'   => $rel_url ?: get_permalink( $pid ),
+            's'   => $silo,
+            'loc' => $loc,
+            'b'   => $badge,
+            'k'   => $kw_clean,
+        );
+    }
+
+    set_transient( $cache_key, $items, 4 * HOUR_IN_SECONDS );
+    return $items;
+}
+
+function funna_rest_get_search_index() {
+    $items = funna_build_global_search_index();
+    $resp  = new WP_REST_Response( $items, 200 );
+    $resp->header( 'Cache-Control', 'public, max-age=300' );
+    return $resp;
+}
+
+add_action( 'rest_api_init', function () {
+    register_rest_route( 'funna/v1', '/search-index', array(
+        'methods'             => 'GET',
+        'callback'            => 'funna_rest_get_search_index',
+        'permission_callback' => '__return_true',
+    ) );
+} );
+
+function funna_render_global_search_modal() {
+    if ( is_admin() ) {
+        return;
+    }
+    get_template_part( 'template-parts/global-search-modal' );
+}
+add_action( 'wp_footer', 'funna_render_global_search_modal', 5 );
 
 /**
  * POINTS FINDER (/points-finder/) — Stateless Virtual Route, SEO & Dataset Builder

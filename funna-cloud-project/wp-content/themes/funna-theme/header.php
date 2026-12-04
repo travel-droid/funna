@@ -70,7 +70,7 @@
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex gap-6 text-[10px] font-black uppercase tracking-[0.18em]',
+                    'menu_class'     => 'flex gap-4 xl:gap-6 text-[10px] font-black uppercase tracking-[0.18em]',
                     'fallback_cb'    => 'funna_primary_menu_fallback',
                 ) );
                 ?>
@@ -83,14 +83,31 @@
                 </a>
             </div>
 
-            <div class="flex-1 flex justify-end items-center gap-5">
-                <button type="button" aria-label="Open menu" class="lg:hidden text-current p-1.5" onclick="toggleMobileMenu()">
+            <div class="flex-1 flex justify-end items-center gap-2 sm:gap-3.5">
+                <button type="button"
+                        data-search-open
+                        aria-label="Search cities, hotels, dining, and activities"
+                        class="lg:hidden text-current p-2 rounded-full hover:opacity-80 transition-opacity cursor-pointer">
+                    <i data-lucide="search" class="w-5 h-5"></i>
+                </button>
+                <button type="button" aria-label="Open menu" class="lg:hidden text-current p-1.5 cursor-pointer" onclick="toggleMobileMenu()">
                     <i data-lucide="menu" class="w-6 h-6"></i>
                 </button>
-                <div class="hidden lg:flex items-center gap-5">
-                    <a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="text-[10px] font-black uppercase tracking-widest hover:text-funna-teal transition-colors">Explore</a>
-                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="bg-funna-red text-white px-5 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20 inline-flex items-center gap-1.5">
-                        <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+
+                <div class="hidden lg:flex items-center gap-3">
+                    <button type="button"
+                            id="global-search-trigger"
+                            data-search-open
+                            aria-label="Open search (Command+K)"
+                            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border transition-all cursor-pointer <?php echo $has_hero ? 'bg-white/15 border-white/25 text-white hover:bg-white/25' : 'bg-funna-cream border-funna-navy/15 text-funna-navy hover:border-funna-teal'; ?>">
+                        <i data-lucide="search" class="w-3.5 h-3.5 shrink-0 opacity-85"></i>
+                        <span class="hidden xl:inline text-[11px] font-bold opacity-85 whitespace-nowrap">Search cities, hotels, dining...</span>
+                        <span class="xl:hidden text-[11px] font-bold opacity-85 whitespace-nowrap">Search...</span>
+                        <kbd data-search-kbd class="ml-0.5 px-1.5 py-0.5 text-[9px] font-black rounded border border-current/25 opacity-75 leading-none">⌘K</kbd>
+                    </button>
+
+                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="bg-funna-red text-white px-4 xl:px-5 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20 inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="compass" class="w-3.5 h-3.5 shrink-0"></i>
                         Points Finder
                     </a>
                 </div>
@@ -142,6 +159,7 @@
         function updateNavState() {
             const nav = document.getElementById('main-nav');
             const logo = document.getElementById('nav-logo');
+            const searchTrigger = document.getElementById('global-search-trigger');
             const disclosure = document.getElementById('disclosure-bar');
             const hasHero = <?php echo $has_hero ? 'true' : 'false'; ?>;
             if (!nav || !logo) return;
@@ -153,10 +171,18 @@
                 nav.classList.remove('bg-transparent', 'border-transparent', 'text-white');
                 nav.classList.add('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.remove('brightness-0', 'invert');
+                if (searchTrigger) {
+                    searchTrigger.classList.remove('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
+                    searchTrigger.classList.add('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
+                }
             } else {
                 nav.classList.add('bg-transparent', 'border-transparent', 'text-white');
                 nav.classList.remove('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.add('brightness-0', 'invert');
+                if (searchTrigger) {
+                    searchTrigger.classList.add('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
+                    searchTrigger.classList.remove('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
+                }
             }
         }
 
