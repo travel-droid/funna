@@ -18,12 +18,15 @@ Modes:
 from __future__ import annotations
 
 import argparse
+from difflib import SequenceMatcher
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 import google.auth
@@ -357,6 +360,225 @@ def clean_snake(val: str, max_len: int = 36) -> str:
 def clean_kebab(val: str, max_len: int = 40) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", (val or "").lower()).strip("-")
     return s[:max_len].strip("-") or "destination"
+
+
+# ---------------------------------------------------------------------------
+# Permanent Normalized-Name + Tight-GPS Venue Deduplication Guard
+# ---------------------------------------------------------------------------
+
+COLLECTION_SUFFIX_PATTERNS = [
+    r",\s*in\s+the\s+unbound\s+collection\s+by\s+hyatt\b.*$",
+    r",\s*the\s+unbound\s+collection\s+by\s+hyatt\b.*$",
+    r",\s*a\s+thompson\s+hotel\b.*$",
+    r",\s*a\s+hyatt\s+hotel\b.*$",
+    r",\s*jdv\s+by\s+hyatt\b.*$",
+    r",\s*a\s+luxury\s+collection\s+(?:resort|hotel)(?:\s*&\s*spa)?\b.*$",
+    r",\s*autograph\s+collection\b.*$",
+    r",\s*tribute\s+portfolio\b.*$",
+    r",\s*a\s+ritz-carlton\s+reserve\b.*$",
+    r",\s*curio\s+collection\s+by\s+hilton\b.*$",
+    r",\s*tapestry\s+collection\s+by\s+hilton\b.*$",
+    r",\s*lxr\s+hotels\s*&\s*resorts\b.*$",
+    r",\s*a\s+waldorf\s+astoria\s+resort\b.*$",
+    r",\s*an\s+ihg\s+hotel\b.*$",
+    r",\s*vignette\s+collection\b.*$",
+    r",\s*an\s+all-inclusive\s+resort\b.*$",
+    r",\s*a\s+four\s+seasons\s+resort\b.*$",
+    r",\s*a\s+wyndham\s+hotel\b.*$",
+    r",\s*ascend\s+(?:hotel|resort)\s+collection\b.*$",
+]
+
+TRAILING_NOISE_PATTERNS = [
+    r"\s+restaurant\s*(?:&|and)\s*bar$",
+    r"\s+bar\s*(?:&|and)\s*grill$",
+    r"\s+bar\s*(?:&|and)\s*restaurant$",
+    r"\s+cafe\s*(?:&|and)\s*bar$",
+    r"\s+resort\s*,\s*golf\s*(?:&|and)\s*spa$",
+    r"\s+resort\s*(?:&|and)\s*spa$",
+    r"\s+hotel\s*(?:&|and)\s*spa$",
+    r"\s+hotel\s*(?:&|and)\s*suites$",
+    r"\s+resort\s*(?:&|and)\s*villas$",
+    r"\s+beach\s+resort\s*(?:&|and)\s*spa$",
+    r"\s+all-inclusive\s+resort$",
+    r"\s+restaurant$",
+    r"\s+steakhouse$",
+    r"\s+delicatessen$",
+]
+
+BARE_CHAIN_CORES = {
+    "hyatt", "parkhyatt", "grandhyatt", "hyattregency", "hyattplace", "hyattcentric", "hyatthouse", "hyattziva", "hyattzilara", "andaz", "alila", "thompson",
+    "marriott", "jwmarriott", "ritzcarlton", "stregis", "westin", "sheraton", "whotel", "edition", "courtyard", "moxy", "achotel", "renaissance", "lemeridien", "fairfieldinn", "fairfieldinnandsuites", "residenceinn",
+    "hilton", "waldorfastoria", "conrad", "doubletree", "embassysuites", "hamptoninn", "hiltongardeninn", "homewoodsuites", "mottobyhilton", "tempobyhilton", "lxr",
+    "intercontinental", "kimpton", "hotelindigo", "holidayinn", "holidayinnexpress", "crowneplaza", "sixsenses", "regent", "vignette",
+    "fourseasons", "mandarinoriental", "fairmont", "sofitel", "raffles", "pullman", "mercure", "novotel", "rosewood", "aman", "waldorf", "shangrila", "peninsula", "omni", "loews", "langham",
+}
+
+DISTINCT_BRAND_PATTERNS = [
+    ("hyatt ziva", r"\bhyatt\s+ziva\b"),
+    ("hyatt zilara", r"\bhyatt\s+zilara\b"),
+    ("park hyatt", r"\bpark\s+hyatt\b"),
+    ("grand hyatt", r"\bgrand\s+hyatt\b"),
+    ("hyatt regency", r"\bhyatt\s+regency\b"),
+    ("hyatt centric", r"\bhyatt\s+centric\b"),
+    ("hyatt place", r"\bhyatt\s+place\b"),
+    ("hyatt house", r"\bhyatt\s+house\b"),
+    ("andaz", r"\bandaz\b"),
+    ("alila", r"\balila\b"),
+    ("jw marriott", r"\bjw\s+marriott\b"),
+    ("ritz-carlton", r"\britz[\s-]*carlton\b"),
+    ("st. regis", r"\bst\.?\s+regis\b"),
+    ("westin", r"\bwestin\b"),
+    ("sheraton", r"\bsheraton\b"),
+    ("courtyard", r"\bcourtyard\b"),
+    ("fairfield", r"\bfairfield\b"),
+    ("residence inn", r"\bresidence\s+inn\b"),
+    ("renaissance", r"\brenaissance\b"),
+    ("moxy", r"\bmoxy\b"),
+    ("waldorf astoria", r"\bwaldorf\s+astoria\b"),
+    ("conrad", r"\bconrad\b"),
+    ("doubletree", r"\bdoubletree\b"),
+    ("embassy suites", r"\bembassy\s+suites\b"),
+    ("hilton garden inn", r"\bhilton\s+garden\s+inn\b"),
+    ("hampton inn", r"\bhampton\s+inn\b"),
+    ("intercontinental", r"\bintercontinental\b"),
+    ("kimpton", r"\bkimpton\b"),
+    ("holiday inn express", r"\bholiday\s+inn\s+express\b"),
+    ("holiday inn", r"\bholiday\s+inn(?!\s+express)\b"),
+    ("crowne plaza", r"\bcrowne\s+plaza\b"),
+    ("four seasons", r"\bfour\s+seasons\b"),
+    ("mandarin oriental", r"\bmandarin\s+oriental\b"),
+    ("shangri-la", r"\bshangri[\s-]*la\b"),
+    ("peninsula", r"\bpeninsula\b"),
+]
+
+
+def _ascii_fold(val: str) -> str:
+    norm = unicodedata.normalize("NFKD", str(val or ""))
+    return norm.encode("ascii", "ignore").decode("ascii")
+
+
+def _detect_distinct_brand(title: str) -> str:
+    low = _ascii_fold(title).lower()
+    low = re.split(r"\s*[:|]\s*|\s+[-–—]\s+", low)[0]
+    for label, pat in DISTINCT_BRAND_PATTERNS:
+        if re.search(pat, low):
+            return label
+    return ""
+
+
+def normalize_venue_name(name: str, city_hint: str = "") -> str:
+    """Normalize a venue title into a deterministic base-name key (stripping subtitles, punctuation, and generic suffixes)."""
+    s = _ascii_fold(name).strip()
+    s = re.split(r"\s*[:|]\s*|\s+[-–—]\s+", s)[0].strip()
+    s_low = s.lower()
+    for pat in COLLECTION_SUFFIX_PATTERNS:
+        s_low = re.sub(pat, "", s_low, flags=re.IGNORECASE).strip()
+    s_low = s_low.replace("&", " and ")
+    s_low = re.sub(r"['’ʻ`]", "", s_low)
+    s_low = re.sub(r"[^a-z0-9]+", " ", s_low).strip()
+    s_low = re.sub(r"^the\s+", "", s_low).strip()
+
+    changed = True
+    while changed:
+        changed = False
+        for pat in TRAILING_NOISE_PATTERNS:
+            nxt = re.sub(pat, "", s_low).strip()
+            if nxt != s_low and len(re.sub(r"\s+", "", nxt)) >= 4:
+                s_low = nxt
+                changed = True
+        nxt2 = re.sub(r"\s+(?:hotel|resort|spa)$", "", s_low).strip()
+        if nxt2 != s_low and len(re.sub(r"\s+", "", nxt2)) >= 5:
+            s_low = nxt2
+            changed = True
+
+    compact = re.sub(r"\s+", "", s_low)
+    if city_hint:
+        c_fold = re.sub(r"[^a-z0-9]+", " ", _ascii_fold(city_hint).lower()).strip()
+        if c_fold and s_low.endswith(" " + c_fold):
+            cand = re.sub(r"\s+(?:at|in|on|of)$", "", s_low[: -(len(c_fold) + 1)].strip()).strip()
+            cand_compact = re.sub(r"\s+", "", cand)
+            if len(cand_compact) >= 5 and cand_compact not in BARE_CHAIN_CORES:
+                return cand_compact
+    return compact
+
+
+def _has_valid_gps(lat: Any, lng: Any) -> bool:
+    if lat is None or lng is None:
+        return False
+    try:
+        laf, lnf = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return False
+    return not (laf == 0.0 and lnf == 0.0) and abs(laf) <= 90.0 and abs(lnf) <= 180.0
+
+
+def _haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6_371_000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+def find_existing_venue_match(
+    cand_title: str,
+    cand_lat: Any,
+    cand_lng: Any,
+    existing_rows: List[Dict[str, Any]],
+    city_hint: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Return matching row from `existing_rows` if `cand_title` matches by normalized base-name OR tight GPS (<150m) + fuzzy."""
+    b_cand = _detect_distinct_brand(cand_title)
+    k_cand_raw = normalize_venue_name(cand_title)
+    k_cand_city = normalize_venue_name(cand_title, city_hint)
+
+    for ex in existing_rows:
+        ex_title = str(ex.get("post_title") or "")
+        b_ex = _detect_distinct_brand(ex_title)
+        if b_cand and b_ex and b_cand != b_ex:
+            continue
+
+        k_ex_raw = normalize_venue_name(ex_title)
+        k_ex_city = normalize_venue_name(ex_title, city_hint or str(ex.get("destination_name") or ""))
+
+        if len(k_cand_raw) >= 3 and k_cand_raw == k_ex_raw:
+            return ex
+        if len(k_cand_city) >= 5 and k_cand_city == k_ex_city and k_cand_city not in BARE_CHAIN_CORES:
+            return ex
+
+        if _has_valid_gps(cand_lat, cand_lng) and _has_valid_gps(ex.get("latitude"), ex.get("longitude")):
+            dist_m = _haversine_meters(float(cand_lat), float(cand_lng), float(ex["latitude"]), float(ex["longitude"]))
+            if dist_m < 150.0:
+                sim = max(
+                    SequenceMatcher(None, k_cand_raw, k_ex_raw).ratio(),
+                    SequenceMatcher(None, k_cand_city, k_ex_city).ratio(),
+                )
+                if sim >= 0.84:
+                    return ex
+                shorter, longer = (k_cand_raw, k_ex_raw) if len(k_cand_raw) <= len(k_ex_raw) else (k_ex_raw, k_cand_raw)
+                if len(shorter) >= 8 and longer.startswith(shorter):
+                    return ex
+    return None
+
+
+def fetch_existing_venues_for_slug(bq: bigquery.Client, loc_slug: str) -> Dict[str, List[Dict[str, Any]]]:
+    """Query all existing (bq_sync_id, post_title, latitude, longitude, destination_name) rows for `loc_slug`."""
+    out: Dict[str, List[Dict[str, Any]]] = {"accommodations": [], "dining": [], "activities": []}
+    if not loc_slug:
+        return out
+    for tbl in ("accommodations", "dining", "activities"):
+        out[tbl] = [
+            dict(r)
+            for r in bq.query(
+                f"SELECT bq_sync_id, post_title, latitude, longitude, destination_name "
+                f"FROM `{PROJECT_ID}.{DATASET_ID}.{tbl}` WHERE location_slug = @slug",
+                job_config=bigquery.QueryJobConfig(
+                    query_parameters=[bigquery.ScalarQueryParameter("slug", "STRING", loc_slug)]
+                ),
+            ).result()
+        ]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -749,6 +971,30 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
     ).result()
     articles = [dict(r) for r in articles_q]
 
+    # 5. Preload any existing destination + venue rows in BigQuery for permanent dedupe guard
+    existing_dest_rows = [
+        dict(r)
+        for r in bq.query(
+            f"""
+            SELECT bq_sync_id, location_slug, destination_name
+            FROM `{PROJECT_ID}.{DATASET_ID}.destinations`
+            WHERE LOWER(TRIM(IFNULL(destination_name, ''))) = @city_norm
+               OR LOWER(TRIM(location_slug)) = REPLACE(@city_norm, ' ', '-')
+               OR LOWER(TRIM(location_slug)) LIKE CONCAT(REPLACE(@city_norm, ' ', '-'), '-%')
+            LIMIT 1
+            """,
+            job_config=bigquery.QueryJobConfig(
+                query_parameters=[bigquery.ScalarQueryParameter("city_norm", "STRING", city_norm)]
+            ),
+        ).result()
+    ]
+    existing_dest = existing_dest_rows[0] if existing_dest_rows else None
+    existing_venues = (
+        fetch_existing_venues_for_slug(bq, str(existing_dest["location_slug"]))
+        if existing_dest
+        else {"accommodations": [], "dining": [], "activities": []}
+    )
+
     return {
         "wv_page": pages[0],
         "sleep_list": sleep_list,
@@ -759,6 +1005,8 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
         "city_norm": city_norm,
         "tier": tier,
         "priority_info": prio_rows[0] if prio_rows else None,
+        "existing_dest": existing_dest,
+        "existing_venues": existing_venues,
     }
 
 
@@ -882,17 +1130,30 @@ def synthesize_city_bundle(
 
     dining_mix_rule = (
         "Balance the 12 restaurants cleanly: 2-3 Michelin/Splurge (Michelin 1/2/3-Star or Bib Gourmand), "
-        "5-6 Mid-Range Critic's Pick (Eater/Infatuation high-consensus), and 3-4 Casual/Family-Friendly Local Classics."
+        "5-6 Mid-Range Critic's Pick (high-consensus standout), and 3-4 Casual/Family-Friendly Local Classics."
         if tier == 1
         else "Balance the 7 restaurants cleanly across Michelin/Bib Gourmand (1-2), Critic's Pick (3), and Casual/Family-Friendly Local Classics (2-3)."
     )
+
+    ex_venues = grounding.get("existing_venues") or {"accommodations": [], "dining": [], "activities": []}
+    ex_prompt_note = ""
+    if any(ex_venues.get(k) for k in ("accommodations", "dining", "activities")):
+        ex_stays_fmt = [f"{r['post_title']} [{normalize_venue_name(r['post_title'], clean_city)}]" for r in ex_venues.get("accommodations", [])]
+        ex_din_fmt = [f"{r['post_title']} [{normalize_venue_name(r['post_title'], clean_city)}]" for r in ex_venues.get("dining", [])]
+        ex_act_fmt = [f"{r['post_title']} [{normalize_venue_name(r['post_title'], clean_city)}]" for r in ex_venues.get("activities", [])]
+        ex_prompt_note = (
+            "\nEXISTING VENUE DEDUPE CONTEXT (if reusing an existing venue, keep its canonical name cleanly; NEVER generate two variations of the same venue):\n"
+            f"- Existing stays (normalized keys): {json.dumps(ex_stays_fmt)}\n"
+            f"- Existing dining (normalized keys): {json.dumps(ex_din_fmt)}\n"
+            f"- Existing activities (normalized keys): {json.dumps(ex_act_fmt)}\n"
+        )
 
     prompt = f"""You are the lead travel & points-strategy editor for fun-na.com ("Premium Explorer" voice: authoritative, warm, family- & luxury-travel savvy).
 
 Generate a complete, grounded **{cfg['label']}** destination graph bundle for **{clean_city}** using the BigQuery hygiene views and reference material below.
 
 STRICT EDITORIAL & GROUNDING RULES:
-1. Write 100% ORIGINAL Fun-na prose. NEVER copy-paste paragraphs verbatim from source excerpts, and NEVER include external affiliate links.
+1. Write 100% ORIGINAL first-party Fun-na prose. NEVER copy-paste paragraphs verbatim from source excerpts, NEVER include external affiliate links, and NEVER reference third-party blogs or publications (e.g., TPG, The Points Guy, Upgraded Points, Eater, The Infatuation, Time Out, or Wikivoyage).{ex_prompt_note}
 2. **Accommodations (EXACTLY {cfg['stays']} rows):**
    - Prioritize real points-bookable luxury/upscale hotels in {clean_city} from World of Hyatt ('world-of-hyatt'), Marriott Bonvoy ('marriott-bonvoy'), Hilton Honors ('hilton-honors'), or IHG One Rewards ('ihg-one-rewards') grounded in [SLEEP] and points guides.
    - Whenever a hotel matches a [SLEEP #i] listing, set `source_listing_index` to `i` and preserve its real address and coordinates.
@@ -964,7 +1225,17 @@ STRICT EDITORIAL & GROUNDING RULES:
     in_tok = getattr(usage, "prompt_token_count", 0) or 0
     out_tok = getattr(usage, "candidates_token_count", 0) or 0
 
-    normalized = normalize_bundle(parsed, clean_city, sleep_list, eat_list, seedo_list, airlines, tier)
+    normalized = normalize_bundle(
+        parsed,
+        clean_city,
+        sleep_list,
+        eat_list,
+        seedo_list,
+        airlines,
+        tier,
+        existing_dest=grounding.get("existing_dest"),
+        existing_venues=grounding.get("existing_venues"),
+    )
     return normalized, used_model, in_tok, out_tok
 
 
@@ -976,13 +1247,20 @@ def normalize_bundle(
     seedo_list: List[Dict[str, Any]],
     airlines: List[Dict[str, Any]],
     tier: int = 2,
+    existing_dest: Optional[Dict[str, Any]] = None,
+    existing_venues: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
     cfg = TIER_CONFIGS.get(tier, TIER_CONFIGS[2])
     city_snake = clean_snake(clean_city, 24)
-    dest_sync_id = f"dest_{city_snake}"
+    dest_sync_id = str(existing_dest["bq_sync_id"]) if existing_dest and existing_dest.get("bq_sync_id") else f"dest_{city_snake}"
 
     d = bundle.destination.model_dump()
-    loc_slug = clean_kebab(d["location_slug"] or clean_city)
+    loc_slug = (
+        str(existing_dest["location_slug"])
+        if existing_dest and existing_dest.get("location_slug")
+        else clean_kebab(d["location_slug"] or clean_city)
+    )
+    ex_v = existing_venues or {"accommodations": [], "dining": [], "activities": []}
     region = str(d.get("region") or "").strip()
     if region not in ALLOWED_REGIONS:
         region_fallback = {
@@ -1024,10 +1302,23 @@ def normalize_bundle(
     for idx, acc_model in enumerate(bundle.accommodations[:cfg["stays"]], start=1):
         a = acc_model.model_dump()
         apply_listing_grounding(a, sleep_list)
-        short = clean_snake(a.get("property_short_slug") or a.get("post_title") or f"hotel_{idx}", 28)
-        aid = f"acc_{city_snake}_{short}" if not short.startswith(f"acc_{city_snake}") else short
+        cand_title = str(a.get("post_title") or "")
+        cand_lat = float(a.get("latitude") or d["latitude"])
+        cand_lng = float(a.get("longitude") or d["longitude"])
+        if find_existing_venue_match(cand_title, cand_lat, cand_lng, acc_rows, dest_name):
+            print(f"  [DEDUPE-GUARD] Skipping intra-bundle duplicate stay '{cand_title}'.", flush=True)
+            continue
+        ex_match = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_v.get("accommodations", []), dest_name)
+        short = clean_snake(a.get("property_short_slug") or cand_title or f"hotel_{idx}", 28)
+        if ex_match:
+            aid = str(ex_match["bq_sync_id"])
+            print(f"  [DEDUPE-GUARD] Reusing existing stay bq_sync_id='{aid}' for '{cand_title}'.", flush=True)
+        else:
+            aid = f"acc_{city_snake}_{short}" if not short.startswith(f"acc_{city_snake}") else short
+            if aid in seen_acc_ids:
+                aid = f"{aid}_{idx}"
         if aid in seen_acc_ids:
-            aid = f"{aid}_{idx}"
+            continue
         seen_acc_ids.add(aid)
 
         loyalty = resolve_loyalty_program(
@@ -1066,8 +1357,8 @@ def normalize_bundle(
             "seo_meta_title": str(a.get("seo_meta_title") or a["post_title"])[:70],
             "seo_meta_description": str(a.get("seo_meta_description") or "")[:160],
             "faq_json": json.dumps(a.get("faqs") or [], ensure_ascii=False),
-            "latitude": float(a.get("latitude") or d["latitude"]),
-            "longitude": float(a.get("longitude") or d["longitude"]),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(a.get("street_address") or clean_city),
             "city": str(a.get("city") or clean_city),
             "country_code": str(a.get("country_code") or "US").upper()[:2],
@@ -1083,10 +1374,23 @@ def normalize_bundle(
     for idx, din_model in enumerate(bundle.dining[:cfg["dining"]], start=1):
         dn = din_model.model_dump()
         apply_listing_grounding(dn, eat_list, is_dining=True)
-        short = clean_snake(dn.get("venue_short_slug") or dn.get("post_title") or f"dining_{idx}", 28)
-        did = f"dining_{city_snake}_{short}" if not short.startswith(f"dining_{city_snake}") else short
+        cand_title = str(dn.get("post_title") or "")
+        cand_lat = float(dn.get("latitude") or d["latitude"])
+        cand_lng = float(dn.get("longitude") or d["longitude"])
+        if find_existing_venue_match(cand_title, cand_lat, cand_lng, din_rows, dest_name):
+            print(f"  [DEDUPE-GUARD] Skipping intra-bundle duplicate dining '{cand_title}'.", flush=True)
+            continue
+        ex_match = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_v.get("dining", []), dest_name)
+        short = clean_snake(dn.get("venue_short_slug") or cand_title or f"dining_{idx}", 28)
+        if ex_match:
+            did = str(ex_match["bq_sync_id"])
+            print(f"  [DEDUPE-GUARD] Reusing existing dining bq_sync_id='{did}' for '{cand_title}'.", flush=True)
+        else:
+            did = f"dining_{city_snake}_{short}" if not short.startswith(f"dining_{city_snake}") else short
+            if did in seen_din_ids:
+                did = f"{did}_{idx}"
         if did in seen_din_ids:
-            did = f"{did}_{idx}"
+            continue
         seen_din_ids.add(did)
 
         pt = str(dn.get("price_tier") or "$$").strip()
@@ -1117,8 +1421,8 @@ def normalize_bundle(
             "kids_menu_available": bool(dn.get("kids_menu_available")),
             "dietary_accommodations": [str(x).strip() for x in (dn.get("dietary_accommodations") or []) if str(x).strip()][:4],
             "must_order_items": must_order,
-            "latitude": float(dn.get("latitude") or d["latitude"]),
-            "longitude": float(dn.get("longitude") or d["longitude"]),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(dn.get("street_address") or clean_city),
             "seo_meta_title": str(dn.get("seo_meta_title") or dn["post_title"])[:70],
             "seo_meta_description": str(dn.get("seo_meta_description") or "")[:160],
@@ -1131,10 +1435,23 @@ def normalize_bundle(
     for idx, act_model in enumerate(bundle.activities[:cfg["activities"]], start=1):
         ac = act_model.model_dump()
         apply_listing_grounding(ac, seedo_list)
-        short = clean_snake(ac.get("activity_short_slug") or ac.get("post_title") or f"act_{idx}", 28)
-        acid = f"act_{city_snake}_{short}" if not short.startswith(f"act_{city_snake}") else short
+        cand_title = str(ac.get("post_title") or "")
+        cand_lat = float(ac.get("latitude") or d["latitude"])
+        cand_lng = float(ac.get("longitude") or d["longitude"])
+        if find_existing_venue_match(cand_title, cand_lat, cand_lng, act_rows, dest_name):
+            print(f"  [DEDUPE-GUARD] Skipping intra-bundle duplicate activity '{cand_title}'.", flush=True)
+            continue
+        ex_match = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_v.get("activities", []), dest_name)
+        short = clean_snake(ac.get("activity_short_slug") or cand_title or f"act_{idx}", 28)
+        if ex_match:
+            acid = str(ex_match["bq_sync_id"])
+            print(f"  [DEDUPE-GUARD] Reusing existing activity bq_sync_id='{acid}' for '{cand_title}'.", flush=True)
+        else:
+            acid = f"act_{city_snake}_{short}" if not short.startswith(f"act_{city_snake}") else short
+            if acid in seen_act_ids:
+                acid = f"{acid}_{idx}"
         if acid in seen_act_ids:
-            acid = f"{acid}_{idx}"
+            continue
         seen_act_ids.add(acid)
 
         intensity = str(ac.get("intensity_level") or "Relaxed").strip().title()
@@ -1170,8 +1487,8 @@ def normalize_bundle(
             "included_in_cost": [str(x).strip() for x in (ac.get("included_in_cost") or []) if str(x).strip()][:4],
             "seo_meta_title": str(ac.get("seo_meta_title") or ac["post_title"])[:70],
             "seo_meta_description": str(ac.get("seo_meta_description") or "")[:160],
-            "latitude": float(ac.get("latitude") or d["latitude"]),
-            "longitude": float(ac.get("longitude") or d["longitude"]),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(ac.get("street_address") or clean_city),
             "post_title": str(ac.get("post_title") or short),
             "content_review": str(ac.get("content_review") or ""),
@@ -1299,6 +1616,39 @@ def sql_lit(val: Any) -> str:
 
 def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards: List[Dict[str, Any]]) -> None:
     d = bundle["destination"]
+    live_existing = fetch_existing_venues_for_slug(bq, str(d["location_slug"]))
+    remap: Dict[str, str] = {}
+    for tbl in ("accommodations", "dining", "activities"):
+        deduped_tbl = []
+        seen_sids = set()
+        for row in bundle[tbl]:
+            m = find_existing_venue_match(
+                str(row.get("post_title") or ""),
+                row.get("latitude"),
+                row.get("longitude"),
+                live_existing.get(tbl, []),
+                str(d.get("destination_name") or ""),
+            )
+            if m and str(m["bq_sync_id"]) != str(row["bq_sync_id"]):
+                remap[str(row["bq_sync_id"])] = str(m["bq_sync_id"])
+                row["bq_sync_id"] = str(m["bq_sync_id"])
+            if row["bq_sync_id"] in seen_sids:
+                continue
+            seen_sids.add(row["bq_sync_id"])
+            deduped_tbl.append(row)
+        bundle[tbl] = deduped_tbl
+
+    if remap:
+        d["top_accommodation_ids"] = list(dict.fromkeys(remap.get(x, x) for x in d["top_accommodation_ids"]))
+        d["top_dining_ids"] = list(dict.fromkeys(remap.get(x, x) for x in d["top_dining_ids"]))
+        d["top_activity_ids"] = list(dict.fromkeys(remap.get(x, x) for x in d["top_activity_ids"]))
+        for r in bundle["accommodations"]:
+            r["nearby_dining_ids"] = list(dict.fromkeys(remap.get(x, x) for x in r["nearby_dining_ids"]))
+            r["related_activity_ids"] = list(dict.fromkeys(remap.get(x, x) for x in r["related_activity_ids"]))
+        for r in bundle["dining"]:
+            r["nearby_accommodation_ids"] = list(dict.fromkeys(remap.get(x, x) for x in r["nearby_accommodation_ids"]))
+        for r in bundle["activities"]:
+            r["nearby_dining_ids"] = list(dict.fromkeys(remap.get(x, x) for x in r["nearby_dining_ids"]))
 
     # 1. MERGE destinations
     dest_sql = f"""
@@ -1342,9 +1692,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       country = S.country,
       destination_name = S.destination_name,
       destination_types = S.destination_types,
-      top_accommodation_ids = S.top_accommodation_ids,
-      top_dining_ids = S.top_dining_ids,
-      top_activity_ids = S.top_activity_ids,
+      top_accommodation_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_accommodation_ids, ARRAY<STRING>[]), S.top_accommodation_ids)) AS x WHERE x IS NOT NULL AND x != ''),
+      top_dining_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_dining_ids, ARRAY<STRING>[]), S.top_dining_ids)) AS x WHERE x IS NOT NULL AND x != ''),
+      top_activity_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_activity_ids, ARRAY<STRING>[]), S.top_activity_ids)) AS x WHERE x IS NOT NULL AND x != ''),
       best_months_to_visit = S.best_months_to_visit,
       weather_vibe = S.weather_vibe,
       closest_airports = S.closest_airports,
@@ -1819,20 +2169,10 @@ def enrich_existing_destination(
     airports = list(dest.get("closest_airports") or [])
     primary_iata = airports[0] if airports else "JFK"
 
-    def fetch_existing(table: str) -> List[Dict[str, Any]]:
-        return [
-            dict(r)
-            for r in bq.query(
-                f"SELECT bq_sync_id, post_title FROM `{PROJECT_ID}.{DATASET_ID}.{table}` WHERE location_slug = @slug",
-                job_config=bigquery.QueryJobConfig(
-                    query_parameters=[bigquery.ScalarQueryParameter("slug", "STRING", loc_slug)]
-                ),
-            ).result()
-        ]
-
-    ex_acc = fetch_existing("accommodations")
-    ex_din = fetch_existing("dining")
-    ex_act = fetch_existing("activities")
+    ex_venues_map = fetch_existing_venues_for_slug(bq, loc_slug)
+    ex_acc = ex_venues_map["accommodations"]
+    ex_din = ex_venues_map["dining"]
+    ex_act = ex_venues_map["activities"]
     ex_rt = [
         dict(r)
         for r in bq.query(
@@ -1893,16 +2233,20 @@ def enrich_existing_destination(
     ]
     used_origins = {r["origin_airport_code"] for r in ex_rt if r.get("origin_airport_code")}
 
+    ex_acc_excl = [f"{r['post_title']} (key={normalize_venue_name(r['post_title'], dest_name)})" for r in ex_acc]
+    ex_din_excl = [f"{r['post_title']} (key={normalize_venue_name(r['post_title'], dest_name)})" for r in ex_din]
+    ex_act_excl = [f"{r['post_title']} (key={normalize_venue_name(r['post_title'], dest_name)})" for r in ex_act]
+
     prompt = f"""You are the lead travel & points-strategy editor for fun-na.com.
-Deepen our live destination **{dest_name}** ({dest.get('country')}, {dest.get('region')}) by generating ONLY the exact missing delta below without duplicating any already-live records.
+Deepen our live destination **{dest_name}** ({dest.get('country')}, {dest.get('region')}) by generating ONLY the exact missing delta below without duplicating any already-live records (including subtitle or chain-suffix variations of any venue listed in `Already live`).
 
 EXACT COUNTS TO GENERATE:
-- `accommodations`: EXACTLY {need_acc} NEW points-bookable luxury/upscale stays (World of Hyatt, Marriott Bonvoy, Hilton Honors, or IHG One Rewards; do NOT mislabel Four Seasons/Anantara/independent hotels as Hilton/Marriott/Hyatt). Already live: {json.dumps([r['post_title'] for r in ex_acc])}
-- `dining`: EXACTLY {need_din} NEW standout restaurants (prioritize Michelin/Bib Gourmand & Critic's Pick from [EAT #i], plus family-friendly classics). Already live: {json.dumps([r['post_title'] for r in ex_din])}
-- `activities`: EXACTLY {need_act} NEW real sights/experiences with accurate coordinates. Already live: {json.dumps([r['post_title'] for r in ex_act])}
+- `accommodations`: EXACTLY {need_acc} NEW points-bookable luxury/upscale stays (World of Hyatt, Marriott Bonvoy, Hilton Honors, or IHG One Rewards; do NOT mislabel Four Seasons/Anantara/independent hotels as Hilton/Marriott/Hyatt). Already live (DO NOT DUPLICATE): {json.dumps(ex_acc_excl)}
+- `dining`: EXACTLY {need_din} NEW standout restaurants (prioritize Michelin/Bib Gourmand & Critic's Pick from [EAT #i], plus family-friendly classics). Already live (DO NOT DUPLICATE): {json.dumps(ex_din_excl)}
+- `activities`: EXACTLY {need_act} NEW real sights/experiences with accurate coordinates. Already live (DO NOT DUPLICATE): {json.dumps(ex_act_excl)}
 - `flight_routes`: EXACTLY {need_rt} NEW routes into `{primary_iata}` from US hubs NOT in {json.dumps(sorted(used_origins))} (choose strictly from ATL, JFK, ORD, LAX, DFW and airline_sync_id from {json.dumps(airlines_ref)}).
 
-Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO #i] row, and write 100% original Fun-na prose.
+Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO #i] row, and write 100% original first-party Fun-na prose (NEVER reference third-party blogs or publications like TPG, The Points Guy, Upgraded Points, Eater, The Infatuation, Time Out, or Wikivoyage).
 
 === SLEEP CANDIDATES ===
 {sleep_lines}
@@ -1973,7 +2317,14 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
     for idx, am in enumerate(parsed.accommodations[:need_acc], start=1):
         a = am.model_dump()
         apply_listing_grounding(a, sleep_list)
-        short = clean_snake(a.get("property_short_slug") or a.get("post_title") or f"hotel_{idx}", 28)
+        cand_title = str(a.get("post_title") or "")
+        cand_lat = float(a.get("latitude") or base_lat)
+        cand_lng = float(a.get("longitude") or base_lng)
+        dup = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_acc + new_accs, dest_name)
+        if dup:
+            print(f"  [DEDUPE-GUARD] Skipping duplicate stay '{cand_title}' (matches existing '{dup.get('post_title')}' [{dup.get('bq_sync_id')}]).", flush=True)
+            continue
+        short = clean_snake(a.get("property_short_slug") or cand_title or f"hotel_{idx}", 28)
         aid = f"acc_{city_snake}_{short}" if not short.startswith(f"acc_{city_snake}") else short
         if aid in ex_acc_ids:
             aid = f"{aid}_{idx}"
@@ -2006,8 +2357,8 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             "seo_meta_title": str(a.get("seo_meta_title") or a["post_title"])[:70],
             "seo_meta_description": str(a.get("seo_meta_description") or "")[:160],
             "faq_json": json.dumps(a.get("faqs") or [], ensure_ascii=False),
-            "latitude": float(a.get("latitude") or base_lat),
-            "longitude": float(a.get("longitude") or base_lng),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(a.get("street_address") or dest_name),
             "city": str(a.get("city") or dest_name),
             "country_code": str(a.get("country_code") or "US").upper()[:2],
@@ -2023,7 +2374,14 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
     for idx, dm in enumerate(parsed.dining[:need_din], start=1):
         dn = dm.model_dump()
         apply_listing_grounding(dn, eat_list, is_dining=True)
-        short = clean_snake(dn.get("venue_short_slug") or dn.get("post_title") or f"dining_{idx}", 28)
+        cand_title = str(dn.get("post_title") or "")
+        cand_lat = float(dn.get("latitude") or base_lat)
+        cand_lng = float(dn.get("longitude") or base_lng)
+        dup = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_din + new_dins, dest_name)
+        if dup:
+            print(f"  [DEDUPE-GUARD] Skipping duplicate dining '{cand_title}' (matches existing '{dup.get('post_title')}' [{dup.get('bq_sync_id')}]).", flush=True)
+            continue
+        short = clean_snake(dn.get("venue_short_slug") or cand_title or f"dining_{idx}", 28)
         did = f"dining_{city_snake}_{short}" if not short.startswith(f"dining_{city_snake}") else short
         if did in ex_din_ids:
             did = f"{did}_{idx}"
@@ -2052,8 +2410,8 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             "dietary_accommodations": [str(x).strip() for x in (dn.get("dietary_accommodations") or []) if str(x).strip()][:4],
             "must_order_items": must_try,
             "nearby_accommodation_ids": list(ex_acc_ids)[:8],
-            "latitude": float(dn.get("latitude") or base_lat),
-            "longitude": float(dn.get("longitude") or base_lng),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(dn.get("street_address") or dest_name),
             "seo_meta_title": str(dn.get("seo_meta_title") or dn["post_title"])[:70],
             "seo_meta_description": str(dn.get("seo_meta_description") or "")[:160],
@@ -2064,7 +2422,14 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
     for idx, actm in enumerate(parsed.activities[:need_act], start=1):
         ac = actm.model_dump()
         apply_listing_grounding(ac, seedo_list)
-        short = clean_snake(ac.get("activity_short_slug") or ac.get("post_title") or f"act_{idx}", 28)
+        cand_title = str(ac.get("post_title") or "")
+        cand_lat = float(ac.get("latitude") or base_lat)
+        cand_lng = float(ac.get("longitude") or base_lng)
+        dup = find_existing_venue_match(cand_title, cand_lat, cand_lng, ex_act + new_acts, dest_name)
+        if dup:
+            print(f"  [DEDUPE-GUARD] Skipping duplicate activity '{cand_title}' (matches existing '{dup.get('post_title')}' [{dup.get('bq_sync_id')}]).", flush=True)
+            continue
+        short = clean_snake(ac.get("activity_short_slug") or cand_title or f"act_{idx}", 28)
         acid = f"act_{city_snake}_{short}" if not short.startswith(f"act_{city_snake}") else short
         if acid in ex_act_ids:
             acid = f"{acid}_{idx}"
@@ -2102,8 +2467,8 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             "nearby_dining_ids": list(ex_din_ids)[:8],
             "seo_meta_title": str(ac.get("seo_meta_title") or ac["post_title"])[:70],
             "seo_meta_description": str(ac.get("seo_meta_description") or "")[:160],
-            "latitude": float(ac.get("latitude") or base_lat),
-            "longitude": float(ac.get("longitude") or base_lng),
+            "latitude": cand_lat,
+            "longitude": cand_lng,
             "street_address": str(ac.get("street_address") or dest_name),
             "post_title": str(ac.get("post_title") or short),
             "content_review": str(ac.get("content_review") or ""),
