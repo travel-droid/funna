@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 import base64
 import threading
 import unicodedata
@@ -52,6 +53,24 @@ def get_thread_session() -> requests.Session:
         sess = requests.Session()
         _thread_local.session = sess
     return sess
+
+
+def request_with_retry(session: requests.Session, method: str, url: str, **kwargs) -> requests.Response:
+    """Retry transient Cloud Run cold-start 502/503/504/429 responses up to 3 attempts."""
+    last_exc = None
+    for attempt in range(3):
+        try:
+            res = session.request(method, url, **kwargs)
+            if res.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
+                return res
+        except requests.RequestException as exc:
+            last_exc = exc
+            if attempt == 2:
+                raise
+        time.sleep(1.5 * (attempt + 1))
+    if last_exc:
+        raise last_exc
+    raise RuntimeError(f"Exhausted retries for {url}")
 
 
 def build_auth_headers():
@@ -200,7 +219,7 @@ def ensure_term(
         if parent_id > 0:
             payload["parent"] = parent_id
 
-        res = session.post(endpoint, headers=headers, json=payload, timeout=30)
+        res = request_with_retry(session, "POST", endpoint, headers=headers, json=payload, timeout=30)
         if res.status_code in (200, 201):
             tid = int(res.json()["id"])
             cache[key] = tid
@@ -377,7 +396,7 @@ def sync_row_to_wp(
             f"{endpoint}?slug={seo_slug}&status=any",
             f"{endpoint}?slug={bq_id}&status=any",
         ):
-            search_res = session.get(lookup_url, headers=headers, timeout=30)
+            search_res = request_with_retry(session, "GET", lookup_url, headers=headers, timeout=30)
             if search_res.status_code != 200:
                 print(f"❌ ERROR looking up {bq_id} ({search_res.status_code}): {search_res.text[:200]}")
                 return False
@@ -388,10 +407,10 @@ def sync_row_to_wp(
 
         if existing:
             wp_id = existing[0]['id']
-            res = session.post(f"{endpoint}/{wp_id}", headers=headers, json=wp_payload, timeout=30)
+            res = request_with_retry(session, "POST", f"{endpoint}/{wp_id}", headers=headers, json=wp_payload, timeout=30)
             action = "UPDATED"
         else:
-            res = session.post(endpoint, headers=headers, json=wp_payload, timeout=30)
+            res = request_with_retry(session, "POST", endpoint, headers=headers, json=wp_payload, timeout=30)
             action = "CREATED"
 
         if res.status_code in [200, 201]:
@@ -443,14 +462,26 @@ def sync_bq_to_wp(request):
         'credit_cards': 'credit_cards',
     }
 
-    # Optional targeted sync: ?table=accommodations or ?tables=accommodations,destinations,credit_cards
+    # Optional targeted sync: ?table=accommodations or ?tables=accommodations,destinations
+    # Optional ID filter: ?ids=acc_1,acc_2 or JSON body {"ids": ["acc_1", "acc_2"]}
     requested_tables = None
+    requested_ids = set()
     try:
         raw_t = request.args.get("tables") or request.args.get("table")
         if raw_t:
             requested_tables = [t.strip().lower() for t in str(raw_t).split(",") if t.strip()]
+        raw_ids = request.args.get("ids")
+        if raw_ids:
+            requested_ids.update(i.strip() for i in str(raw_ids).split(",") if i.strip())
+        body_json = request.get_json(silent=True) or {}
+        if isinstance(body_json, dict):
+            if not requested_tables and body_json.get("tables"):
+                bt = body_json["tables"]
+                requested_tables = [str(x).strip().lower() for x in (bt if isinstance(bt, list) else str(bt).split(",")) if str(x).strip()]
+            if body_json.get("ids") and isinstance(body_json["ids"], list):
+                requested_ids.update(str(i).strip() for i in body_json["ids"] if str(i).strip())
     except Exception:
-        requested_tables = None
+        pass
 
     if requested_tables:
         sync_map = {k: v for k, v in sync_map.items() if k in requested_tables}
@@ -466,6 +497,14 @@ def sync_bq_to_wp(request):
 
         try:
             rows = [dict(r) for r in client.query(query).result()]
+            if requested_ids:
+                rows = [
+                    r for r in rows
+                    if str(r.get("bq_sync_id") or r.get("route_id") or r.get("airline_code") or "") in requested_ids
+                ]
+                if not rows:
+                    summary[table_name] = "Skipped (0 matching ids)"
+                    continue
             success_count = 0
             error_count = 0
             with concurrent.futures.ThreadPoolExecutor(max_workers=SYNC_WORKERS) as executor:
