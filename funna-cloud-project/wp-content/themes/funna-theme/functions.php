@@ -1930,6 +1930,7 @@ function funna_flush_search_index_cache( $post_id ) {
     }
     if ( in_array( $pt, array( 'destinations', 'accommodations' ), true ) ) {
         delete_transient( 'funna_global_top10_v1' );
+        delete_transient( 'funna_global_top10_v2' );
     }
     if ( in_array( $pt, array( 'accommodations', 'flight_routes', 'credit_cards', 'airlines' ), true ) ) {
         delete_transient( 'funna_pf_dataset_v2' );
@@ -2731,7 +2732,7 @@ function funna_resolve_top_redemptions( $dest_post_id = 0 ) {
     }
 
     // 2. Sitewide Global Hall-of-Fame Top 10 Redemptions (Homepage)
-    $cached = get_transient( 'funna_global_top10_v1' );
+    $cached = get_transient( 'funna_global_top10_v2' );
     if ( is_array( $cached ) && count( $cached ) >= 8 ) {
         return $cached;
     }
@@ -2740,7 +2741,7 @@ function funna_resolve_top_redemptions( $dest_post_id = 0 ) {
         array(
             'kw'             => 'Alila Ventana Big Sur',
             'sweet_spot_tag' => 'All-Inclusive Hyatt Legend',
-            'why_it_wins'    => 'Widely ranked by TPG & Upgraded Points as the #1 domestic points sweet spot: 1:1 Chase or Bilt transfers cover gourmet breakfast, lunch, dinner, and Big Sur redwood experiences at $1,800–$2,500/night cash rates with $0 resort fees.',
+            'why_it_wins'    => 'Our #1 domestic points sweet spot: 1:1 Chase or Bilt transfers cover gourmet breakfast, lunch, dinner, and Big Sur redwood experiences against $1,800–$2,500/night cash rates with $0 resort fees.',
         ),
         array(
             'kw'             => 'Park Hyatt Kyoto',
@@ -2817,6 +2818,6 @@ function funna_resolve_top_redemptions( $dest_post_id = 0 ) {
         }
     }
 
-    set_transient( 'funna_global_top10_v1', $global_items, HOUR_IN_SECONDS );
+    set_transient( 'funna_global_top10_v2', $global_items, HOUR_IN_SECONDS );
     return $global_items;
 }

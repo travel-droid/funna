@@ -211,8 +211,8 @@ def main() -> int:
             f"| resort_fee=${h['fee']} | waives={h['waives']} | nbhd='{h['nbhd']}'"
             for h in chunk
         ]
-        prompt = f"""You are the senior hotel & loyalty editor at fun-na.com.
-Write grounded, original editorial profiles for each of these {len(chunk)} hall-of-fame points redemptions praised by TPG and Upgraded Points.
+        prompt = f"""You are the senior hotel & loyalty editor at fun-na.com, writing 100% in Fun-na's own independent editorial voice (NEVER mention TPG, The Points Guy, Upgraded Points, or any third-party blog/publication).
+Write grounded, original editorial profiles for each of these {len(chunk)} hall-of-fame points redemptions.
 STRICT RULES:
 - `post_title` MUST begin with `exact_name` verbatim followed by `: ` and a 4-8 word hook (e.g. 'Park Hyatt Kyoto: Higashiyama Hillside Sanctuary on Hyatt Points').
 - Highlight real property hallmarks (e.g. Al Maha's full-board gourmet meals + 2 daily desert safari excursions + private pool Bedouin suite included on Marriott points; Park Hyatt Kyoto's Ninenzaka hillside views of Yasaka Pagoda; Impression Isla Mujeres private catamaran arrival & gourmet all-inclusive; Park Hyatt Washington D.C. Globalist breakfast at Michelin-starred Blue Duck Tavern; HOTEL THE MITSUI KYOTO natural thermal spring onsen; Thompson Chicago Category 1-4 certificate value; Milaidhoo & Sowaka SLH Hilton Honors 5th Night Free & Free Night Certificate value).

@@ -88,8 +88,8 @@ ICONIC_KEYWORDS_BOOST = (
 
 class RedemptionCallout(BaseModel):
     bq_sync_id: str
-    sweet_spot_tag: str = Field(description="Short 2-4 word badge, e.g. 'All-Inclusive Sweet Spot', '5th Night Free Gem', '$0 Resort Fee Waiver', 'Citi 1:2 Sweet Spot', 'TPG & UP Favorite'")
-    why_it_wins: str = Field(description="Crisp 1-2 sentence callout grounded in exact points/cash value, transfer partner ratio, 4th/5th night free, or waived fees")
+    sweet_spot_tag: str = Field(description="Short 2-4 word badge, e.g. 'All-Inclusive Sweet Spot', '5th Night Free Gem', '$0 Resort Fee Waiver', 'Citi 1:2 Sweet Spot', 'Outsized CPP Flagship'")
+    why_it_wins: str = Field(description="Crisp 1-2 sentence callout grounded in exact points/cash value, transfer partner ratio, 4th/5th night free, or waived fees (never mention third-party blogs or websites)")
 
 
 class RedemptionBatchPayload(BaseModel):
@@ -263,10 +263,10 @@ def main() -> int:
                 f"| points={s['points_cost_low']}-{s['points_cost_high']}/nt | cash=${s['cash_rate_low']}-${s['cash_rate_high']}/nt "
                 f"| cpp={s['cpp']}c/pt | resort_fee=${s['resort_fee_cash']} | waives_fee={s['waives_resort_fees_on_award']}"
             )
-        prompt = f"""You are the chief points strategist at fun-na.com, synthesizing redemption callouts grounded in TPG and Upgraded Points methodology.
+        prompt = f"""You are the chief points strategist at fun-na.com, writing in Fun-na's own authoritative first-party editorial voice (NEVER mention or cite TPG, The Points Guy, Upgraded Points, Eater, Infatuation, Time Out, Wikivoyage, or any external publication).
 For each of the {len(chunk)} hotel redemptions below, write:
 1. `sweet_spot_tag`: A punchy 2-4 word badge (e.g. 'All-Inclusive Sweet Spot', '5th Night Free Icon', '$0 Resort Fee Waiver', 'Cat 1-4 Cert Gem', 'Citi 1:2 Sweet Spot', 'IHG 4th Night Play', 'Outsized CPP Flagship').
-2. `why_it_wins`: A concrete, fact-checked 1-2 sentence strategy callout citing its real numbers/mechanics (e.g. transferring Chase or Bilt 1:1 to Hyatt to beat $1,500+ cash rates with $0 resort fees; booking 5 nights on Hilton or Marriott points to get the 5th night free; stacking the IHG Premier 4th Night Reward; or transferring Citi 1:2 to Choice). Never invent unverified claims.
+2. `why_it_wins`: A concrete, fact-checked 1-2 sentence strategy callout citing its real numbers/mechanics (e.g. transferring Chase or Bilt 1:1 to Hyatt to beat $1,500+ cash rates with $0 resort fees; booking 5 nights on Hilton or Marriott points to get the 5th night free; stacking the IHG Premier 4th Night Reward; or transferring Citi 1:2 to Choice). Never invent unverified claims or cite outside blogs.
 
 ITEMS:
 {chr(10).join(lines)}

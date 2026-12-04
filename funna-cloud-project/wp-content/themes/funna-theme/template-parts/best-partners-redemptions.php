@@ -27,8 +27,8 @@ $heading = ( $is_dest && $subject_name !== '' )
     ? "Top 10 Points Redemptions in {$subject_name}"
     : 'Best Partners to Use: Top 10 Redemptions';
 $subhead = $is_dest
-    ? "Grounded in TPG, Upgraded Points, and real cents-per-point award math—filter by your points wallet and click straight into any full Stay guide."
-    : "Our ten highest-conviction hotel award sweet spots across the globe—backed by TPG & Upgraded Points insights, 1:1 transfer ratios, and waived resort fees.";
+    ? "Our top-ranked award sweet spots based on real cents-per-point value, transfer ratios, and waived resort fees—filter by your points wallet and jump straight into any Stay guide."
+    : "Our ten highest-conviction hotel award sweet spots across the globe—handpicked for outsized cents-per-point value, 1:1 transfer ratios, and waived resort fees.";
 
 $filter_tabs = array(
     array( 'code' => 'all',         'label' => 'All Top ' . count( $items ) ),
@@ -173,7 +173,7 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                             </span>
                         </div>
 
-                        <!-- Grounded TPG & Upgraded Callout -->
+                        <!-- Strategy Callout -->
                         <p class="text-gray-600 text-xs leading-relaxed mb-3 line-clamp-3">
                             <?php echo esc_html( $item['why_it_wins'] ); ?>
                         </p>
