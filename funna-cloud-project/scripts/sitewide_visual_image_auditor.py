@@ -124,6 +124,8 @@ PLACE_CONFLICT_TOKENS = {
     "kauai": {"kauai-hawaii"},
     "cancun": {"cancun-mexico"},
     "chicago": {"chicago-usa"},
+    "manhattan": {"new-york-usa"},
+    "brooklyn": {"new-york-usa"},
 }
 
 # Destination-authentic fallback queries for accommodations & activities
@@ -150,6 +152,7 @@ DEST_AUTHENTIC_QUERIES: Dict[str, List[str]] = {
     "san-francisco-usa": ["San Francisco skyline", "Nob Hill San Francisco", "Embarcadero San Francisco", "San Francisco Bay view"],
     "los-angeles-usa": ["Beverly Hills palm", "Santa Monica coastline", "Downtown Los Angeles skyline", "West Hollywood"],
     "washington-dc": ["Washington DC monuments", "Georgetown Washington DC", "Potomac River Washington", "Dupont Circle"],
+    "new-york-usa": ["Manhattan skyline", "Central Park New York", "Midtown Manhattan", "Brooklyn Bridge Manhattan", "Fifth Avenue Manhattan"],
 }
 
 # Neutral, unbranded modern hotel interior queries (strictly no foreign place/brand names)

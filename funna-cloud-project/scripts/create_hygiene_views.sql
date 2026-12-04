@@ -410,11 +410,23 @@ wv_activities AS (
   SELECT
     CASE LOWER(TRIM(REGEXP_REPLACE(SPLIT(destination_title, '/')[OFFSET(0)], r'[-_]+', ' ')))
       WHEN 'new york city' THEN 'new york'
+      WHEN 'manhattan' THEN 'new york'
+      WHEN 'brooklyn' THEN 'new york'
+      WHEN 'queens' THEN 'new york'
+      WHEN 'bronx' THEN 'new york'
+      WHEN 'the bronx' THEN 'new york'
+      WHEN 'staten island' THEN 'new york'
       WHEN 'washington, d.c.' THEN 'washington'
       ELSE LOWER(TRIM(REGEXP_REPLACE(SPLIT(destination_title, '/')[OFFSET(0)], r'[-_]+', ' ')))
     END AS city_norm,
     CASE LOWER(TRIM(SPLIT(destination_title, '/')[OFFSET(0)]))
       WHEN 'new york city' THEN 'New York'
+      WHEN 'manhattan' THEN 'New York'
+      WHEN 'brooklyn' THEN 'New York'
+      WHEN 'queens' THEN 'New York'
+      WHEN 'bronx' THEN 'New York'
+      WHEN 'the bronx' THEN 'New York'
+      WHEN 'staten island' THEN 'New York'
       WHEN 'washington, d.c.' THEN 'Washington'
       ELSE TRIM(SPLIT(destination_title, '/')[OFFSET(0)])
     END AS city,
@@ -486,12 +498,24 @@ WITH wv_city_stats AS (
   SELECT
     CASE LOWER(TRIM(REGEXP_REPLACE(SPLIT(destination_title, '/')[OFFSET(0)], r'[-_]+', ' ')))
       WHEN 'new york city' THEN 'new york'
+      WHEN 'manhattan' THEN 'new york'
+      WHEN 'brooklyn' THEN 'new york'
+      WHEN 'queens' THEN 'new york'
+      WHEN 'bronx' THEN 'new york'
+      WHEN 'the bronx' THEN 'new york'
+      WHEN 'staten island' THEN 'new york'
       WHEN 'washington, d.c.' THEN 'washington'
       ELSE LOWER(TRIM(REGEXP_REPLACE(SPLIT(destination_title, '/')[OFFSET(0)], r'[-_]+', ' ')))
     END AS city_norm,
     ANY_VALUE(
       CASE LOWER(TRIM(SPLIT(destination_title, '/')[OFFSET(0)]))
         WHEN 'new york city' THEN 'New York'
+        WHEN 'manhattan' THEN 'New York'
+        WHEN 'brooklyn' THEN 'New York'
+        WHEN 'queens' THEN 'New York'
+        WHEN 'bronx' THEN 'New York'
+        WHEN 'the bronx' THEN 'New York'
+        WHEN 'staten island' THEN 'New York'
         WHEN 'washington, d.c.' THEN 'Washington'
         ELSE TRIM(SPLIT(destination_title, '/')[OFFSET(0)])
       END
@@ -546,11 +570,16 @@ points_mentions AS (
   GROUP BY c.city_norm
 ),
 live_dests AS (
-  SELECT DISTINCT LOWER(TRIM(destination_name)) AS city_norm
+  SELECT DISTINCT
+    CASE LOWER(TRIM(destination_name))
+      WHEN 'new york city' THEN 'new york'
+      ELSE LOWER(TRIM(destination_name))
+    END AS city_norm
   FROM `fun-na.travel_data.destinations`
   WHERE destination_name IS NOT NULL AND TRIM(destination_name) != ''
   UNION DISTINCT
-  SELECT DISTINCT LOWER(TRIM(REGEXP_REPLACE(location_slug, r'-(california|hawaii|florida|mexico|japan|france|uk|uae)$', ''))) AS city_norm
+  SELECT DISTINCT
+    REPLACE(LOWER(TRIM(REGEXP_REPLACE(location_slug, r'-(usa|california|hawaii|florida|dc|mexico|japan|france|uk|uae|spain|thailand|south-korea)$', ''))), '-', ' ') AS city_norm
   FROM `fun-na.travel_data.destinations`
   WHERE location_slug IS NOT NULL
 ),

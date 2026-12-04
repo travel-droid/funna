@@ -581,8 +581,9 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
     tier = tier_override if tier_override in (1, 2) else detected_tier
 
     wv_aliases = [city_title, clean_city]
-    if city_norm == "new york":
-        wv_aliases.append("New York City")
+    if city_norm in ("new york", "new york city"):
+        city_norm = "new york"
+        wv_aliases.extend(["New York City", "New York"])
     elif city_norm == "washington":
         wv_aliases.append("Washington, D.C.")
 
@@ -605,6 +606,10 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
         raise ValueError(f"No wikivoyage_pages row found for '{city_title}'")
     wv_title = pages[0]["title"]
 
+    wv_roots = [wv_title]
+    if city_norm == "new york":
+        wv_roots = ["New York City", "Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island"]
+
     # 1. Sleep listings from wikivoyage_listings (rolled up across city districts)
     sleep_q = bq.query(
         f"""
@@ -619,7 +624,7 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
           SUBSTR(IFNULL(content, ''), 1, 380) AS content,
           destination_title
         FROM `{PROJECT_ID}.{DATASET_ID}.wikivoyage_listings`
-        WHERE (destination_title = @wv_title OR STARTS_WITH(destination_title, CONCAT(@wv_title, '/')))
+        WHERE SPLIT(destination_title, '/')[OFFSET(0)] IN UNNEST(@wv_roots)
           AND LOWER(listing_type) = 'sleep'
           AND name IS NOT NULL AND TRIM(name) != ''
         ORDER BY
@@ -633,10 +638,10 @@ def fetch_city_grounding(bq: bigquery.Client, city_title: str, tier_override: Op
                ELSE 3
           END,
           LENGTH(IFNULL(content, '')) DESC
-        LIMIT 16
+        LIMIT 28
         """,
         job_config=bigquery.QueryJobConfig(
-            query_parameters=[bigquery.ScalarQueryParameter("wv_title", "STRING", wv_title)]
+            query_parameters=[bigquery.ArrayQueryParameter("wv_roots", "STRING", wv_roots)]
         ),
     ).result()
     sleep_list = [dict(r) for r in sleep_q]
