@@ -6,17 +6,18 @@
         get_post_meta($pid, 'hero_image_url', true),
         'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80'
     );
-    $city         = get_post_meta($pid, 'city', true);
-    $loyalty      = funna_format_slug(get_post_meta($pid, 'loyalty_program_slug', true));
-    $tier         = get_post_meta($pid, 'category_tier', true);
-    $points_low   = get_post_meta($pid, 'points_cost_low', true);
-    $points_high  = get_post_meta($pid, 'points_cost_high', true);
-    $cash_low     = get_post_meta($pid, 'cash_rate_low', true);
-    $cash_high    = get_post_meta($pid, 'cash_rate_high', true);
-    $resort_fee   = get_post_meta($pid, 'resort_fee_cash', true);
-    $perks        = get_post_meta($pid, 'elite_status_perks', true);
-    $vibe         = get_post_meta($pid, 'content_intro_vibe', true);
-    $verified_str = funna_format_verified_date(get_post_meta($pid, 'last_verified_timestamp', true));
+    $city             = get_post_meta($pid, 'city', true);
+    $loyalty_slug_raw = strtolower(trim((string) get_post_meta($pid, 'loyalty_program_slug', true)));
+    $loyalty          = funna_format_slug($loyalty_slug_raw);
+    $tier             = get_post_meta($pid, 'category_tier', true);
+    $points_low       = get_post_meta($pid, 'points_cost_low', true);
+    $points_high      = get_post_meta($pid, 'points_cost_high', true);
+    $cash_low         = get_post_meta($pid, 'cash_rate_low', true);
+    $cash_high        = get_post_meta($pid, 'cash_rate_high', true);
+    $resort_fee       = get_post_meta($pid, 'resort_fee_cash', true);
+    $perks            = get_post_meta($pid, 'elite_status_perks', true);
+    $vibe             = get_post_meta($pid, 'content_intro_vibe', true);
+    $verified_str     = funna_format_verified_date(get_post_meta($pid, 'last_verified_timestamp', true));
 
     $has_lounge  = funna_meta_bool($pid, 'has_club_lounge');
     $has_spa     = funna_meta_bool($pid, 'has_dedicated_spa');
@@ -27,7 +28,8 @@
     $pts_high_num   = (is_numeric($points_high) && (float) $points_high > 0) ? (float) $points_high : $pts_low_num;
     $cash_high_num  = (is_numeric($cash_high) && (float) $cash_high > 0) ? (float) $cash_high : $cash_low_num;
     $resort_fee_num = (is_numeric($resort_fee) && (float) $resort_fee > 0) ? (float) $resort_fee : 0;
-    $show_calc      = ($pts_low_num > 0 && $cash_low_num > 0);
+    $is_independent = ($loyalty_slug_raw === 'independent-cash' || $loyalty_slug_raw === 'independent-luxury' || $pts_low_num <= 0);
+    $show_calc      = (!$is_independent && $pts_low_num > 0 && $cash_low_num > 0);
 
     $cash_booking_url = funna_build_stay22_booking_url($pid, 'stay');
 ?>
@@ -45,17 +47,22 @@
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
                 <?php funna_render_geo_breadcrumbs($pid, 'Stays', 'accommodations', true); ?>
-                <?php
-                $tier_label = '';
-                if (!empty($tier)) {
-                    $tier_label = (stripos($tier, 'category') === 0) ? $tier : 'Category ' . $tier;
-                }
-                $eyebrow_bits = array_filter(array($tier_label, $loyalty));
-                if (!empty($eyebrow_bits)) : ?>
-                    <span class="inline-block bg-funna-navy/75 backdrop-blur-sm text-funna-teal font-black uppercase tracking-[0.18em] text-[11px] px-3 py-1 rounded-full border border-white/15 mb-2.5">
-                        <?php echo esc_html(implode(' • ', $eyebrow_bits)); ?>
+                <?php if ($is_independent) : ?>
+                    <span class="inline-block bg-funna-navy text-white font-black uppercase tracking-[0.18em] text-[11px] px-3.5 py-1 rounded-full border border-white/20 mb-2.5">
+                        Boutique / Cash &amp; Portal Stay
                     </span>
-                <?php endif; ?>
+                <?php else :
+                    $tier_label = '';
+                    if (!empty($tier)) {
+                        $tier_label = (stripos($tier, 'category') === 0) ? $tier : 'Category ' . $tier;
+                    }
+                    $eyebrow_bits = array_filter(array($tier_label, $loyalty));
+                    if (!empty($eyebrow_bits)) : ?>
+                        <span class="inline-block bg-funna-navy/75 backdrop-blur-sm text-funna-teal font-black uppercase tracking-[0.18em] text-[11px] px-3 py-1 rounded-full border border-white/15 mb-2.5">
+                            <?php echo esc_html(implode(' • ', $eyebrow_bits)); ?>
+                        </span>
+                    <?php endif;
+                endif; ?>
 
                 <h1 class="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-4 leading-tight drop-shadow-md font-heading">
                     <?php the_title(); ?>
@@ -68,7 +75,12 @@
                             <?php echo esc_html($city); ?>
                         </span>
                     <?php endif; ?>
-                    <?php if (!empty($loyalty)) : ?>
+                    <?php if ($is_independent) : ?>
+                        <span class="flex items-center gap-1.5 bg-funna-navy/85 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20 text-white">
+                            <i data-lucide="credit-card" class="w-4 h-4 text-funna-teal"></i>
+                            Cash &amp; Portal Eligible
+                        </span>
+                    <?php elseif (!empty($loyalty)) : ?>
                         <span class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/20">
                             <i data-lucide="star" class="w-4 h-4 text-funna-teal"></i>
                             <?php echo esc_html($loyalty); ?> Reward
@@ -102,8 +114,8 @@
                 <div class="relative z-10">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h3 class="text-2xl font-black text-funna-navy flex items-center gap-2.5 font-heading">
-                            <i data-lucide="zap" class="w-5 h-5 text-funna-teal"></i>
-                            Points &amp; Redemptions
+                            <i data-lucide="<?php echo $is_independent ? 'wallet' : 'zap'; ?>" class="w-5 h-5 text-funna-teal"></i>
+                            <?php echo $is_independent ? 'Cash &amp; Portal Rates' : 'Points &amp; Redemptions'; ?>
                         </h3>
                         <?php if (!empty($verified_str)) : ?>
                             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-funna-navy/75 bg-white/80 px-3 py-1 rounded-full border border-funna-teal/25">
@@ -113,44 +125,70 @@
                         <?php endif; ?>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-gray-700">
-                        <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20">
-                            <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Standard Award Rate</p>
-                            <p class="text-lg md:text-xl font-black text-funna-navy">
-                                <?php
-                                if (is_numeric($points_low) && is_numeric($points_high) && (float) $points_high > (float) $points_low) {
-                                    echo esc_html(number_format((float) $points_low) . ' – ' . number_format((float) $points_high) . ' pts');
-                                } elseif (is_numeric($points_low)) {
-                                    echo esc_html(number_format((float) $points_low) . ' pts');
-                                } else {
-                                    echo 'Dynamic Points';
-                                }
-                                ?>
-                            </p>
+                    <?php if ($is_independent) : ?>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-gray-700">
+                            <div class="bg-white/85 p-4 rounded-xl border border-funna-navy/15">
+                                <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Booking Type</p>
+                                <p class="text-lg md:text-xl font-black text-funna-navy">Boutique / Cash &amp; Portal Stay</p>
+                            </div>
+                            <?php if ($cash_low_num > 0) : ?>
+                                <div class="bg-white/85 p-4 rounded-xl border border-gray-100">
+                                    <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Typical Cash Rate</p>
+                                    <p class="text-lg md:text-xl font-black text-gray-700">
+                                        <?php
+                                        if ($cash_high_num > $cash_low_num) {
+                                            echo esc_html('$' . number_format($cash_low_num) . ' – $' . number_format($cash_high_num) . ' / night');
+                                        } else {
+                                            echo esc_html('From $' . number_format($cash_low_num) . ' / night');
+                                        }
+                                        ?>
+                                    </p>
+                                </div>
+                            <?php endif; ?>
                         </div>
-
-                        <?php if (is_numeric($cash_low)) : ?>
-                            <div class="bg-white/80 p-4 rounded-xl border border-gray-100">
-                                <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Typical Cash Rate</p>
-                                <p class="text-lg md:text-xl font-black text-gray-700">
+                        <p class="mt-4 text-xs md:text-sm font-semibold text-funna-navy/85">
+                            Book with cash or through a credit card travel portal like Amex FHR / Chase Travel to earn or redeem points.
+                        </p>
+                    <?php else : ?>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-gray-700">
+                            <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20">
+                                <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Standard Award Rate</p>
+                                <p class="text-lg md:text-xl font-black text-funna-navy">
                                     <?php
-                                    if (is_numeric($cash_high) && (float) $cash_high > (float) $cash_low) {
-                                        echo esc_html('$' . number_format((float) $cash_low) . ' – $' . number_format((float) $cash_high));
+                                    if ($pts_low_num > 0 && $pts_high_num > $pts_low_num) {
+                                        echo esc_html(number_format($pts_low_num) . ' – ' . number_format($pts_high_num) . ' pts');
+                                    } elseif ($pts_low_num > 0) {
+                                        echo esc_html(number_format($pts_low_num) . ' pts');
                                     } else {
-                                        echo esc_html('From $' . number_format((float) $cash_low));
+                                        echo 'Standard Award';
                                     }
                                     ?>
                                 </p>
                             </div>
-                        <?php endif; ?>
 
-                        <?php if ($waives_fees) : ?>
-                            <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20 flex items-center gap-3">
-                                <i data-lucide="check-circle" class="text-funna-teal w-6 h-6 flex-shrink-0"></i>
-                                <p class="text-xs md:text-sm font-bold text-funna-navy">Resort Fees Waived on Award Stays</p>
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                            <?php if ($cash_low_num > 0) : ?>
+                                <div class="bg-white/80 p-4 rounded-xl border border-gray-100">
+                                    <p class="text-[10px] uppercase tracking-wider font-black text-gray-400 mb-1">Typical Cash Rate</p>
+                                    <p class="text-lg md:text-xl font-black text-gray-700">
+                                        <?php
+                                        if ($cash_high_num > $cash_low_num) {
+                                            echo esc_html('$' . number_format($cash_low_num) . ' – $' . number_format($cash_high_num));
+                                        } else {
+                                            echo esc_html('From $' . number_format($cash_low_num));
+                                        }
+                                        ?>
+                                    </p>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($waives_fees) : ?>
+                                <div class="bg-white/80 p-4 rounded-xl border border-funna-teal/20 flex items-center gap-3">
+                                    <i data-lucide="check-circle" class="text-funna-teal w-6 h-6 flex-shrink-0"></i>
+                                    <p class="text-xs md:text-sm font-bold text-funna-navy">Resort Fees Waived on Award Stays</p>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -332,17 +370,40 @@
                     </section>
                 <?php endif; ?>
 
-                <div class="bg-white rounded-2xl border border-funna-navy/15 p-4 shadow-sm reveal">
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Paying Cash or Comparing Rates?</span>
-                        <i data-lucide="external-link" class="w-3.5 h-3.5 text-funna-teal shrink-0"></i>
-                    </div>
+                <div class="bg-white rounded-2xl border border-funna-navy/15 p-5 shadow-sm reveal">
+                    <?php if ($is_independent) : ?>
+                        <span class="inline-block bg-funna-navy text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full mb-2.5">
+                            Boutique / Cash &amp; Portal Stay
+                        </span>
+                        <?php if ($cash_low_num > 0) : ?>
+                            <div class="mb-2">
+                                <span class="block text-[10px] font-black uppercase tracking-wider text-gray-400">Typical Nightly Cash Rate</span>
+                                <p class="text-2xl font-black text-funna-navy font-heading">
+                                    <?php
+                                    if ($cash_high_num > $cash_low_num) {
+                                        echo esc_html('$' . number_format($cash_low_num) . ' – $' . number_format($cash_high_num) . '/nt');
+                                    } else {
+                                        echo esc_html('From $' . number_format($cash_low_num) . '/nt');
+                                    }
+                                    ?>
+                                </p>
+                            </div>
+                        <?php endif; ?>
+                        <p class="text-xs text-gray-600 leading-relaxed mb-3.5">
+                            Book with cash or through a credit card travel portal like Amex FHR / Chase Travel to earn or redeem points.
+                        </p>
+                    <?php else : ?>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Paying Cash or Comparing Rates?</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5 text-funna-teal shrink-0"></i>
+                        </div>
+                    <?php endif; ?>
                     <a href="<?php echo esc_url($cash_booking_url); ?>"
                        target="_blank"
                        rel="nofollow sponsored noopener"
                        data-ga-event="stay22_booking_click"
                        data-booking-type="stay"
-                       class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-funna-navy text-white text-xs font-black tracking-brand hover:bg-funna-teal transition-colors shadow-sm">
+                       class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-funna-red text-white text-xs font-black tracking-brand hover:bg-funna-navy transition-colors shadow-sm">
                         Check Live Cash Rates &rarr;
                     </a>
                 </div>

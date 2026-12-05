@@ -103,21 +103,23 @@
             $city         = get_post_meta($pid, 'city', true);
             $loc_pill     = implode(', ', array_filter(array($geo['destination_name'] ?: $city, $geo['country'])));
             $vibe         = get_post_meta($pid, 'content_intro_vibe', true);
-            $loyalty_slug = (string) get_post_meta($pid, 'loyalty_program_slug', true);
-            $fees_waived  = funna_meta_bool($pid, 'waives_resort_fees_on_award');
-            $hero_url     = funna_image_or_fallback(
+            $loyalty_slug   = strtolower(trim((string) get_post_meta($pid, 'loyalty_program_slug', true)));
+            $is_independent = ($loyalty_slug === 'independent-cash' || $loyalty_slug === 'independent-luxury' || !is_numeric($points_low) || (float) $points_low <= 0);
+            $fees_waived    = !$is_independent && funna_meta_bool($pid, 'waives_resort_fees_on_award');
+            $hero_url       = funna_image_or_fallback(
                 get_post_meta($pid, 'hero_image_url', true),
                 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80'
             );
-            $loyalty = funna_format_slug($loyalty_slug);
-            if (empty($loyalty)) {
-                $loyalty = 'Points Partner';
+            $loyalty = $is_independent ? 'Cash / Portal Stay' : (funna_format_slug($loyalty_slug) ?: 'Points Partner');
+            if ($is_independent) {
+                $pts_text = (is_numeric($cash_low) && (float) $cash_low > 0) ? 'From $' . number_format((float) $cash_low) . '/nt' : 'Cash / Portal Stay';
+            } else {
+                $pts_text = 'From ' . number_format((float) $points_low) . ' pts/nt';
             }
-            $pts_text    = is_numeric($points_low) ? 'From ' . number_format((float) $points_low) . ' pts/nt' : 'Award Rates';
-            $cash_text   = is_numeric($cash_low) ? 'Cash ~$' . number_format((float) $cash_low) : '';
+            $cash_text   = (!$is_independent && is_numeric($cash_low)) ? 'Cash ~$' . number_format((float) $cash_low) : '';
             $delay_class = 'reveal-delay-' . (($i % 3 == 0) ? 3 : ($i % 3));
 
-            $raw_partners  = get_post_meta($pid, 'transfer_partners', true);
+            $raw_partners  = $is_independent ? array() : get_post_meta($pid, 'transfer_partners', true);
             $partner_norms = array();
             if (is_array($raw_partners)) {
                 foreach ($raw_partners as $rp) {

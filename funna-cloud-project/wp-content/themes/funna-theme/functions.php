@@ -313,20 +313,28 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         }
 
         if ($context === 'accommodation') {
-            if ($loyalty_norm !== '' && $loyalty_norm !== 'independent luxury') {
+            $is_ind_card_ctx = ($loyalty_norm === '' || $loyalty_norm === 'independent cash' || $loyalty_norm === 'independent luxury');
+            if ($is_ind_card_ctx) {
+                $is_flex_portal = in_array($eco_norm, array('chase ultimate rewards', 'amex membership rewards', 'capital one miles'), true);
+                if ($is_flex_portal && (strpos($card_name, 'sapphire') !== false || strpos($card_name, 'platinum') !== false || strpos($card_name, 'venture') !== false)) {
+                    $score += 130;
+                } elseif ($is_flex_portal) {
+                    $score += 75;
+                }
+            } else {
                 if ($eco_norm === $loyalty_norm) {
                     $score += 120;
                 }
                 if (in_array($loyalty_norm, $partner_norms, true)) {
                     $score += 85;
                 }
-            }
-            if (!empty($target_norms)) {
-                if (in_array($eco_norm, $target_norms, true)) {
-                    $score += 70;
-                }
-                if (!empty(array_intersect($partner_norms, $target_norms))) {
-                    $score += 45;
+                if (!empty($target_norms)) {
+                    if (in_array($eco_norm, $target_norms, true)) {
+                        $score += 70;
+                    }
+                    if (!empty(array_intersect($partner_norms, $target_norms))) {
+                        $score += 45;
+                    }
                 }
             }
         } elseif ($context === 'destination') {
@@ -702,14 +710,16 @@ function funna_get_destination_map_pois($dest_post_id) {
             if ($src['poi_type'] === 'stay') {
                 $p_low  = get_post_meta($pid, 'points_cost_low', true);
                 $p_high = get_post_meta($pid, 'points_cost_high', true);
-                if (is_numeric($p_low) && (float) $p_low > 0) {
+                $l_slug = strtolower(trim((string) get_post_meta($pid, 'loyalty_program_slug', true)));
+                $c_low  = get_post_meta($pid, 'cash_rate_low', true);
+                if ($l_slug !== 'independent-cash' && $l_slug !== 'independent-luxury' && is_numeric($p_low) && (float) $p_low > 0) {
                     if (is_numeric($p_high) && (float) $p_high > (float) $p_low) {
                         $badge = funna_format_points_k($p_low) . '–' . funna_format_points_k($p_high) . ' pts';
                     } else {
                         $badge = funna_format_points_k($p_low) . ' pts';
                     }
                 } else {
-                    $badge = funna_format_slug(get_post_meta($pid, 'loyalty_program_slug', true)) ?: 'Points Stay';
+                    $badge = (is_numeric($c_low) && (float) $c_low > 0) ? 'From $' . number_format((float) $c_low) . '/nt' : 'Cash / Portal Stay';
                 }
             } elseif ($src['poi_type'] === 'dining') {
                 $price    = trim((string) get_post_meta($pid, 'price_tier', true));
@@ -869,8 +879,15 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                     $partners = get_post_meta($post_id, $post_type === 'flight_routes' ? 'best_points_to_use' : 'transfer_partners', true);
 
                     if ($post_type === 'accommodations') {
-                        $pts = get_post_meta($post_id, 'points_cost_low', true);
-                        $sub_label = is_numeric($pts) ? 'From ' . number_format((float) $pts) . ' Pts' : 'Points Stay';
+                        $pts    = get_post_meta($post_id, 'points_cost_low', true);
+                        $l_slug = strtolower(trim((string) get_post_meta($post_id, 'loyalty_program_slug', true)));
+                        $c_low  = get_post_meta($post_id, 'cash_rate_low', true);
+                        if ($l_slug !== 'independent-cash' && $l_slug !== 'independent-luxury' && is_numeric($pts) && (float) $pts > 0) {
+                            $sub_label = 'From ' . number_format((float) $pts) . ' Pts';
+                        } else {
+                            $sub_label = (is_numeric($c_low) && (float) $c_low > 0) ? 'From $' . number_format((float) $c_low) . '/nt' : 'Cash / Portal Stay';
+                            $partners  = array();
+                        }
                     } elseif ($post_type === 'flight_routes') {
                         $hrs = get_post_meta($post_id, 'flight_duration_hours', true);
                         $sub_label = !empty($hrs) ? $hrs . ' Hours' : 'Points Route';
@@ -1296,13 +1313,19 @@ function funna_get_nearby_places_for_activity($post_id, $limit = 3) {
                 $dist = funna_haversine_miles($alat, $alng, (float) $slat, (float) $slng);
             }
             $pts_low = get_post_meta($sid, 'points_cost_low', true);
-            $loyalty = funna_format_slug(get_post_meta($sid, 'loyalty_program_slug', true)) ?: 'Points Stay';
+            $l_slug  = strtolower(trim((string) get_post_meta($sid, 'loyalty_program_slug', true)));
+            $c_low   = get_post_meta($sid, 'cash_rate_low', true);
+            $is_ind  = ($l_slug === 'independent-cash' || $l_slug === 'independent-luxury' || !is_numeric($pts_low) || (float) $pts_low <= 0);
+            $loyalty = $is_ind ? 'Cash / Portal Stay' : (funna_format_slug($l_slug) ?: 'Points Stay');
+            $meta_lbl = !$is_ind
+                ? 'From ' . number_format((float) $pts_low) . ' pts/nt'
+                : ((is_numeric($c_low) && (float) $c_low > 0) ? 'From $' . number_format((float) $c_low) . '/nt' : 'Cash / Portal Stay');
             $scored_stays[] = array(
                 'id'       => $sid,
                 'title'    => trim(preg_replace('/\s*[:|–—].*$/u', '', html_entity_decode(wp_strip_all_tags(get_the_title($sid)), ENT_QUOTES, 'UTF-8'))),
                 'url'      => get_permalink($sid),
                 'image'    => funna_image_or_fallback(get_post_meta($sid, 'hero_image_url', true), $stay_fb),
-                'meta'     => is_numeric($pts_low) ? 'From ' . number_format((float) $pts_low) . ' pts/nt' : $loyalty,
+                'meta'     => $meta_lbl,
                 'badge'    => $loyalty,
                 'dist_num' => $dist !== null ? $dist : 999.0,
                 'distance' => funna_format_distance_miles($dist),
@@ -1995,14 +2018,16 @@ function funna_build_global_search_index() {
 
         if ( $silo === 'stay' ) {
             $pts_low = get_post_meta( $pid, 'points_cost_low', true );
-            $loyalty = (string) get_post_meta( $pid, 'loyalty_program_slug', true );
-            $loy_lbl = funna_format_slug( $loyalty );
+            $loyalty = strtolower( trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) ) );
+            $is_ind  = ( $loyalty === 'independent-cash' || $loyalty === 'independent-luxury' || ! is_numeric( $pts_low ) || (float) $pts_low <= 0 );
+            $loy_lbl = $is_ind ? 'Cash / Portal Stay' : funna_format_slug( $loyalty );
             $nbhd    = (string) get_post_meta( $pid, 'neighborhood_vibe', true );
-            $partners = get_post_meta( $pid, 'transfer_partners', true );
-            if ( is_numeric( $pts_low ) && (float) $pts_low > 0 ) {
+            $partners = $is_ind ? array() : get_post_meta( $pid, 'transfer_partners', true );
+            if ( ! $is_ind ) {
                 $badge = funna_format_points_k( $pts_low ) . ' pts/nt';
             } else {
-                $badge = $loy_lbl;
+                $c_low = get_post_meta( $pid, 'cash_rate_low', true );
+                $badge = ( is_numeric( $c_low ) && (float) $c_low > 0 ) ? 'From $' . number_format( (float) $c_low ) . '/nt' : 'Cash / Portal Stay';
             }
             $kw_parts[] = $loyalty;
             $kw_parts[] = $loy_lbl;

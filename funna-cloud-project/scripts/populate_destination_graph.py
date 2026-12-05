@@ -52,36 +52,18 @@ US_HUB_CITIES = {
     "BOS": "Boston",
 }
 
-LOYALTY_ECOSYSTEM_MAP = {
-    "world-of-hyatt": ["Chase Ultimate Rewards", "Bilt Rewards"],
-    "marriott-bonvoy": ["Chase Ultimate Rewards", "Amex Membership Rewards"],
-    "hilton-honors": ["Amex Membership Rewards"],
-    "ihg-one-rewards": ["Chase Ultimate Rewards", "Bilt Rewards"],
-    "independent-luxury": ["Amex Membership Rewards", "Chase Ultimate Rewards", "Capital One Miles"],
-}
+from audit_points_accuracy import CHAIN_TRANSFER_PARTNERS, classify_accommodation
 
-INDEPENDENT_LUXURY_BRANDS = (
-    "four seasons", "anantara", "mandarin oriental", "peninsula", "aman ",
-    "rosewood", "belmond", "raffles", "one&only", "shangri-la", "banyan tree",
-    "fairmont", "sofitel", "langham", "capella", "bulgari hotel", "cheval blanc",
-)
+LOYALTY_ECOSYSTEM_MAP = {
+    **CHAIN_TRANSFER_PARTNERS,
+    "independent-cash": [],
+}
 
 
 def resolve_loyalty_program(post_title: str, claimed_slug: str) -> str:
-    """Deterministically enforce real hotel-brand to loyalty-program alignment."""
-    t_low = (post_title or "").lower()
-    if any(b in t_low for b in INDEPENDENT_LUXURY_BRANDS):
-        return "independent-luxury"
-    if any(k in t_low for k in ("hyatt", "andaz", "alila", "thompson", "ventana", "miraval", "unbound collection")):
-        return "world-of-hyatt"
-    if any(k in t_low for k in ("marriott", "ritz-carlton", "ritz carlton", "st. regis", "st regis", "westin", "sheraton", "edition", "autograph", "courtyard", "ac hotel", "le meridien", "le méridien", "renaissance", "luxury collection")):
-        return "marriott-bonvoy"
-    if any(k in t_low for k in ("hilton", "waldorf", "conrad", "curio", "lxr", "canopy", "doubletree", "signia", "embassy suites")):
-        return "hilton-honors"
-    if any(k in t_low for k in ("intercontinental", "kimpton", "six senses", "regent", "hotel indigo", "crowne plaza", "holiday inn", "vignette")):
-        return "ihg-one-rewards"
-    slug = clean_kebab(claimed_slug or "independent-luxury")
-    return slug if slug in LOYALTY_ECOSYSTEM_MAP else "independent-luxury"
+    """Deterministically enforce real hotel-brand to loyalty-program alignment (chain-only allowlist)."""
+    slug, _ = classify_accommodation(post_title)
+    return slug
 
 ALLOWED_ECOSYSTEMS = {
     "Chase Ultimate Rewards",
@@ -1335,10 +1317,16 @@ def normalize_bundle(
             str(a.get("post_title") or short),
             str(a.get("loyalty_program_slug") or ""),
         )
-        partners = LOYALTY_ECOSYSTEM_MAP[loyalty]
+        partners = list(LOYALTY_ECOSYSTEM_MAP.get(loyalty) or [])
 
-        pts_low = max(5000, int(a.get("points_cost_low") or 25000))
-        pts_high = max(pts_low, int(a.get("points_cost_high") or pts_low))
+        if loyalty == "independent-cash":
+            pts_low = None
+            pts_high = None
+            waives_award = False
+        else:
+            pts_low = max(5000, int(a.get("points_cost_low") or 25000))
+            pts_high = max(pts_low, int(a.get("points_cost_high") or pts_low))
+            waives_award = bool(a.get("waives_resort_fees_on_award"))
         cash_low = max(120, int(a.get("cash_rate_low") or 350))
         cash_high = max(cash_low, int(a.get("cash_rate_high") or cash_low))
 
@@ -1357,7 +1345,7 @@ def normalize_bundle(
             "kids_club_available": bool(a.get("kids_club_available")),
             "distance_from_airport_mins": max(5, int(a.get("distance_from_airport_mins") or 30)),
             "resort_fee_cash": max(0, int(a.get("resort_fee_cash") or 0)),
-            "waives_resort_fees_on_award": bool(a.get("waives_resort_fees_on_award")),
+            "waives_resort_fees_on_award": waives_award,
             "on_property_dining": str(a.get("on_property_dining") or ""),
             "has_club_lounge": bool(a.get("has_club_lounge")),
             "has_connecting_rooms": bool(a.get("has_connecting_rooms")),
@@ -2358,8 +2346,14 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             continue
         ex_acc_ids.add(aid)
         loyalty = resolve_loyalty_program(str(a.get("post_title") or short), str(a.get("loyalty_program_slug") or ""))
-        pts_low = max(5000, int(a.get("points_cost_low") or 25000))
-        pts_high = max(pts_low, int(a.get("points_cost_high") or pts_low))
+        if loyalty == "independent-cash":
+            pts_low = None
+            pts_high = None
+            waives_award = False
+        else:
+            pts_low = max(5000, int(a.get("points_cost_low") or 25000))
+            pts_high = max(pts_low, int(a.get("points_cost_high") or pts_low))
+            waives_award = bool(a.get("waives_resort_fees_on_award"))
         cash_low = max(120, int(a.get("cash_rate_low") or 350))
         cash_high = max(cash_low, int(a.get("cash_rate_high") or cash_low))
         new_accs.append({
@@ -2367,13 +2361,13 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             "loyalty_program_slug": loyalty, "points_cost_low": pts_low, "points_cost_high": pts_high,
             "cash_rate_low": cash_low, "cash_rate_high": cash_high,
             "category_tier": str(a.get("category_tier") or "Luxury Tier"),
-            "transfer_partners": LOYALTY_ECOSYSTEM_MAP[loyalty],
+            "transfer_partners": list(LOYALTY_ECOSYSTEM_MAP.get(loyalty) or []),
             "max_room_occupancy": max(2, int(a.get("max_room_occupancy") or 3)),
             "elite_status_perks": str(a.get("elite_status_perks") or ""),
             "kids_club_available": bool(a.get("kids_club_available")),
             "distance_from_airport_mins": max(5, int(a.get("distance_from_airport_mins") or 30)),
             "resort_fee_cash": max(0, int(a.get("resort_fee_cash") or 0)),
-            "waives_resort_fees_on_award": bool(a.get("waives_resort_fees_on_award")) and loyalty != "independent-luxury",
+            "waives_resort_fees_on_award": waives_award,
             "on_property_dining": str(a.get("on_property_dining") or ""),
             "has_club_lounge": bool(a.get("has_club_lounge")),
             "has_connecting_rooms": bool(a.get("has_connecting_rooms")),
