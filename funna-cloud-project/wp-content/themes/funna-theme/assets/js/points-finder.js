@@ -82,7 +82,7 @@
             label: 'Amex Membership Rewards',
             loyaltySlugs: ['hilton-honors', 'marriott-bonvoy', 'choice-privileges'],
             partnerTokens: ['amex', 'american express', 'membership rewards'],
-            cardTokens: ['platinum', 'membership rewards', 'american express', 'hilton']
+            cardTokens: ['platinum', 'gold card', 'membership rewards', 'american express', 'hilton']
         },
         capital_one: {
             label: 'Capital One Miles',
@@ -370,8 +370,9 @@
 
     function cardPriorityTie(c) {
         var sid = String((c && c.sync_id) || '').toLowerCase();
-        if (sid.indexOf('sapphire_preferred') !== -1) return 8;
-        if (sid.indexOf('amex_platinum') !== -1) return 7;
+        if (sid.indexOf('sapphire_preferred') !== -1) return 9;
+        if (sid.indexOf('amex_platinum') !== -1) return 8;
+        if (sid.indexOf('amex_gold') !== -1) return 7;
         if (sid.indexOf('bilt_blue') !== -1) return 6;
         if (sid.indexOf('sapphire_reserve') !== -1) return 5;
         if (sid.indexOf('hilton_honors_aspire') !== -1) return 4;

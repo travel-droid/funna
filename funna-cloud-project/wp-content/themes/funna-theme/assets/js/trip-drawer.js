@@ -281,9 +281,11 @@
 
         // If user saved dining, activities, or cash stays without points stays, recommend a top dining/travel card
         if (totalPts <= 0) {
+            var hasDining = state.items.some(function (it) { return it && it.silo === 'dining'; });
             for (var f = 0; f < cards.length; f++) {
                 var fsid = String(cards[f].sync_id || '').toLowerCase();
-                if (fsid.indexOf('sapphire_preferred') !== -1) return cards[f];
+                if (hasDining && fsid.indexOf('amex_gold') !== -1) return cards[f];
+                if (!hasDining && fsid.indexOf('sapphire_preferred') !== -1) return cards[f];
             }
             return cards[0];
         }
@@ -315,6 +317,7 @@
             var hay = norm([c.name, c.issuer, c.ecosystem].concat(c.partners || []).join(' '));
             var sid = String(c.sync_id || '').toLowerCase();
             var isFreedom = sid.indexOf('freedom') !== -1 || cardIdentity.indexOf('freedom') !== -1;
+            var isDiningCard = sid.indexOf('amex_gold') !== -1 || cardIdentity.indexOf('gold card') !== -1;
             var score = 0;
 
             if (primaryRule) {
@@ -334,9 +337,9 @@
                     }
                 }
                 if (progNorm && partnerList.indexOf(progNorm) !== -1) {
-                    score += 95;
+                    score += isDiningCard ? 60 : 95;
                 }
-                if (!isFreedom) {
+                if (!isFreedom && !isDiningCard) {
                     for (var tt = 0; tt < primaryRule.transferTokens.length; tt++) {
                         if (cardIdentity.indexOf(primaryRule.transferTokens[tt]) !== -1) {
                             score += 35;

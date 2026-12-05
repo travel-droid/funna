@@ -84,7 +84,7 @@ function funna_scripts() {
 			'funna-points-finder',
 			get_template_directory_uri() . '/assets/js/points-finder.js',
 			array(),
-			'1.2.1',
+			'1.2.2',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -106,7 +106,7 @@ function funna_scripts() {
 			'funna-trip-drawer',
 			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
-			'1.1.0',
+			'1.1.1',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -336,9 +336,10 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         $best_for   = strtolower((string) get_post_meta($cid, 'best_for_tag', true));
         $perk       = strtolower((string) get_post_meta($cid, 'highlight_perk', true));
         $fee_num    = (int) get_post_meta($cid, 'annual_fee', true);
-        $c_partners = get_post_meta($cid, 'transfer_partners', true);
-        $c_dests    = get_post_meta($cid, 'associated_destination_slugs', true);
-        $is_freedom = (strpos($sync_id, 'freedom') !== false || strpos($card_name, 'freedom') !== false);
+        $c_partners     = get_post_meta($cid, 'transfer_partners', true);
+        $c_dests        = get_post_meta($cid, 'associated_destination_slugs', true);
+        $is_freedom     = (strpos($sync_id, 'freedom') !== false || strpos($card_name, 'freedom') !== false);
+        $is_dining_card = (strpos($sync_id, 'amex_gold') !== false || strpos($card_name, 'gold card') !== false);
 
         $partner_norms = array();
         if (is_array($c_partners)) {
@@ -364,18 +365,18 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
                     $score += 75;
                 }
             } else {
-                // Prioritize exact co-branded cards first, then direct 1:1/1:2 transfer cards, then paired UR companion cards
+                // Prioritize exact co-branded cards first, then travel transfer cards, then dining/companion transfer cards
                 if ($eco_norm === $loyalty_norm) {
                     $score += ($fee_num > 0) ? 210 : 195;
                 } elseif (in_array($loyalty_norm, $partner_norms, true)) {
-                    $score += 135;
+                    $score += $is_dining_card ? 75 : 135;
                 } elseif (!empty($target_norms)) {
                     if (!$is_freedom && in_array($eco_norm, $target_norms, true)) {
-                        $score += 110;
+                        $score += $is_dining_card ? 70 : 110;
                     } elseif ($is_freedom && in_array('chase ultimate rewards', $target_norms, true)) {
                         $score += 70;
                     } elseif (!empty(array_intersect($partner_norms, $target_norms))) {
-                        $score += 65;
+                        $score += $is_dining_card ? 35 : 65;
                     }
                 }
             }
@@ -392,7 +393,9 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
                 }
             }
         } elseif ($context === 'dining') {
-            if (strpos($card_name, 'sapphire preferred') !== false) {
+            if ($is_dining_card) {
+                $score += 150;
+            } elseif (strpos($card_name, 'sapphire preferred') !== false) {
                 $score += 135;
             } elseif (strpos($card_name, 'sapphire reserve') !== false) {
                 $score += 130;
@@ -416,6 +419,8 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
                 $score += 105;
             } elseif (strpos($card_name, 'freedom unlimited') !== false) {
                 $score += 100;
+            } elseif ($is_dining_card) {
+                $score += 85;
             } elseif (strpos($best_for . ' ' . $perk, 'travel') !== false || strpos($best_for . ' ' . $perk, 'lounge') !== false) {
                 $score += 75;
             }
@@ -424,10 +429,12 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         // Flagship tie-breaker among live referral cards
         $tie = 0;
         if (strpos($sync_id, 'sapphire_preferred') !== false) {
-            $tie = 8;
+            $tie = 9;
         } elseif (strpos($sync_id, 'sapphire_reserve') !== false) {
-            $tie = 7;
+            $tie = 8;
         } elseif (strpos($sync_id, 'amex_platinum') !== false) {
+            $tie = 7;
+        } elseif (strpos($sync_id, 'amex_gold') !== false) {
             $tie = 6;
         } elseif (strpos($sync_id, 'bilt_blue') !== false) {
             $tie = 5;

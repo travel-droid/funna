@@ -23,11 +23,12 @@
         'card_chase_sapphire_preferred' => 1,
         'card_chase_sapphire_reserve'   => 2,
         'card_amex_platinum'            => 3,
-        'card_bilt_blue'                => 4,
-        'card_hilton_honors_aspire'     => 5,
-        'card_hilton_honors_amex'       => 6,
-        'card_chase_freedom_unlimited'  => 7,
-        'card_chase_freedom_flex'       => 8,
+        'card_amex_gold'                => 4,
+        'card_bilt_blue'                => 5,
+        'card_hilton_honors_aspire'     => 6,
+        'card_hilton_honors_amex'       => 7,
+        'card_chase_freedom_unlimited'  => 8,
+        'card_chase_freedom_flex'       => 9,
     );
 
     $active_cards = array();
