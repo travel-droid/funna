@@ -500,25 +500,142 @@ function funna_clean_partner_display($label) {
     return $trimmed;
 }
 
+function funna_get_airport_display_meta($iata) {
+    $code = strtoupper(trim((string) $iata));
+    static $directory = array(
+        // US & Canada Gateways
+        'ATL' => array('city' => 'Atlanta',           'airport' => 'Hartsfield-Jackson Int\'l'),
+        'AUS' => array('city' => 'Austin',            'airport' => 'Austin-Bergstrom Int\'l'),
+        'AVL' => array('city' => 'Asheville',         'airport' => 'Asheville Regional'),
+        'BOS' => array('city' => 'Boston',            'airport' => 'Logan Int\'l'),
+        'BUR' => array('city' => 'Burbank',           'airport' => 'Hollywood Burbank'),
+        'BWI' => array('city' => 'Baltimore / D.C.',  'airport' => 'Baltimore/Washington Int\'l'),
+        'CHA' => array('city' => 'Chattanooga',       'airport' => 'Chattanooga Metropolitan'),
+        'DAL' => array('city' => 'Dallas',            'airport' => 'Dallas Love Field'),
+        'DCA' => array('city' => 'Washington, D.C.',  'airport' => 'Reagan National'),
+        'DEN' => array('city' => 'Denver',            'airport' => 'Denver Int\'l'),
+        'DFW' => array('city' => 'Dallas-Fort Worth', 'airport' => 'DFW Int\'l'),
+        'EWR' => array('city' => 'Newark / NYC',      'airport' => 'Newark Liberty Int\'l'),
+        'FLL' => array('city' => 'Fort Lauderdale',   'airport' => 'Fort Lauderdale-Hollywood'),
+        'HNL' => array('city' => 'Honolulu, Oahu',    'airport' => 'Daniel K. Inouye Int\'l'),
+        'HOU' => array('city' => 'Houston',           'airport' => 'William P. Hobby'),
+        'IAD' => array('city' => 'Washington, D.C.',  'airport' => 'Washington Dulles Int\'l'),
+        'IAH' => array('city' => 'Houston',           'airport' => 'George Bush Intercontinental'),
+        'JFK' => array('city' => 'New York City',     'airport' => 'John F. Kennedy Int\'l'),
+        'LAX' => array('city' => 'Los Angeles',       'airport' => 'Los Angeles Int\'l'),
+        'LGA' => array('city' => 'New York City',     'airport' => 'LaGuardia'),
+        'LGB' => array('city' => 'Long Beach',        'airport' => 'Long Beach Airport'),
+        'LIH' => array('city' => 'Kauai (Lihue)',     'airport' => 'Lihue Airport'),
+        'MCO' => array('city' => 'Orlando',           'airport' => 'Orlando Int\'l'),
+        'MDW' => array('city' => 'Chicago',           'airport' => 'Chicago Midway'),
+        'MIA' => array('city' => 'Miami',             'airport' => 'Miami Int\'l'),
+        'MRY' => array('city' => 'Monterey / Carmel', 'airport' => 'Monterey Regional'),
+        'OAK' => array('city' => 'Oakland / Bay Area','airport' => 'Oakland Int\'l'),
+        'OGG' => array('city' => 'Maui (Kahului)',    'airport' => 'Kahului Airport'),
+        'ORD' => array('city' => 'Chicago',           'airport' => 'O\'Hare Int\'l'),
+        'SEA' => array('city' => 'Seattle',           'airport' => 'Seattle-Tacoma Int\'l'),
+        'SFB' => array('city' => 'Orlando Sanford',   'airport' => 'Orlando Sanford Int\'l'),
+        'SFO' => array('city' => 'San Francisco',     'airport' => 'San Francisco Int\'l'),
+        'SJC' => array('city' => 'San Jose',          'airport' => 'Mineta San Jose Int\'l'),
+        'SNA' => array('city' => 'Orange County',     'airport' => 'John Wayne Airport'),
+        'TYS' => array('city' => 'Knoxville / Smokies','airport' => 'McGhee Tyson Airport'),
+        'YTZ' => array('city' => 'Toronto Downtown',  'airport' => 'Billy Bishop City Airport'),
+        'YVR' => array('city' => 'Vancouver',         'airport' => 'Vancouver Int\'l'),
+        'YYZ' => array('city' => 'Toronto',           'airport' => 'Toronto Pearson Int\'l'),
+        // Latin America & Caribbean
+        'CUN' => array('city' => 'Cancun',            'airport' => 'Cancún Int\'l'),
+        'MEX' => array('city' => 'Mexico City',       'airport' => 'Benito Juárez Int\'l'),
+        'NLU' => array('city' => 'Mexico City North', 'airport' => 'Felipe Ángeles Int\'l'),
+        'SJD' => array('city' => 'Los Cabos',         'airport' => 'Los Cabos Int\'l'),
+        // Europe
+        'AMS' => array('city' => 'Amsterdam',         'airport' => 'Amsterdam Schiphol'),
+        'BCN' => array('city' => 'Barcelona',         'airport' => 'Josep Tarradellas El Prat'),
+        'CDG' => array('city' => 'Paris',             'airport' => 'Charles de Gaulle'),
+        'CIA' => array('city' => 'Rome',              'airport' => 'Rome Ciampino'),
+        'EDI' => array('city' => 'Edinburgh',         'airport' => 'Edinburgh Airport'),
+        'FCO' => array('city' => 'Rome',              'airport' => 'Leonardo da Vinci–Fiumicino'),
+        'GRO' => array('city' => 'Girona / Costa Brava','airport' => 'Girona-Costa Brava'),
+        'LCY' => array('city' => 'London Central',    'airport' => 'London City Airport'),
+        'LGW' => array('city' => 'London',            'airport' => 'London Gatwick'),
+        'LHR' => array('city' => 'London',            'airport' => 'London Heathrow'),
+        'LIS' => array('city' => 'Lisbon',            'airport' => 'Humberto Delgado Airport'),
+        'ORY' => array('city' => 'Paris',             'airport' => 'Paris Orly'),
+        'VIE' => array('city' => 'Vienna',            'airport' => 'Vienna Int\'l'),
+        // Asia, Middle East & Indian Ocean
+        'BKK' => array('city' => 'Bangkok',           'airport' => 'Suvarnabhumi Int\'l'),
+        'DMK' => array('city' => 'Bangkok',           'airport' => 'Don Mueang Int\'l'),
+        'DWC' => array('city' => 'Dubai South',       'airport' => 'Al Maktoum Int\'l'),
+        'DXB' => array('city' => 'Dubai',             'airport' => 'Dubai Int\'l'),
+        'GMP' => array('city' => 'Seoul Central',     'airport' => 'Gimpo Int\'l'),
+        'HKG' => array('city' => 'Hong Kong',         'airport' => 'Hong Kong Int\'l'),
+        'HND' => array('city' => 'Tokyo',             'airport' => 'Tokyo Haneda'),
+        'ICN' => array('city' => 'Seoul',             'airport' => 'Incheon Int\'l'),
+        'ITM' => array('city' => 'Osaka / Kyoto',     'airport' => 'Osaka Itami'),
+        'KIX' => array('city' => 'Osaka / Kyoto',     'airport' => 'Kansai Int\'l'),
+        'MLE' => array('city' => 'Malé, Maldives',    'airport' => 'Velana Int\'l'),
+        'NRT' => array('city' => 'Tokyo',             'airport' => 'Tokyo Narita'),
+        'PVG' => array('city' => 'Shanghai',          'airport' => 'Shanghai Pudong Int\'l'),
+        'SHA' => array('city' => 'Shanghai Central',  'airport' => 'Shanghai Hongqiao'),
+        'SIN' => array('city' => 'Singapore',         'airport' => 'Singapore Changi'),
+        // South Pacific
+        'BOB' => array('city' => 'Bora Bora',         'airport' => 'Motu Mute (via PPT)'),
+        'PPT' => array('city' => 'Papeete, Tahiti',   'airport' => 'Faaʻa Int\'l Gateway'),
+        'SYD' => array('city' => 'Sydney',            'airport' => 'Kingsford Smith Int\'l'),
+    );
+    if (isset($directory[$code])) {
+        return array(
+            'code'    => $code,
+            'city'    => $directory[$code]['city'],
+            'airport' => $directory[$code]['airport'],
+        );
+    }
+    return array(
+        'code'    => $code,
+        'city'    => $code,
+        'airport' => 'Airport',
+    );
+}
+
 function funna_get_destination_routes_data($dest_id, $dest_title = '') {
     $closest_raw = get_post_meta($dest_id, 'closest_airports', true);
     $airport_codes = array();
     if (is_array($closest_raw)) {
         foreach ($closest_raw as $code) {
-            $clean = strtoupper(trim((string) $code));
-            if (preg_match('/^[A-Z]{3}$/', $clean) && !in_array($clean, $airport_codes, true)) {
-                $airport_codes[] = $clean;
+            // Extract 3-letter IATA code cleanly even if formatted with annotations
+            $raw_str = strtoupper(trim((string) $code));
+            if (preg_match('/\b([A-Z]{3})\b/', $raw_str, $m)) {
+                $clean = $m[1];
+                if (!in_array($clean, $airport_codes, true)) {
+                    $airport_codes[] = $clean;
+                }
             }
         }
+    }
+    // Put PPT ahead of BOB on Bora Bora so international searches work out of the box
+    if (in_array('BOB', $airport_codes, true) && in_array('PPT', $airport_codes, true) && $airport_codes[0] === 'BOB') {
+        $airport_codes = array_values(array_unique(array_merge(array('PPT', 'BOB'), $airport_codes)));
+    }
+
+    $airport_details = array();
+    foreach ($airport_codes as $ac) {
+        $airport_details[] = funna_get_airport_display_meta($ac);
+    }
+
+    $dest_clean_name = trim((string) get_post_meta($dest_id, 'destination_name', true));
+    if ($dest_clean_name === '') {
+        $stripped = trim(preg_replace('/[:|–—].*$/u', '', (string) $dest_title));
+        $stripped = trim(preg_replace('/^(the\s+ultimate\s+guide\s+to\s+)/iu', '', $stripped));
+        $stripped = trim(preg_replace('/\s+on\s+points$/iu', '', $stripped));
+        $dest_clean_name = $stripped !== '' ? $stripped : (string) $dest_title;
     }
 
     $location_slug = strtolower(trim((string) get_post_meta($dest_id, 'location_slug', true)));
     $slug_parts    = array_values(array_filter(explode('-', $location_slug), function($w) {
-        return strlen($w) >= 4 && !in_array($w, array('france', 'japan', 'mexico', 'hawaii', 'california'), true);
+        return strlen($w) >= 4 && !in_array($w, array('france', 'japan', 'mexico', 'hawaii', 'california', 'united', 'states', 'china', 'italy', 'canada', 'texas'), true);
     }));
-    $title_primary = strtolower(trim(preg_replace('/[:\-–].*$/u', '', (string) $dest_title)));
+    $title_primary = strtolower($dest_clean_name);
 
-    // Build airline lookup keyed by bq_sync_id
+    // Build airline lookup keyed by bq_sync_id AND airline_code
     $airlines_map = array();
     $airlines_q   = new WP_Query(array(
         'post_type'      => 'airlines',
@@ -530,9 +647,7 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
         foreach ($airlines_q->posts as $air_post) {
             $aid     = $air_post->ID;
             $sync_id = trim((string) get_post_meta($aid, 'bq_sync_id', true));
-            if ($sync_id === '') {
-                continue;
-            }
+            $acode   = strtoupper(trim((string) get_post_meta($aid, 'airline_code', true)));
             $raw_partners = get_post_meta($aid, 'transfer_partners', true);
             $clean_list   = array();
             if (is_array($raw_partners)) {
@@ -543,24 +658,49 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
                     }
                 }
             }
-            $airlines_map[$sync_id] = array(
+            $entry = array(
                 'airline_name'      => get_post_meta($aid, 'airline_name', true) ?: get_the_title($aid),
-                'airline_code'      => strtoupper(trim((string) get_post_meta($aid, 'airline_code', true))),
+                'airline_code'      => $acode,
                 'program_name'      => (string) get_post_meta($aid, 'points_program_name', true),
                 'alliance'          => (string) get_post_meta($aid, 'alliance', true),
                 'transfer_partners' => $clean_list,
             );
+            if ($sync_id !== '') {
+                $airlines_map[$sync_id] = $entry;
+            }
+            if ($acode !== '') {
+                $airlines_map[$acode] = $entry;
+            }
         }
+    }
+
+    // Targeted meta_query + 250 limit so routes are NEVER truncated across 39+ destinations
+    $meta_clauses = array('relation' => 'OR');
+    if (!empty($airport_codes)) {
+        $meta_clauses[] = array(
+            'key'     => 'destination_airport_code',
+            'value'   => $airport_codes,
+            'compare' => 'IN',
+        );
+    }
+    if ($dest_clean_name !== '') {
+        $meta_clauses[] = array(
+            'key'     => 'destination_city_name',
+            'value'   => $dest_clean_name,
+            'compare' => 'LIKE',
+        );
     }
 
     $routes_q = new WP_Query(array(
         'post_type'      => 'flight_routes',
-        'posts_per_page' => 100,
+        'posts_per_page' => 250,
         'post_status'    => 'publish',
         'no_found_rows'  => true,
+        'meta_query'     => count($meta_clauses) > 1 ? $meta_clauses : array(),
     ));
 
     $matched = array();
+    $seen_route_keys = array();
     if ($routes_q->have_posts()) {
         foreach ($routes_q->posts as $r_post) {
             $rid       = $r_post->ID;
@@ -586,7 +726,14 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
                 continue;
             }
 
-            $air_sync = trim((string) get_post_meta($rid, 'airline_sync_id', true));
+            $orig_code = strtoupper(trim((string) get_post_meta($rid, 'origin_airport_code', true)));
+            $air_sync  = trim((string) get_post_meta($rid, 'airline_sync_id', true));
+            $dedupe_k  = $orig_code . '|' . $dest_code . '|' . $air_sync;
+            if (isset($seen_route_keys[$dedupe_k])) {
+                continue;
+            }
+            $seen_route_keys[$dedupe_k] = true;
+
             $air_info = isset($airlines_map[$air_sync]) ? $airlines_map[$air_sync] : array(
                 'airline_name'      => 'Partner Airline',
                 'airline_code'      => '',
@@ -595,7 +742,7 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
                 'transfer_partners' => array(),
             );
 
-            $partners = $air_info['transfer_partners'];
+            $partners  = $air_info['transfer_partners'];
             $route_pts = get_post_meta($rid, 'best_points_to_use', true);
             if (is_array($route_pts)) {
                 foreach ($route_pts as $rp) {
@@ -606,17 +753,26 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
                 }
             }
 
+            $orig_meta = funna_get_airport_display_meta($orig_code);
+            $dest_meta = funna_get_airport_display_meta($dest_code);
+            $raw_orig_city = trim((string) get_post_meta($rid, 'origin_city_name', true));
+            $season = trim((string) get_post_meta($rid, 'seasonality', true));
+
             $matched[] = array(
                 'route_id'          => (string) get_post_meta($rid, 'route_id', true),
                 'airline_name'      => (string) $air_info['airline_name'],
                 'airline_code'      => (string) $air_info['airline_code'],
                 'program_name'      => (string) $air_info['program_name'],
-                'origin_code'       => strtoupper(trim((string) get_post_meta($rid, 'origin_airport_code', true))),
-                'origin_city'       => trim((string) get_post_meta($rid, 'origin_city_name', true)),
+                'alliance'          => (string) $air_info['alliance'],
+                'origin_code'       => $orig_code,
+                'origin_city'       => $raw_orig_city !== '' ? $raw_orig_city : $orig_meta['city'],
+                'origin_airport'    => $orig_meta['airport'],
                 'dest_code'         => $dest_code,
-                'dest_city'         => $dest_city,
+                'dest_city'         => $dest_meta['city'] !== $dest_code ? $dest_meta['city'] : ($dest_city ?: $dest_clean_name),
+                'dest_airport'      => $dest_meta['airport'],
                 'duration_hours'    => (string) get_post_meta($rid, 'flight_duration_hours', true),
                 'is_direct'         => funna_meta_bool($rid, 'is_direct_flight'),
+                'seasonality'       => $season !== '' ? $season : 'Year-Round',
                 'sweet_spot_notes'  => (string) get_post_meta($rid, 'award_sweet_spot_notes', true),
                 'transfer_partners' => array_values($partners),
                 'permalink'         => get_permalink($rid),
@@ -624,10 +780,31 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
         }
     }
 
+    // Sort: Nonstop routes first (with primary gateway preferred), then shortest flight duration
+    $primary_gw = !empty($airport_codes) ? $airport_codes[0] : '';
+    usort($matched, function ($a, $b) use ($primary_gw) {
+        if ($a['is_direct'] !== $b['is_direct']) {
+            return $a['is_direct'] ? -1 : 1;
+        }
+        $a_pri = ($a['dest_code'] === $primary_gw) ? 0 : 1;
+        $b_pri = ($b['dest_code'] === $primary_gw) ? 0 : 1;
+        if ($a_pri !== $b_pri) {
+            return $a_pri - $b_pri;
+        }
+        $da = is_numeric($a['duration_hours']) ? (float) $a['duration_hours'] : 99.0;
+        $db = is_numeric($b['duration_hours']) ? (float) $b['duration_hours'] : 99.0;
+        if ($da != $db) {
+            return $da <=> $db;
+        }
+        return strcmp($a['origin_code'], $b['origin_code']);
+    });
+
     return array(
-        'primary_iata'  => !empty($airport_codes) ? $airport_codes[0] : '',
-        'airport_codes' => $airport_codes,
-        'routes'        => $matched,
+        'primary_iata'    => $primary_gw,
+        'airport_codes'   => $airport_codes,
+        'airport_details' => $airport_details,
+        'dest_clean_name' => $dest_clean_name,
+        'routes'          => $matched,
     );
 }
 
@@ -1993,6 +2170,7 @@ function funna_flush_search_index_cache( $post_id ) {
     }
     if ( in_array( $pt, array( 'accommodations', 'flight_routes', 'credit_cards', 'airlines' ), true ) ) {
         delete_transient( 'funna_pf_dataset_v2' );
+        delete_transient( 'funna_pf_dataset_v3' );
     }
     if ( $pt === 'credit_cards' ) {
         delete_transient( 'funna_trip_cards_v1' );
@@ -2218,7 +2396,7 @@ function funna_points_finder_body_class( $classes ) {
 add_filter( 'body_class', 'funna_points_finder_body_class' );
 
 function funna_get_points_finder_dataset() {
-    $cache_key = 'funna_pf_dataset_v2';
+    $cache_key = 'funna_pf_dataset_v3';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['stays'], $cached['routes'], $cached['cards'] ) ) {
         return $cached;
@@ -2329,7 +2507,7 @@ function funna_get_points_finder_dataset() {
     $routes_q = new WP_Query( array(
         'post_type'      => 'flight_routes',
         'post_status'    => 'publish',
-        'posts_per_page' => 200,
+        'posts_per_page' => 450,
         'no_found_rows'  => true,
     ) );
     foreach ( $routes_q->posts as $rp ) {

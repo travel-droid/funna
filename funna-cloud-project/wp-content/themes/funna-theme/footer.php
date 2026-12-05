@@ -774,8 +774,8 @@
         let cabin = 'economy';
         let directOnly = false;
 
-        const HUB_ACTIVE = 'px-2.5 py-1 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-red text-white border-funna-red shadow-sm';
-        const HUB_INACTIVE = 'px-2.5 py-1 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+        const HUB_ACTIVE = 'px-3 py-1.5 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-red text-white border-funna-red shadow-sm inline-flex items-center gap-1';
+        const HUB_INACTIVE = 'px-3 py-1.5 text-[11px] font-black rounded-full border transition-all cursor-pointer shrink-0 bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal inline-flex items-center gap-1';
 
         function escapeHtml(str) {
             return String(str || '')
@@ -795,8 +795,9 @@
             });
         }
 
-        function buildGoogleFlightsUrl(originVal) {
-            const destTarget = /^[A-Z]{3}$/.test(primaryDestCode) ? primaryDestCode : destFallback;
+        function buildGoogleFlightsUrl(originVal, destOverride) {
+            const codeCandidate = (destOverride || primaryDestCode || '').trim().toUpperCase();
+            const destTarget = /^[A-Z]{3}$/.test(codeCandidate) ? codeCandidate : destFallback;
             let q = originVal ? `Flights from ${originVal} to ${destTarget}` : `Flights to ${destTarget}`;
             const dep = departInput && departInput.value ? departInput.value.trim() : '';
             const ret = returnInput && returnInput.value ? returnInput.value.trim() : '';
@@ -805,6 +806,16 @@
             if (directOnly) q += ' nonstop';
             if (cabin === 'business') q += ' business class';
             return `https://www.google.com/travel/flights?q=${encodeURIComponent(q)}&hl=en&gl=us&curr=USD`;
+        }
+
+        function shortPartnerLabel(name) {
+            const low = String(name || '').toLowerCase();
+            if (low.includes('chase')) return 'Chase UR';
+            if (low.includes('amex') || low.includes('american express')) return 'Amex MR';
+            if (low.includes('capital one')) return 'Capital One';
+            if (low.includes('citi')) return 'Citi ThankYou';
+            if (low.includes('bilt')) return 'Bilt Rewards';
+            return name;
         }
 
         function renderFlyWidget() {
@@ -840,31 +851,87 @@
                 resultsEl.innerHTML = matched.map((r) => {
                     const partners = Array.isArray(r.transfer_partners) ? r.transfer_partners : [];
                     const partnerHtml = partners.length > 0
-                        ? `<div class="flex flex-wrap gap-1.5 mt-2.5">${partners.map((p) => `<span class="text-[10px] font-black bg-white text-funna-navy px-2.5 py-0.5 rounded-full border border-funna-teal/25 shadow-xs">${escapeHtml(p)}</span>`).join('')}</div>`
+                        ? `<div class="flex flex-wrap items-center gap-1.5 mt-3">
+                            <span class="text-[9px] font-black uppercase tracking-wider text-funna-navy/50 mr-0.5">Transfer 1:1:</span>
+                            ${partners.map((p) => `<span class="text-[10px] font-black bg-funna-cream text-funna-navy px-2.5 py-0.5 rounded-full border border-funna-navy/10">${escapeHtml(shortPartnerLabel(p))}</span>`).join('')}
+                           </div>`
                         : '';
                     const stopBadge = r.is_direct
-                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-funna-teal/15 text-funna-navy border border-funna-teal/30">Nonstop</span>'
-                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gray-100 text-gray-600 border border-gray-200">Connecting</span>';
-                    const durHtml = r.duration_hours ? `<span class="text-[11px] font-bold text-gray-400">${escapeHtml(r.duration_hours)} hrs</span>` : '';
-                    const airlineTitle = r.airline_code ? `${r.airline_name} (${r.airline_code})` : r.airline_name;
-                    const programText = r.program_name ? ` \u2022 ${r.program_name}` : '';
-                    const linkHtml = r.permalink
-                        ? `<a href="${escapeHtml(r.permalink)}" class="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-funna-red hover:text-funna-navy mt-2.5 transition-colors">Route Sweet Spot &rarr;</a>`
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-funna-teal/15 text-funna-navy border border-funna-teal/35">Nonstop</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-200">1-Stop</span>';
+                    const durNum = parseFloat(r.duration_hours || '');
+                    const durHtml = !Number.isNaN(durNum) && durNum > 0
+                        ? `<span class="text-[11px] font-extrabold text-funna-navy/60">${escapeHtml(String(durNum).replace(/\.0$/, ''))}h</span>`
                         : '';
+                    const origCode = (r.origin_code || '').toUpperCase();
+                    const destCode = (r.dest_code || '').toUpperCase();
+                    const origCity = (r.origin_city || origCode).replace(/\s*\/.*$/, '');
+                    const destCity = (r.dest_city || destCode).replace(/\s*\(.*$/, '');
+                    const airCodeBadge = r.airline_code
+                        ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-funna-navy text-white font-mono text-[10px] font-black shrink-0">${escapeHtml(r.airline_code)}</span>`
+                        : '';
+                    const programText = r.program_name ? ` <span class="text-funna-navy/45">&bull;</span> <span class="text-funna-teal">${escapeHtml(r.program_name)}</span>` : '';
+                    const allianceVal = (r.alliance || '').trim();
+                    const allianceHtml = (allianceVal && allianceVal !== 'None' && allianceVal !== 'Non-Alliance')
+                        ? `<span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-funna-navy/5 text-funna-navy/70 border border-funna-navy/10">${escapeHtml(allianceVal)}</span>`
+                        : '';
+                    const seasonVal = (r.seasonality || '').trim();
+                    const seasonHtml = (seasonVal && seasonVal.toLowerCase() !== 'year-round')
+                        ? `<span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(seasonVal)}</span>`
+                        : '';
+                    const routeGfUrl = buildGoogleFlightsUrl(origCode, destCode);
+                    const guideLinkHtml = r.permalink
+                        ? `<a href="${escapeHtml(r.permalink)}" class="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-funna-navy hover:text-funna-teal transition-colors">Route Guide &rarr;</a>`
+                        : '<span></span>';
 
                     return `
-                        <div class="bg-funna-cream/60 rounded-xl border border-funna-navy/10 p-4 flex flex-col justify-between">
+                        <article class="bg-white rounded-2xl border border-funna-navy/10 hover:border-funna-teal/50 hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between">
                             <div>
-                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                                    <span class="text-sm font-black text-funna-navy font-heading">${escapeHtml(r.origin_code)} &rarr; ${escapeHtml(r.dest_code)}</span>
-                                    <div class="flex items-center gap-2">${durHtml}${stopBadge}</div>
+                                <!-- Boarding-Pass Route Header -->
+                                <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-gray-100">
+                                    <div class="min-w-0">
+                                        <span class="inline-block font-mono text-sm sm:text-base font-black tracking-wider px-2 py-0.5 rounded-lg bg-funna-navy text-white">${escapeHtml(origCode)}</span>
+                                        <span class="block text-[11px] font-bold text-gray-500 truncate mt-1">${escapeHtml(origCity)}</span>
+                                    </div>
+
+                                    <div class="flex-1 flex flex-col items-center px-2 min-w-[95px]">
+                                        <div class="flex items-center gap-1.5 mb-1">${stopBadge}${durHtml}</div>
+                                        <div class="w-full flex items-center gap-1 text-funna-teal">
+                                            <span class="h-px flex-1 bg-funna-navy/15"></span>
+                                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+                                            <span class="h-px flex-1 bg-funna-navy/15"></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="min-w-0 text-right">
+                                        <span class="inline-block font-mono text-sm sm:text-base font-black tracking-wider px-2 py-0.5 rounded-lg bg-funna-teal/20 text-funna-navy border border-funna-teal/40">${escapeHtml(destCode)}</span>
+                                        <span class="block text-[11px] font-bold text-gray-500 truncate mt-1">${escapeHtml(destCity)}</span>
+                                    </div>
                                 </div>
-                                <p class="text-xs font-black text-funna-teal uppercase tracking-wider mb-1.5">${escapeHtml(airlineTitle + programText)}</p>
+
+                                <!-- Airline & Program Strip -->
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        ${airCodeBadge}
+                                        <p class="text-xs font-black text-funna-navy truncate">${escapeHtml(r.airline_name)}${programText}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">${allianceHtml}${seasonHtml}</div>
+                                </div>
+
                                 ${r.sweet_spot_notes ? `<p class="text-xs text-gray-600 leading-relaxed">${escapeHtml(r.sweet_spot_notes)}</p>` : ''}
                                 ${partnerHtml}
                             </div>
-                            ${linkHtml}
-                        </div>
+
+                            <div class="flex items-center justify-between gap-3 mt-3.5 pt-3 border-t border-gray-100">
+                                ${guideLinkHtml}
+                                <a href="${escapeHtml(routeGfUrl)}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-funna-cream hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider transition-colors whitespace-nowrap">
+                                    Live Fares (${escapeHtml(origCode)} &rarr; ${escapeHtml(destCode)}) &nearr;
+                                </a>
+                            </div>
+                        </article>
                     `;
                 }).join('');
             } else {
@@ -875,19 +942,20 @@
                         .filter(Boolean)
                 ));
                 const originChipsHtml = availableOrigins.length > 0
-                    ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Synced award gateways:</span>
-                        ${availableOrigins.map((code) => `<button type="button" data-fly-origin-jump="${escapeHtml(code)}" class="px-2.5 py-0.5 text-[11px] font-black rounded-full bg-white text-funna-navy border border-funna-teal/35 hover:bg-funna-red hover:text-white hover:border-funna-red transition-colors cursor-pointer">${escapeHtml(code)}</button>`).join('')}
+                    ? `<div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-funna-navy/60">Curated gateways for ${escapeHtml(destShort)}:</span>
+                        <button type="button" data-fly-origin-jump="" class="px-2.5 py-0.5 text-[11px] font-black rounded-full bg-funna-navy text-white cursor-pointer">Show All (${routes.length})</button>
+                        ${availableOrigins.map((code) => `<button type="button" data-fly-origin-jump="${escapeHtml(code)}" class="px-2.5 py-0.5 font-mono text-[11px] font-black rounded-full bg-white text-funna-navy border border-funna-teal/35 hover:bg-funna-red hover:text-white hover:border-funna-red transition-colors cursor-pointer">${escapeHtml(code)}</button>`).join('')}
                        </div>`
                     : '';
                 const originNote = origin
-                    ? `No curated points route is synced directly from <strong>${escapeHtml(origin)}</strong>${directOnly ? ' (with Direct Flights Only enabled)' : ''} yet.`
+                    ? `No pre-curated points sweet spot is listed directly out of <strong class="font-mono">${escapeHtml(origin)}</strong>${directOnly ? ' with Nonstop Only active' : ''}.`
                     : `No curated points routes match the current filter.`;
 
                 resultsEl.innerHTML = `
-                    <div class="col-span-full bg-funna-cream/60 rounded-xl border border-funna-navy/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="col-span-full bg-funna-cream/60 rounded-xl border border-funna-navy/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="text-xs text-gray-600 leading-relaxed">
-                            <p class="text-funna-navy font-semibold">${originNote} Use the <strong>Google Flights</strong> button to check live cash &amp; alliance schedules from ${escapeHtml(origin || 'your airport')}.</p>
+                            <p class="text-funna-navy font-semibold">${originNote} Click <strong>Google Flights (${escapeHtml(origin ? origin + ' \u2192 ' + displayDest : 'To ' + displayDest)})</strong> above to check live schedules from your home airport, or pick a gateway below:</p>
                             ${originChipsHtml}
                         </div>
                     </div>
@@ -897,6 +965,13 @@
                     jumpBtn.addEventListener('click', () => {
                         if (originInput) {
                             originInput.value = jumpBtn.dataset.flyOriginJump || '';
+                            if (directOnly && !jumpBtn.dataset.flyOriginJump) {
+                                directOnly = false;
+                                if (directBtn) {
+                                    directBtn.setAttribute('aria-pressed', 'false');
+                                    directBtn.className = 'px-3 py-1.5 text-[11px] font-black rounded-full border transition-all cursor-pointer inline-flex items-center gap-1.5 bg-white text-funna-navy border-funna-navy/15 hover:border-funna-teal hover:text-funna-teal';
+                                }
+                            }
                             renderFlyWidget();
                         }
                     });

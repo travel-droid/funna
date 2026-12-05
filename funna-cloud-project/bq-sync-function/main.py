@@ -145,6 +145,7 @@ def build_seo_slug(data: dict, post_type: str, bq_id: str) -> str:
         orig = slugify_term(data.get("origin_airport_code") or "")
         dest = slugify_term(data.get("destination_airport_code") or "")
         air_id = re.sub(r"^airline_", "", str(data.get("airline_sync_id") or "")).strip()
+        air_id = re.sub(r"_\d+$", "", air_id).strip()
         air = slugify_term(air_id)
         if orig and dest:
             return f"{orig}-to-{dest}-{air}" if air else f"{orig}-to-{dest}"
@@ -354,8 +355,16 @@ def sync_row_to_wp(
         data.get("post_title")
         or data.get("card_name")
         or data.get("airline_name")
-        or bq_id.replace('_', ' ').title()
     )
+    if post_type == "flight_routes" and not post_title:
+        orig_code = str(data.get("origin_airport_code") or "").strip().upper()
+        dest_code = str(data.get("destination_airport_code") or "").strip().upper()
+        orig_city = str(data.get("origin_city_name") or orig_code).strip()
+        dest_city = re.split(r"\s*\(", str(data.get("destination_city_name") or dest_code))[0].strip()
+        if orig_code and dest_code:
+            post_title = f"{orig_city} ({orig_code}) to {dest_city} ({dest_code}) Award Flight Guide"
+    if not post_title:
+        post_title = bq_id.replace('_', ' ').title()
     seo_slug = build_seo_slug(data, post_type, bq_id)
     wp_payload = {
         "title": str(post_title),
@@ -539,6 +548,46 @@ def sync_bq_to_wp(request):
                 has_errors = True
             summary[table_name] = f"Synced {success_count} records ({error_count} failed)"
             print(f"  -> {table_name}: {summary[table_name]}")
+
+            if table_name == "flight_routes" and not requested_ids and request.args.get("prune_orphans") == "1":
+                live_rids = {str(r.get("route_id") or "") for r in rows if r.get("route_id")}
+                sess = get_thread_session()
+                pruned = 0
+                pg = 1
+                to_delete = []
+                while True:
+                    res = request_with_retry(
+                        sess,
+                        "GET",
+                        f"{WP_BASE_URL}/wp-json/wp/v2/flight_routes?per_page=100&page={pg}&status=any",
+                        headers=headers,
+                        timeout=30,
+                    )
+                    if res.status_code != 200:
+                        break
+                    batch = res.json()
+                    if not isinstance(batch, list) or not batch:
+                        break
+                    for item in batch:
+                        meta = item.get("meta") or {}
+                        rid = str(meta.get("route_id") or meta.get("bq_sync_id") or "").strip()
+                        if rid and rid not in live_rids:
+                            to_delete.append((item["id"], rid))
+                    if len(batch) < 100:
+                        break
+                    pg += 1
+                for wp_id, rid in to_delete:
+                    dres = request_with_retry(
+                        sess,
+                        "DELETE",
+                        f"{WP_BASE_URL}/wp-json/wp/v2/flight_routes/{wp_id}?force=true",
+                        headers=headers,
+                        timeout=20,
+                    )
+                    if dres.status_code in (200, 204):
+                        pruned += 1
+                summary["flight_routes_pruned"] = pruned
+                print(f"  -> Pruned {pruned} obsolete flight_routes from WordPress.")
         except Exception as e:
             has_errors = True
             summary[table_name] = f"Table Error: {str(e)}"

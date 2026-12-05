@@ -44,12 +44,17 @@ DATASET_ID = "travel_data"
 US_HUB_CITIES = {
     "ATL": "Atlanta",
     "JFK": "New York",
-    "ORD": "Chicago",
-    "LAX": "Los Angeles",
-    "DFW": "Dallas",
-    "SFO": "San Francisco",
-    "MIA": "Miami",
+    "EWR": "Newark / New York",
     "BOS": "Boston",
+    "MIA": "Miami",
+    "IAD": "Washington, D.C.",
+    "ORD": "Chicago",
+    "DFW": "Dallas",
+    "IAH": "Houston",
+    "DEN": "Denver",
+    "LAX": "Los Angeles",
+    "SFO": "San Francisco",
+    "SEA": "Seattle",
 }
 
 from audit_points_accuracy import CHAIN_TRANSFER_PARTNERS, classify_accommodation
@@ -105,8 +110,8 @@ ALLOWED_ACCOLADES = {
 }
 
 TIER_CONFIGS = {
-    1: {"label": "Tier 1 - Flagship", "stays": 8, "dining": 12, "activities": 8, "routes": 5},
-    2: {"label": "Tier 2 - Core", "stays": 5, "dining": 7, "activities": 5, "routes": 3},
+    1: {"label": "Tier 1 - Flagship", "stays": 8, "dining": 12, "activities": 8, "routes": 8},
+    2: {"label": "Tier 2 - Core", "stays": 5, "dining": 7, "activities": 5, "routes": 6},
 }
 
 
