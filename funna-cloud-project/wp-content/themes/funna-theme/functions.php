@@ -84,7 +84,7 @@ function funna_scripts() {
 			'funna-points-finder',
 			get_template_directory_uri() . '/assets/js/points-finder.js',
 			array(),
-			'1.1.0',
+			'1.2.1',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -106,7 +106,7 @@ function funna_scripts() {
 			'funna-trip-drawer',
 			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
-			'1.0.0',
+			'1.1.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -193,6 +193,28 @@ function funna_render_editorial_byline($post_id, $show_points_freshness = false)
     <?php
 }
 
+function funna_is_external_referral_url($url) {
+    $u = trim((string) $url);
+    if ($u === '' || stripos($u, 'https://') !== 0) {
+        return false;
+    }
+    $low = strtolower($u);
+    if (
+        strpos($low, 'fun-na.com') !== false ||
+        strpos($low, '/contact') !== false ||
+        strpos($low, 'localhost') !== false ||
+        strpos($low, 'example.com') !== false
+    ) {
+        return false;
+    }
+    return (bool) filter_var($u, FILTER_VALIDATE_URL);
+}
+
+function funna_is_amex_card($issuer, $card_name = '') {
+    $hay = strtolower(trim((string) $issuer . ' ' . (string) $card_name));
+    return (strpos($hay, 'american express') !== false || strpos($hay, 'amex') !== false);
+}
+
 function funna_normalize_program_token($val) {
     $norm = strtolower(trim(preg_replace('/[^a-z0-9]+/i', ' ', (string) $val)));
     $norm = str_replace('american express', 'amex', $norm);
@@ -217,6 +239,10 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         if (!funna_meta_bool($card_post->ID, 'is_active')) {
             continue;
         }
+        $ref_url = get_post_meta($card_post->ID, 'referral_url', true);
+        if (!funna_is_external_referral_url($ref_url)) {
+            continue;
+        }
         $active_cards[] = $card_post;
         $sid = trim((string) get_post_meta($card_post->ID, 'bq_sync_id', true));
         if ($sid !== '') {
@@ -228,7 +254,7 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         return array();
     }
 
-    // Priority 1: Explicit pin via recommended_card_ids (return exact active cards in order)
+    // Priority 1: Explicit pin via recommended_card_ids (return exact active external-referral cards in order)
     $pinned_raw = get_post_meta($post_id, 'recommended_card_ids', true);
     if (is_array($pinned_raw) && !empty($pinned_raw)) {
         $pinned = array();
@@ -271,7 +297,7 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         ));
         foreach ($linked_stays->posts as $sp) {
             $l_tok = funna_normalize_program_token(get_post_meta($sp->ID, 'loyalty_program_slug', true));
-            if ($l_tok !== '' && $l_tok !== 'independent luxury' && !in_array($l_tok, $target_norms, true)) {
+            if ($l_tok !== '' && $l_tok !== 'independent luxury' && $l_tok !== 'independent cash' && !in_array($l_tok, $target_norms, true)) {
                 $target_norms[] = $l_tok;
             }
             $s_tp = get_post_meta($sp->ID, 'transfer_partners', true);
@@ -309,8 +335,10 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         $eco_norm   = funna_normalize_program_token(get_post_meta($cid, 'points_ecosystem', true));
         $best_for   = strtolower((string) get_post_meta($cid, 'best_for_tag', true));
         $perk       = strtolower((string) get_post_meta($cid, 'highlight_perk', true));
+        $fee_num    = (int) get_post_meta($cid, 'annual_fee', true);
         $c_partners = get_post_meta($cid, 'transfer_partners', true);
         $c_dests    = get_post_meta($cid, 'associated_destination_slugs', true);
+        $is_freedom = (strpos($sync_id, 'freedom') !== false || strpos($card_name, 'freedom') !== false);
 
         $partner_norms = array();
         if (is_array($c_partners)) {
@@ -325,69 +353,92 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
         if ($context === 'accommodation') {
             $is_ind_card_ctx = ($loyalty_norm === '' || $loyalty_norm === 'independent cash' || $loyalty_norm === 'independent luxury');
             if ($is_ind_card_ctx) {
-                $is_flex_portal = in_array($eco_norm, array('chase ultimate rewards', 'amex membership rewards', 'capital one miles'), true);
-                if ($is_flex_portal && (strpos($card_name, 'sapphire') !== false || strpos($card_name, 'platinum') !== false || strpos($card_name, 'venture') !== false)) {
-                    $score += 130;
-                } elseif ($is_flex_portal) {
+                $is_flex_portal = in_array($eco_norm, array('chase ultimate rewards', 'amex membership rewards', 'bilt rewards', 'capital one miles'), true);
+                if ($is_flex_portal && (strpos($card_name, 'sapphire reserve') !== false || strpos($card_name, 'platinum') !== false)) {
+                    $score += 140;
+                } elseif ($is_flex_portal && strpos($card_name, 'sapphire preferred') !== false) {
+                    $score += 125;
+                } elseif ($is_flex_portal && strpos($card_name, 'bilt') !== false) {
+                    $score += 95;
+                } elseif ($is_freedom) {
                     $score += 75;
                 }
             } else {
-                // Prioritize co-branded cards for this exact hotel chain first, then general travel transfer cards
-                $is_dining_card = (strpos($card_name, 'amex gold') !== false || strpos($card_name, 'american express gold') !== false || strpos($card_name, 'savor') !== false);
+                // Prioritize exact co-branded cards first, then direct 1:1/1:2 transfer cards, then paired UR companion cards
                 if ($eco_norm === $loyalty_norm) {
-                    $score += 200;
+                    $score += ($fee_num > 0) ? 210 : 195;
                 } elseif (in_array($loyalty_norm, $partner_norms, true)) {
-                    $score += $is_dining_card ? 25 : 110;
+                    $score += 135;
                 } elseif (!empty($target_norms)) {
-                    if (in_array($eco_norm, $target_norms, true)) {
-                        $score += $is_dining_card ? 20 : 95;
+                    if (!$is_freedom && in_array($eco_norm, $target_norms, true)) {
+                        $score += 110;
+                    } elseif ($is_freedom && in_array('chase ultimate rewards', $target_norms, true)) {
+                        $score += 70;
                     } elseif (!empty(array_intersect($partner_norms, $target_norms))) {
-                        $score += $is_dining_card ? 15 : 55;
+                        $score += 65;
                     }
                 }
             }
         } elseif ($context === 'destination') {
             if ($dest_slug !== '' && is_array($c_dests) && in_array($dest_slug, array_map('strtolower', $c_dests), true)) {
-                $score += 100;
+                $score += $is_freedom ? 65 : 95;
             }
             if (!empty($target_norms)) {
-                if (in_array($eco_norm, $target_norms, true)) {
-                    $score += 70;
+                if (!$is_freedom && in_array($eco_norm, $target_norms, true)) {
+                    $score += 75;
                 }
                 if (!empty(array_intersect($partner_norms, $target_norms))) {
-                    $score += 35;
+                    $score += 45;
                 }
             }
         } elseif ($context === 'dining') {
-            if (strpos($card_name, 'amex gold') !== false || strpos($card_name, 'american express gold') !== false) {
-                $score += 110;
-            } elseif (strpos($card_name, 'sapphire preferred') !== false || strpos($card_name, 'sapphire reserve') !== false) {
-                $score += 95;
-            } elseif (strpos($card_name, 'strata premier') !== false || strpos($card_name, 'bilt') !== false || strpos($card_name, 'savor') !== false) {
-                $score += 85;
+            if (strpos($card_name, 'sapphire preferred') !== false) {
+                $score += 135;
+            } elseif (strpos($card_name, 'sapphire reserve') !== false) {
+                $score += 130;
+            } elseif (strpos($card_name, 'bilt') !== false) {
+                $score += 125;
+            } elseif (strpos($card_name, 'freedom unlimited') !== false) {
+                $score += 120;
+            } elseif (strpos($card_name, 'freedom flex') !== false) {
+                $score += 115;
             } elseif (strpos($best_for . ' ' . $perk, 'dining') !== false || strpos($best_for . ' ' . $perk, 'restaurant') !== false) {
-                $score += 75;
+                $score += 90;
             }
         } elseif ($context === 'activity') {
-            if (strpos($card_name, 'venture x') !== false) {
+            if (strpos($card_name, 'sapphire reserve') !== false) {
+                $score += 135;
+            } elseif (strpos($card_name, 'sapphire preferred') !== false) {
+                $score += 125;
+            } elseif (strpos($card_name, 'platinum') !== false) {
+                $score += 115;
+            } elseif (strpos($card_name, 'bilt') !== false) {
                 $score += 105;
-            } elseif (strpos($card_name, 'sapphire reserve') !== false || strpos($card_name, 'sapphire preferred') !== false) {
-                $score += 95;
-            } elseif (strpos($card_name, 'platinum') !== false || strpos($card_name, 'strata premier') !== false) {
-                $score += 80;
+            } elseif (strpos($card_name, 'freedom unlimited') !== false) {
+                $score += 100;
             } elseif (strpos($best_for . ' ' . $perk, 'travel') !== false || strpos($best_for . ' ' . $perk, 'lounge') !== false) {
-                $score += 65;
+                $score += 75;
             }
         }
 
-        // Subtle flagship tie-breaker
+        // Flagship tie-breaker among live referral cards
         $tie = 0;
         if (strpos($sync_id, 'sapphire_preferred') !== false) {
+            $tie = 8;
+        } elseif (strpos($sync_id, 'sapphire_reserve') !== false) {
+            $tie = 7;
+        } elseif (strpos($sync_id, 'amex_platinum') !== false) {
+            $tie = 6;
+        } elseif (strpos($sync_id, 'bilt_blue') !== false) {
             $tie = 5;
-        } elseif (strpos($sync_id, 'venture_x') !== false || strpos($sync_id, 'sapphire_reserve') !== false) {
+        } elseif (strpos($sync_id, 'hilton_honors_aspire') !== false) {
             $tie = 4;
-        } elseif (strpos($sync_id, 'amex_gold') !== false || strpos($sync_id, 'amex_platinum') !== false) {
+        } elseif (strpos($sync_id, 'hilton_honors_amex') !== false) {
             $tie = 3;
+        } elseif (strpos($sync_id, 'freedom_unlimited') !== false) {
+            $tie = 2;
+        } elseif (strpos($sync_id, 'freedom_flex') !== false) {
+            $tie = 1;
         }
 
         $scored[] = array(
@@ -1210,6 +1261,12 @@ function funna_seo_301_redirects() {
             $target .= '?' . $req_query;
         }
         wp_redirect( $target, 301 );
+        exit;
+    }
+
+    // Single credit_cards CPT posts consolidate onto /credit-cards/ comparison hub
+    if ( is_singular( 'credit_cards' ) ) {
+        wp_redirect( home_url( '/credit-cards/' ), 301 );
         exit;
     }
 
@@ -2171,9 +2228,11 @@ function funna_flush_search_index_cache( $post_id ) {
     if ( in_array( $pt, array( 'accommodations', 'flight_routes', 'credit_cards', 'airlines' ), true ) ) {
         delete_transient( 'funna_pf_dataset_v2' );
         delete_transient( 'funna_pf_dataset_v3' );
+        delete_transient( 'funna_pf_dataset_v4' );
     }
     if ( $pt === 'credit_cards' ) {
         delete_transient( 'funna_trip_cards_v1' );
+        delete_transient( 'funna_trip_cards_v2' );
     }
 }
 add_action( 'save_post', 'funna_flush_search_index_cache' );
@@ -2396,7 +2455,7 @@ function funna_points_finder_body_class( $classes ) {
 add_filter( 'body_class', 'funna_points_finder_body_class' );
 
 function funna_get_points_finder_dataset() {
-    $cache_key = 'funna_pf_dataset_v3';
+    $cache_key = 'funna_pf_dataset_v4';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['stays'], $cached['routes'], $cached['cards'] ) ) {
         return $cached;
@@ -2566,19 +2625,28 @@ function funna_get_points_finder_dataset() {
         if ( ! funna_meta_bool( $cid, 'is_active' ) ) {
             continue;
         }
-        $raw_tp = get_post_meta( $cid, 'transfer_partners', true );
-        $fee    = get_post_meta( $cid, 'annual_fee', true );
+        $ref_url = trim( (string) get_post_meta( $cid, 'referral_url', true ) );
+        if ( ! funna_is_external_referral_url( $ref_url ) ) {
+            continue;
+        }
+        $raw_tp  = get_post_meta( $cid, 'transfer_partners', true );
+        $fee     = get_post_meta( $cid, 'annual_fee', true );
+        $issuer  = (string) get_post_meta( $cid, 'issuer', true );
+        $cname   = (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) );
         $cards[] = array(
             'id'        => $cid,
-            'name'      => (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) ),
-            'issuer'    => (string) get_post_meta( $cid, 'issuer', true ),
+            'sync_id'   => (string) get_post_meta( $cid, 'bq_sync_id', true ),
+            'name'      => $cname,
+            'issuer'    => $issuer,
+            'is_amex'   => funna_is_amex_card( $issuer, $cname ),
             'ecosystem' => (string) get_post_meta( $cid, 'points_ecosystem', true ),
             'bonus'     => (string) get_post_meta( $cid, 'current_bonus', true ),
             'spend'     => (string) get_post_meta( $cid, 'spend_requirement', true ),
             'fee'       => is_numeric( $fee ) ? '$' . number_format( (float) $fee ) . '/yr' : 'See Terms',
+            'fee_num'   => is_numeric( $fee ) ? (int) $fee : 0,
             'perk'      => (string) get_post_meta( $cid, 'highlight_perk', true ),
             'best_for'  => (string) ( get_post_meta( $cid, 'best_for_tag', true ) ?: 'Top Points Pick' ),
-            'url'       => (string) ( get_post_meta( $cid, 'referral_url', true ) ?: home_url( '/credit-cards/' ) ),
+            'url'       => $ref_url,
             'partners'  => is_array( $raw_tp ) ? array_values( array_map( 'strval', $raw_tp ) ) : array(),
         );
     }
@@ -3228,7 +3296,7 @@ function funna_render_save_button( $post_id, $variant = 'card', $extra_classes =
 }
 
 function funna_get_active_cards_summary() {
-    $cache_key = 'funna_trip_cards_v1';
+    $cache_key = 'funna_trip_cards_v2';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;
@@ -3247,19 +3315,28 @@ function funna_get_active_cards_summary() {
         if ( ! funna_meta_bool( $cid, 'is_active' ) ) {
             continue;
         }
-        $raw_tp = get_post_meta( $cid, 'transfer_partners', true );
-        $fee    = get_post_meta( $cid, 'annual_fee', true );
+        $ref_url = trim( (string) get_post_meta( $cid, 'referral_url', true ) );
+        if ( ! funna_is_external_referral_url( $ref_url ) ) {
+            continue;
+        }
+        $raw_tp  = get_post_meta( $cid, 'transfer_partners', true );
+        $fee     = get_post_meta( $cid, 'annual_fee', true );
+        $issuer  = (string) get_post_meta( $cid, 'issuer', true );
+        $cname   = (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) );
         $cards[] = array(
             'id'        => $cid,
-            'name'      => (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) ),
-            'issuer'    => (string) get_post_meta( $cid, 'issuer', true ),
+            'sync_id'   => (string) get_post_meta( $cid, 'bq_sync_id', true ),
+            'name'      => $cname,
+            'issuer'    => $issuer,
+            'is_amex'   => funna_is_amex_card( $issuer, $cname ),
             'ecosystem' => (string) get_post_meta( $cid, 'points_ecosystem', true ),
             'bonus'     => (string) get_post_meta( $cid, 'current_bonus', true ),
             'spend'     => (string) get_post_meta( $cid, 'spend_requirement', true ),
             'fee'       => is_numeric( $fee ) ? '$' . number_format( (float) $fee ) . '/yr' : 'See Terms',
+            'fee_num'   => is_numeric( $fee ) ? (int) $fee : 0,
             'perk'      => (string) get_post_meta( $cid, 'highlight_perk', true ),
             'best_for'  => (string) ( get_post_meta( $cid, 'best_for_tag', true ) ?: 'Top Points Pick' ),
-            'url'       => (string) ( get_post_meta( $cid, 'referral_url', true ) ?: home_url( '/credit-cards/' ) ),
+            'url'       => $ref_url,
             'partners'  => is_array( $raw_tp ) ? array_values( array_map( 'strval', $raw_tp ) ) : array(),
         );
     }

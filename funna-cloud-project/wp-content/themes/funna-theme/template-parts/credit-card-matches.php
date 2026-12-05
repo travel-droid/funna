@@ -8,7 +8,13 @@
  * - layout ('grid' | 'stack')
  * - subject_name (string)
  */
-$cards        = isset($args['cards']) && is_array($args['cards']) ? array_values($args['cards']) : array();
+$raw_cards    = isset($args['cards']) && is_array($args['cards']) ? array_values($args['cards']) : array();
+$cards        = array_values(array_filter($raw_cards, function ($c) {
+    if (!($c instanceof WP_Post)) {
+        return false;
+    }
+    return funna_meta_bool($c->ID, 'is_active') && funna_is_external_referral_url(get_post_meta($c->ID, 'referral_url', true));
+}));
 $context      = isset($args['context']) ? (string) $args['context'] : 'destination';
 $layout       = isset($args['layout']) && $args['layout'] === 'stack' ? 'stack' : 'grid';
 $subject_name = isset($args['subject_name']) ? trim((string) $args['subject_name']) : '';
@@ -92,7 +98,8 @@ if (!$is_stack) {
             $spend        = get_post_meta($cid, 'spend_requirement', true);
             $annual_fee   = get_post_meta($cid, 'annual_fee', true);
             $perk         = get_post_meta($cid, 'highlight_perk', true);
-            $referral_url = get_post_meta($cid, 'referral_url', true) ?: home_url('/contact/');
+            $referral_url = trim((string) get_post_meta($cid, 'referral_url', true));
+            $is_amex      = funna_is_amex_card($issuer, $card_name);
             $fee_label    = is_numeric($annual_fee) ? '$' . number_format((float) $annual_fee) . '/yr' : 'See Terms';
             $is_overflow  = ($is_stack && $idx >= 3);
             $is_single_grid = (!$is_stack && $count === 1);
@@ -153,7 +160,7 @@ if (!$is_stack) {
                         <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5"></i>
                     </a>
                     <p class="text-[10px] text-white/60 text-center mt-1.5 leading-tight">
-                        Rates &amp; Fees &bull; Terms Apply
+                        <?php echo $is_amex ? 'Welcome offers vary &bull; ' : ''; ?>Rates &amp; Fees &bull; Terms Apply
                     </p>
                 </div>
             </div>

@@ -270,7 +270,14 @@ def merge_cards_to_bigquery(bq: bigquery.Client, cards: List[dict]):
             card_name = S.card_name,
             issuer = S.issuer,
             points_ecosystem = S.points_ecosystem,
-            referral_url = S.referral_url,
+            referral_url = CASE
+              WHEN T.referral_url IS NOT NULL
+                AND TRIM(T.referral_url) != ''
+                AND LOWER(T.referral_url) NOT LIKE '%fun-na.com%'
+                AND LOWER(T.referral_url) NOT LIKE '%/contact%'
+              THEN T.referral_url
+              ELSE S.referral_url
+            END,
             current_bonus = S.current_bonus,
             spend_requirement = S.spend_requirement,
             annual_fee = S.annual_fee,
@@ -278,7 +285,14 @@ def merge_cards_to_bigquery(bq: bigquery.Client, cards: List[dict]):
             associated_destination_slugs = S.associated_destination_slugs,
             highlight_perk = S.highlight_perk,
             best_for_tag = S.best_for_tag,
-            is_active = TRUE,
+            is_active = CASE
+              WHEN T.referral_url IS NOT NULL
+                AND TRIM(T.referral_url) != ''
+                AND LOWER(T.referral_url) NOT LIKE '%fun-na.com%'
+                AND LOWER(T.referral_url) NOT LIKE '%/contact%'
+              THEN TRUE
+              ELSE FALSE
+            END,
             last_verified_timestamp = CURRENT_TIMESTAMP()
         WHEN NOT MATCHED THEN
           INSERT (
@@ -291,7 +305,9 @@ def merge_cards_to_bigquery(bq: bigquery.Client, cards: List[dict]):
             S.bq_sync_id, NULL, S.card_name, S.issuer, S.points_ecosystem,
             S.referral_url, S.current_bonus, S.spend_requirement, S.annual_fee,
             S.transfer_partners, S.associated_destination_slugs, S.highlight_perk,
-            S.best_for_tag, TRUE, CURRENT_TIMESTAMP()
+            S.best_for_tag,
+            (S.referral_url IS NOT NULL AND TRIM(S.referral_url) != '' AND LOWER(S.referral_url) NOT LIKE '%fun-na.com%' AND LOWER(S.referral_url) NOT LIKE '%/contact%'),
+            CURRENT_TIMESTAMP()
           )
     """
     bq.query(merge_sql).result()

@@ -272,13 +272,26 @@
     };
 
     function selectBestCreditCard(filteredStays, totalPts) {
-        var cards = Array.isArray(config.cards) ? config.cards : [];
-        if (!cards.length || totalPts <= 0) return null;
+        var rawCards = Array.isArray(config.cards) ? config.cards : [];
+        var cards = rawCards.filter(function (c) {
+            var u = String((c && c.url) || '').trim().toLowerCase();
+            return u.indexOf('https://') === 0 && u.indexOf('fun-na.com') === -1 && u.indexOf('/contact') === -1;
+        });
+        if (!cards.length) return null;
+
+        // If user saved dining, activities, or cash stays without points stays, recommend a top dining/travel card
+        if (totalPts <= 0) {
+            for (var f = 0; f < cards.length; f++) {
+                var fsid = String(cards[f].sync_id || '').toLowerCase();
+                if (fsid.indexOf('sapphire_preferred') !== -1) return cards[f];
+            }
+            return cards[0];
+        }
 
         var pointsStays = filteredStays.filter(function (s) {
             return (Number(s.pts) || 0) > 0 && s.prog !== 'independent-cash' && s.prog !== 'independent-luxury';
         });
-        if (!pointsStays.length) return null;
+        if (!pointsStays.length) return cards[0];
 
         // Sort stays by total points contribution so primary loyalty program leads
         pointsStays.sort(function (a, b) {
@@ -286,6 +299,7 @@
         });
 
         var primaryStay = pointsStays[0];
+        var progNorm = norm(primaryStay.prog);
         var primaryRule = LOYALTY_CARD_RULES[primaryStay.prog] || null;
         var primaryPartnerNorms = Array.isArray(primaryStay.partners)
             ? primaryStay.partners.map(function (p) { return norm(p); })
@@ -296,13 +310,18 @@
 
         for (var i = 0; i < cards.length; i++) {
             var c = cards[i];
+            var cardIdentity = norm([c.name, c.ecosystem].join(' '));
+            var partnerList = Array.isArray(c.partners) ? c.partners.map(function (p) { return norm(p); }) : [];
             var hay = norm([c.name, c.issuer, c.ecosystem].concat(c.partners || []).join(' '));
+            var sid = String(c.sync_id || '').toLowerCase();
+            var isFreedom = sid.indexOf('freedom') !== -1 || cardIdentity.indexOf('freedom') !== -1;
             var score = 0;
 
             if (primaryRule) {
+                // Only block rival co-brand card names/ecosystems (NOT multi-partner transferable cards)
                 var blocked = false;
                 for (var a = 0; a < primaryRule.avoidTokens.length; a++) {
-                    if (hay.indexOf(primaryRule.avoidTokens[a]) !== -1) {
+                    if (cardIdentity.indexOf(primaryRule.avoidTokens[a]) !== -1) {
                         blocked = true;
                         break;
                     }
@@ -310,13 +329,18 @@
                 if (blocked) continue;
 
                 for (var cb = 0; cb < primaryRule.cobrandTokens.length; cb++) {
-                    if (norm(c.name).indexOf(primaryRule.cobrandTokens[cb]) !== -1) {
-                        score += 120;
+                    if (cardIdentity.indexOf(primaryRule.cobrandTokens[cb]) !== -1) {
+                        score += (Number(c.fee_num) > 0 ? 150 : 135);
                     }
                 }
-                for (var tt = 0; tt < primaryRule.transferTokens.length; tt++) {
-                    if (hay.indexOf(primaryRule.transferTokens[tt]) !== -1) {
-                        score += 40;
+                if (progNorm && partnerList.indexOf(progNorm) !== -1) {
+                    score += 95;
+                }
+                if (!isFreedom) {
+                    for (var tt = 0; tt < primaryRule.transferTokens.length; tt++) {
+                        if (cardIdentity.indexOf(primaryRule.transferTokens[tt]) !== -1) {
+                            score += 35;
+                        }
                     }
                 }
             }
@@ -324,10 +348,15 @@
             // Secondary points-stay partner overlap
             for (var p = 0; p < primaryPartnerNorms.length; p++) {
                 var tok = primaryPartnerNorms[p];
-                if (tok && hay.indexOf(tok.split(' ')[0]) !== -1) {
-                    score += 25;
+                if (tok && !isFreedom && hay.indexOf(tok.split(' ')[0]) !== -1) {
+                    score += 20;
                 }
             }
+
+            if (sid.indexOf('sapphire_preferred') !== -1) score += 8;
+            else if (sid.indexOf('sapphire_reserve') !== -1) score += 7;
+            else if (sid.indexOf('bilt_blue') !== -1) score += 6;
+            else if (sid.indexOf('amex_platinum') !== -1) score += 5;
 
             if (score > bestScore) {
                 bestScore = score;
@@ -335,23 +364,24 @@
             }
         }
 
-        return bestScore > 0 ? best : null;
+        return bestScore > 0 ? best : cards[0];
     }
 
-    function renderCardBox(card, totalPts) {
+    function renderCardBox(card, hasItems) {
         if (!cardBoxEl) return;
-        if (!card || totalPts <= 0) {
+        if (!card || !hasItems) {
             cardBoxEl.innerHTML = '';
             cardBoxEl.classList.add('hidden');
             return;
         }
 
+        var isAmex = Boolean(card.is_amex) || /american express|amex/i.test(String(card.issuer || ''));
         cardBoxEl.classList.remove('hidden');
         cardBoxEl.innerHTML =
             '<section class="bg-funna-navy text-white rounded-2xl p-4 sm:p-5 shadow-md border border-white/10 space-y-3" aria-label="Recommended points card">' +
                 '<div class="flex items-center justify-between gap-2">' +
                     '<span class="inline-flex items-center gap-1 bg-funna-teal text-funna-navy text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">' +
-                        'Top-Up Card Match' +
+                        esc(card.best_for || 'Top-Up Card Match') +
                     '</span>' +
                     '<span class="text-[10px] font-black uppercase tracking-widest text-white/70">' + esc(card.issuer) + '</span>' +
                 '</div>' +
@@ -370,7 +400,8 @@
                        ' class="w-full inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-funna-red text-white text-[10px] font-black uppercase tracking-wider hover:bg-white hover:text-funna-navy transition-colors shadow-sm">' +
                         'View Offer &rarr;' +
                     '</a>' +
-                    '<div class="flex items-center justify-center gap-2 mt-1.5 text-[10px] text-white/60">' +
+                    '<div class="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 mt-1.5 text-[10px] text-white/60">' +
+                        (isAmex ? '<span>Welcome offers vary</span><span>&bull;</span>' : '') +
                         '<span>Rates &amp; Fees &bull; Terms Apply</span>' +
                         '<span>&bull;</span>' +
                         '<a href="#footer-disclosure" data-trip-disclosure-link class="underline hover:text-white transition-colors">Advertiser Disclosure</a>' +
@@ -602,7 +633,7 @@
 
         // Render Smart Card Match
         var bestCard = selectBestCreditCard(stays, totalPts);
-        renderCardBox(bestCard, totalPts);
+        renderCardBox(bestCard, filtered.length > 0);
     }
 
     function openDrawer() {

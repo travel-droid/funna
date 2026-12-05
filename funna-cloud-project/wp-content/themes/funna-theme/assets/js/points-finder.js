@@ -18,7 +18,11 @@
 
     var stays = Array.isArray(DATASET.stays) ? DATASET.stays : [];
     var routes = Array.isArray(DATASET.routes) ? DATASET.routes : [];
-    var cards = Array.isArray(DATASET.cards) ? DATASET.cards : [];
+    var rawCards = Array.isArray(DATASET.cards) ? DATASET.cards : [];
+    var cards = rawCards.filter(function (c) {
+        var u = String((c && c.url) || '').trim().toLowerCase();
+        return u.indexOf('https://') === 0 && u.indexOf('fun-na.com') === -1 && u.indexOf('/contact') === -1;
+    });
 
     // DOM elements
     var elCurrency = document.getElementById('pf-currency');
@@ -72,73 +76,73 @@
             label: 'Chase Ultimate Rewards',
             loyaltySlugs: ['world-of-hyatt', 'marriott-bonvoy', 'ihg-one-rewards'],
             partnerTokens: ['chase', 'ultimate rewards'],
-            cardTokens: ['chase', 'ultimate rewards', 'sapphire', 'hyatt', 'marriott', 'ihg']
+            cardTokens: ['sapphire', 'chase', 'ultimate rewards', 'freedom']
         },
         amex: {
             label: 'Amex Membership Rewards',
             loyaltySlugs: ['hilton-honors', 'marriott-bonvoy', 'choice-privileges'],
             partnerTokens: ['amex', 'american express', 'membership rewards'],
-            cardTokens: ['amex', 'american express', 'membership rewards', 'hilton', 'marriott']
+            cardTokens: ['platinum', 'membership rewards', 'american express', 'hilton']
         },
         capital_one: {
             label: 'Capital One Miles',
             loyaltySlugs: ['accor-live-limitless', 'choice-privileges', 'wyndham-rewards'],
             partnerTokens: ['capital one'],
-            cardTokens: ['capital one', 'venture']
+            cardTokens: ['capital one', 'venture', 'bilt', 'sapphire']
         },
         citi: {
             label: 'Citi ThankYou Points',
             loyaltySlugs: ['choice-privileges', 'wyndham-rewards', 'accor-live-limitless'],
             partnerTokens: ['citi', 'thankyou'],
-            cardTokens: ['citi', 'strata', 'thankyou']
+            cardTokens: ['citi', 'strata', 'thankyou', 'bilt', 'platinum']
         },
         bilt: {
             label: 'Bilt Rewards',
-            loyaltySlugs: ['world-of-hyatt', 'marriott-bonvoy', 'hilton-honors', 'ihg-one-rewards', 'accor-live-limitless'],
+            loyaltySlugs: ['world-of-hyatt', 'marriott-bonvoy', 'hilton-honors', 'ihg-one-rewards', 'accor-live-limitless', 'wyndham-rewards'],
             partnerTokens: ['bilt'],
-            cardTokens: ['bilt', 'chase', 'hyatt']
+            cardTokens: ['bilt', 'sapphire', 'world of hyatt']
         },
         hyatt: {
             label: 'World of Hyatt',
             loyaltySlugs: ['world-of-hyatt'],
             partnerTokens: ['hyatt'],
-            cardTokens: ['hyatt', 'chase', 'sapphire', 'bilt']
+            cardTokens: ['world of hyatt', 'sapphire', 'bilt']
         },
         marriott: {
             label: 'Marriott Bonvoy',
             loyaltySlugs: ['marriott-bonvoy'],
             partnerTokens: ['marriott', 'bonvoy'],
-            cardTokens: ['marriott', 'bonvoy', 'chase', 'amex']
+            cardTokens: ['marriott bonvoy', 'sapphire', 'platinum', 'bilt']
         },
         hilton: {
             label: 'Hilton Honors',
             loyaltySlugs: ['hilton-honors'],
             partnerTokens: ['hilton'],
-            cardTokens: ['hilton', 'amex', 'american express']
+            cardTokens: ['hilton honors', 'platinum', 'bilt']
         },
         ihg: {
             label: 'IHG One Rewards',
             loyaltySlugs: ['ihg-one-rewards'],
             partnerTokens: ['ihg'],
-            cardTokens: ['ihg', 'chase', 'sapphire']
+            cardTokens: ['ihg one rewards', 'sapphire', 'bilt']
         },
         accor: {
             label: 'Accor Live Limitless',
             loyaltySlugs: ['accor-live-limitless'],
             partnerTokens: ['accor'],
-            cardTokens: ['capital one', 'citi', 'bilt']
+            cardTokens: ['accor live limitless', 'bilt', 'sapphire']
         },
         choice: {
             label: 'Choice Privileges',
             loyaltySlugs: ['choice-privileges'],
             partnerTokens: ['choice'],
-            cardTokens: ['citi', 'capital one', 'amex']
+            cardTokens: ['choice privileges', 'platinum', 'sapphire']
         },
         wyndham: {
             label: 'Wyndham Rewards',
             loyaltySlugs: ['wyndham-rewards'],
             partnerTokens: ['wyndham'],
-            cardTokens: ['capital one', 'citi']
+            cardTokens: ['wyndham rewards', 'bilt', 'sapphire']
         }
     };
 
@@ -364,29 +368,54 @@
         );
     }
 
+    function cardPriorityTie(c) {
+        var sid = String((c && c.sync_id) || '').toLowerCase();
+        if (sid.indexOf('sapphire_preferred') !== -1) return 8;
+        if (sid.indexOf('amex_platinum') !== -1) return 7;
+        if (sid.indexOf('bilt_blue') !== -1) return 6;
+        if (sid.indexOf('sapphire_reserve') !== -1) return 5;
+        if (sid.indexOf('hilton_honors_aspire') !== -1) return 4;
+        if (sid.indexOf('hilton_honors_amex') !== -1) return 3;
+        if (sid.indexOf('freedom_unlimited') !== -1) return 2;
+        if (sid.indexOf('freedom_flex') !== -1) return 1;
+        return 0;
+    }
+
     function renderCardsSection() {
         var rule = CURRENCY_RULES[state.currency];
         var matched = [];
 
         if (rule) {
+            var ruleLabelNorm = norm(rule.label);
             cards.forEach(function (c) {
                 var hay = norm([c.name, c.issuer, c.ecosystem].concat(c.partners || []).join(' '));
-                var score = 0;
+                var nameEco = norm([c.name, c.ecosystem].join(' '));
+                var ecoNorm = norm(c.ecosystem);
+                var score = (ruleLabelNorm && ecoNorm === ruleLabelNorm) ? 30 : 0;
                 for (var i = 0; i < rule.cardTokens.length; i++) {
-                    if (hay.indexOf(rule.cardTokens[i]) !== -1) {
+                    var tok = rule.cardTokens[i];
+                    if (nameEco.indexOf(tok) !== -1) {
+                        score += (i === 0 ? 22 : 8);
+                    } else if (hay.indexOf(tok) !== -1) {
                         score += (i === 0 ? 10 : 5);
                     }
                 }
                 if (score > 0) {
-                    matched.push({ card: c, score: score });
+                    matched.push({ card: c, score: score, tie: cardPriorityTie(c) });
                 }
             });
-            matched.sort(function (a, b) { return b.score - a.score; });
+            matched.sort(function (a, b) { return (b.score - a.score) || (b.tie - a.tie); });
             if (elCardsHeading) {
                 elCardsHeading.textContent = 'Best Cards to Earn ' + rule.label;
             }
         } else {
-            cards.forEach(function (c) { matched.push({ card: c, score: 1 }); });
+            // Default showcase across issuers: Sapphire Preferred, Amex Platinum, Bilt Blue
+            var defaultOrder = ['card_chase_sapphire_preferred', 'card_amex_platinum', 'card_bilt_blue', 'card_chase_sapphire_reserve', 'card_hilton_honors_aspire'];
+            cards.forEach(function (c) {
+                var idx = defaultOrder.indexOf(String(c.sync_id || '').toLowerCase());
+                matched.push({ card: c, score: idx !== -1 ? (100 - idx * 10) : 10, tie: cardPriorityTie(c) });
+            });
+            matched.sort(function (a, b) { return (b.score - a.score) || (b.tie - a.tie); });
             if (elCardsHeading) {
                 elCardsHeading.textContent = 'Best Cards to Boost Your Points Balance';
             }
@@ -398,6 +427,7 @@
         }
 
         elCardsGrid.innerHTML = topCards.map(function (c) {
+            var isAmex = Boolean(c.is_amex) || /american express|amex/i.test(String(c.issuer || ''));
             return (
                 '<div class="bg-funna-navy text-white rounded-2xl p-5 shadow-md border border-white/10 flex flex-col justify-between gap-3">' +
                     '<div class="space-y-2.5">' +
@@ -425,7 +455,9 @@
                         '<a href="' + esc(c.url) + '" target="_blank" rel="nofollow sponsored noopener" data-ga-event="credit_card_cta_click" data-card-name="' + esc(c.name) + '" data-page-type="points_finder" class="inline-flex items-center justify-center w-full bg-funna-red text-white py-2.5 px-4 rounded-full font-black text-[10px] tracking-brand hover:bg-white hover:text-funna-navy transition-all shadow-md">' +
                             'View Offer &rarr;' +
                         '</a>' +
-                        '<p class="text-[10px] text-white/60 text-center mt-1.5 leading-tight">Rates &amp; Fees &bull; Terms Apply</p>' +
+                        '<p class="text-[10px] text-white/60 text-center mt-1.5 leading-tight">' +
+                            (isAmex ? 'Welcome offers vary &bull; ' : '') + 'Rates &amp; Fees &bull; Terms Apply' +
+                        '</p>' +
                     '</div>' +
                 '</div>'
             );
