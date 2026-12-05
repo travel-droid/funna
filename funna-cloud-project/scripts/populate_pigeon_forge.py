@@ -105,6 +105,7 @@ CURATED_PF_ACTIVITIES = [
     {"slug": "patriot_park_riverwalk", "name": "Patriot Park & Pigeon Forge Riverwalk Greenway", "types": ["Outdoor & Nature", "Family & Kids"], "dur": 1.5, "intensity": "Relaxed", "min_age": 0, "stroller": True, "family": True, "adult": 0, "child": 0, "adv": False, "best": "Morning", "lat": 35.7867, "lng": -83.5494, "addr": "186 Old Mill Ave, Pigeon Forge, TN 37863"},
     {"slug": "kuwohi_clingmans_dome", "name": "Kuwohi (Clingmans Dome) Observation Tower", "types": ["Outdoor & Nature"], "dur": 2.5, "intensity": "Moderate", "min_age": 0, "stroller": False, "family": True, "adult": 0, "child": 0, "adv": False, "best": "Morning", "lat": 35.5629, "lng": -83.4985, "addr": "Kuwohi Rd, Great Smoky Mountains National Park, TN"},
     {"slug": "pirates_voyage_pf", "name": "Pirates Voyage Dinner & Show", "types": ["Nightlife & Shows", "Family & Kids"], "dur": 2.5, "intensity": "Relaxed", "min_age": 0, "stroller": True, "family": True, "adult": 70, "child": 35, "adv": True, "best": "Sunset / Evening", "lat": 35.7998, "lng": -83.5656, "addr": "2713 Parkway, Pigeon Forge, TN 37863"},
+    {"slug": "ober_gatlinburg_snow_tubing", "name": "Ober Gatlinburg Snow Tubing (Ober Mountain)", "types": ["Outdoor & Nature", "Family & Kids"], "dur": 2.0, "intensity": "Moderate", "min_age": 3, "stroller": False, "family": True, "adult": 45, "child": 45, "adv": True, "best": "Morning", "lat": 35.7024, "lng": -83.5240, "addr": "1339 Ski Mountain Rd, Gatlinburg, TN 37738"},
 ]
 
 PF_ROUTES = [
