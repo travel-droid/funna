@@ -322,18 +322,17 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
                     $score += 75;
                 }
             } else {
+                // Prioritize co-branded cards for this exact hotel chain first, then general travel transfer cards
+                $is_dining_card = (strpos($card_name, 'amex gold') !== false || strpos($card_name, 'american express gold') !== false || strpos($card_name, 'savor') !== false);
                 if ($eco_norm === $loyalty_norm) {
-                    $score += 120;
-                }
-                if (in_array($loyalty_norm, $partner_norms, true)) {
-                    $score += 85;
-                }
-                if (!empty($target_norms)) {
+                    $score += 200;
+                } elseif (in_array($loyalty_norm, $partner_norms, true)) {
+                    $score += $is_dining_card ? 25 : 110;
+                } elseif (!empty($target_norms)) {
                     if (in_array($eco_norm, $target_norms, true)) {
-                        $score += 70;
-                    }
-                    if (!empty(array_intersect($partner_norms, $target_norms))) {
-                        $score += 45;
+                        $score += $is_dining_card ? 20 : 95;
+                    } elseif (!empty(array_intersect($partner_norms, $target_norms))) {
+                        $score += $is_dining_card ? 15 : 55;
                     }
                 }
             }
@@ -952,7 +951,7 @@ function funna_register_custom_post_types() {
         register_post_type( $slug, array(
             'labels'       => array( 'name' => $cfg['plural'], 'singular_name' => $cfg['singular'] ),
             'public'       => true,
-            'has_archive'  => true,
+            'has_archive'  => ( $slug === 'credit_cards' ) ? 'credit-cards' : true,
             'show_in_rest' => true,
             'rest_base'    => $slug,
             'rewrite'      => array(
@@ -993,22 +992,33 @@ add_action( 'rest_api_init', 'funna_register_rest_bq_sync_id_filters' );
 /**
  * 301 Permanent Redirects from legacy underscore/bq_sync_id URLs to clean SEO URLs.
  */
-function funna_seo_legacy_redirects() {
+function funna_seo_301_redirects() {
     if ( is_admin() || wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
         return;
     }
 
-    $req_uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
-    $req_path = (string) wp_parse_url( $req_uri, PHP_URL_PATH );
-    $trimmed  = trim( $req_path, '/' );
+    $req_uri   = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+    $req_path  = (string) wp_parse_url( $req_uri, PHP_URL_PATH );
+    $req_query = (string) wp_parse_url( $req_uri, PHP_URL_QUERY );
+    $trimmed   = trim( $req_path, '/' );
 
-    // 1. Legacy underscore CPT archive bases (/credit_cards -> /credit-cards, /flight_routes -> /flight-routes)
-    if ( $trimmed === 'credit_cards' ) {
-        wp_redirect( home_url( '/credit-cards/' ), 301 );
+    // Rule A: /credit_cards(/...) -> /credit-cards(/...) preserving trailing slug and query string
+    if ( preg_match( '#^credit_cards(/.*)?$#i', $trimmed, $m ) ) {
+        $rest   = isset( $m[1] ) ? $m[1] : '/';
+        $target = home_url( '/credit-cards' . ( $rest === '' ? '/' : $rest ) );
+        if ( $req_query !== '' ) {
+            $target .= '?' . $req_query;
+        }
+        wp_redirect( $target, 301 );
         exit;
     }
-    if ( $trimmed === 'flight_routes' ) {
-        wp_redirect( home_url( '/flight-routes/' ), 301 );
+    if ( preg_match( '#^flight_routes(/.*)?$#i', $trimmed, $m ) ) {
+        $rest   = isset( $m[1] ) ? $m[1] : '/';
+        $target = home_url( '/flight-routes' . ( $rest === '' ? '/' : $rest ) );
+        if ( $req_query !== '' ) {
+            $target .= '?' . $req_query;
+        }
+        wp_redirect( $target, 301 );
         exit;
     }
 
@@ -1016,37 +1026,49 @@ function funna_seo_legacy_redirects() {
         return;
     }
 
-    // 2. Legacy single URLs using bq_sync_id / route_id / airline_code as slug
-    $parts = explode( '/', $trimmed );
-    $last  = sanitize_text_field( urldecode( end( $parts ) ) );
-    if ( $last === '' ) {
+    // Rule B: Old raw-ID slugs (dest_*, acc_*, din_*, act_*, cc_*) -> clean canonical permalink
+    $lookup_slug = '';
+    $lookup_cpts = array( 'destinations', 'accommodations', 'dining', 'activities', 'airlines', 'flight_routes', 'credit_cards' );
+    if ( preg_match( '#^(destinations|accommodations|dining|activities|credit-cards|credit_cards)/((?:dest|acc|din|act|cc)_[a-z0-9_-]+)/?$#i', $trimmed, $m ) ) {
+        $cpt_seg     = strtolower( $m[1] );
+        $lookup_slug = sanitize_text_field( urldecode( $m[2] ) );
+        $lookup_cpts = ( $cpt_seg === 'credit-cards' || $cpt_seg === 'credit_cards' ) ? array( 'credit_cards' ) : array( $cpt_seg );
+    } else {
+        $parts       = explode( '/', $trimmed );
+        $lookup_slug = sanitize_text_field( urldecode( end( $parts ) ) );
+    }
+
+    if ( $lookup_slug === '' ) {
         return;
     }
 
-    $post_types = array( 'destinations', 'accommodations', 'dining', 'activities', 'airlines', 'flight_routes', 'credit_cards' );
     $q = new WP_Query( array(
-        'post_type'      => $post_types,
+        'post_type'      => $lookup_cpts,
         'post_status'    => 'publish',
         'posts_per_page' => 1,
         'no_found_rows'  => true,
         'fields'         => 'ids',
         'meta_query'     => array(
             'relation' => 'OR',
-            array( 'key' => 'bq_sync_id',   'value' => $last, 'compare' => '=' ),
-            array( 'key' => 'route_id',     'value' => $last, 'compare' => '=' ),
-            array( 'key' => 'airline_code', 'value' => $last, 'compare' => '=' ),
+            array( 'key' => 'bq_sync_id',   'value' => $lookup_slug, 'compare' => '=' ),
+            array( 'key' => '_wp_old_slug', 'value' => $lookup_slug, 'compare' => '=' ),
+            array( 'key' => 'route_id',     'value' => $lookup_slug, 'compare' => '=' ),
+            array( 'key' => 'airline_code', 'value' => $lookup_slug, 'compare' => '=' ),
         ),
     ) );
 
     if ( ! empty( $q->posts ) ) {
         $target = get_permalink( (int) $q->posts[0] );
         if ( $target ) {
+            if ( $req_query !== '' ) {
+                $target .= ( strpos( $target, '?' ) !== false ? '&' : '?' ) . $req_query;
+            }
             wp_redirect( $target, 301 );
             exit;
         }
     }
 }
-add_action( 'template_redirect', 'funna_seo_legacy_redirects', 1 );
+add_action( 'template_redirect', 'funna_seo_301_redirects', 9 );
 
 /**
  * SHARED GEOGRAPHIC & DESTINATION-TYPE TAXONOMIES
@@ -1867,11 +1889,11 @@ function funna_output_seo_and_schema() {
     $default_image   = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80';
     $site_name       = 'Fun-na Travel';
     $archive_copy    = array(
-        'destinations'   => 'Destination guides built around points sweet spots, award flights, and luxury stays.',
-        'accommodations' => 'Luxury hotels and resorts you can book on points, with award rates, cash comparisons, and elite perks.',
-        'dining'         => 'Curated restaurants near our featured points stays, from family-friendly tables to splurge-worthy dinners.',
-        'activities'     => 'Bucket-list experiences and family-friendly activities near our favorite award destinations.',
-        'credit_cards'   => 'Flagship travel and hotel rewards credit cards, compared for transfer partners and award value.',
+        'destinations'   => 'Explore data-driven travel guides with award hotel sweet spots, interactive maps, Michelin dining, and curated activities across top global destinations.',
+        'accommodations' => 'Compare points-bookable luxury resorts, family suites, and boutique stays with nightly points ranges, cash rates, and real cents-per-point value.',
+        'dining'         => 'Discover Michelin-starred restaurants, Bib Gourmand gems, and local favorites with must-order dishes, neighborhoods, and reservation tips.',
+        'activities'     => 'Plan smarter trip days with curated tours, museums, and outdoor experiences featuring duration, family readiness, cost estimates, and nearby dining.',
+        'credit_cards'   => 'Compare top travel and hotel rewards credit cards by welcome bonus, transfer partners, annual fee, and real-world points value.',
     );
 
     $title = wp_get_document_title();
@@ -1894,7 +1916,7 @@ function funna_output_seo_and_schema() {
         $image     = !empty($hero) ? $hero : $default_image;
         $url       = get_permalink($pid);
         $type      = is_front_page() ? 'website' : 'article';
-    } elseif (is_tax(array('geo_region', 'destination_type', 'activity_type'))) {
+    } elseif (is_tax(array('geo_region', 'destination_type', 'activity_type', 'travel_style'))) {
         $term = get_queried_object();
         if ($term && !is_wp_error($term)) {
             $term_link = get_term_link($term);
@@ -1904,7 +1926,7 @@ function funna_output_seo_and_schema() {
             $title = $term->name . ' Travel & Points Guides – ' . $site_name;
             $desc  = !empty($term->description)
                 ? funna_seo_clean_text($term->description)
-                : 'Explore ' . $term->name . ' destinations, points-bookable luxury stays, curated dining, and top things to do on Fun-na Travel.';
+                : 'Explore the best ' . $term->name . ' experiences, points-bookable stays, curated dining, and travel guides on Fun-na Travel.';
         }
     } elseif (is_post_type_archive()) {
         $pt = get_query_var('post_type');

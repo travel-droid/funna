@@ -94,6 +94,19 @@ def slugify_term(name: str) -> str:
     return cleaned
 
 
+def slugify_clean(text: str, max_len: int = 65) -> str:
+    """Convert any title/label to a clean, ASCII-normalized, hyphenated SEO slug (<= max_len)."""
+    primary = re.split(r"\s*[:|–—]\s*|\s+-\s+", str(text or ""))[0].strip()
+    norm = unicodedata.normalize("NFKD", primary).encode("ascii", "ignore").decode("ascii")
+    cleaned = norm.strip().lower().replace("&", " and ")
+    cleaned = re.sub(r"['’ʻ`]", "", cleaned)
+    cleaned = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+    if len(cleaned) > max_len:
+        trimmed = cleaned[:max_len].rsplit("-", 1)[0].strip("-")
+        cleaned = trimmed or cleaned[:max_len].strip("-")
+    return cleaned
+
+
 def build_seo_slug(data: dict, post_type: str, bq_id: str) -> str:
     """Generate a clean, concise, hyphenated, non-duplicative SEO slug for any CPT."""
     raw_title = (
@@ -102,35 +115,31 @@ def build_seo_slug(data: dict, post_type: str, bq_id: str) -> str:
         or data.get("airline_name")
         or ""
     )
-    primary = re.split(r"[:|–—]", str(raw_title))[0].strip()
 
     if post_type == "destinations":
-        base = data.get("destination_name") or primary or re.sub(r"^dest_", "", bq_id)
-        slug = slugify_term(base)
-        return slug or slugify_term(bq_id)
+        base = data.get("destination_name") or data.get("location_slug") or raw_title or re.sub(r"^dest_", "", bq_id)
+        return slugify_clean(base) or slugify_term(bq_id)
 
     if post_type in ("accommodations", "dining", "activities"):
-        name_slug = slugify_term(primary)
+        name_slug = slugify_clean(raw_title)
         city_raw = data.get("destination_name") or data.get("city") or ""
-        city_slug = slugify_term(city_raw)
+        city_slug = slugify_clean(city_raw)
         if not name_slug:
             stripped = re.sub(r"^(acc|din|act)_", "", bq_id)
-            name_slug = slugify_term(stripped)
+            name_slug = slugify_clean(stripped)
         elif city_slug and city_slug not in name_slug:
-            # Append city for strong local SEO & uniqueness without duplicating it
             name_slug = f"{name_slug}-{city_slug}"
-        # Trim to <= 75 chars on a hyphen boundary for clean URLs
-        if len(name_slug) > 75:
-            name_slug = name_slug[:75].rsplit("-", 1)[0].strip("-")
+        if len(name_slug) > 65:
+            name_slug = name_slug[:65].rsplit("-", 1)[0].strip("-")
         return name_slug or slugify_term(bq_id)
 
     if post_type == "credit_cards":
-        base = data.get("card_name") or primary or re.sub(r"^card_", "", bq_id)
-        return slugify_term(base) or slugify_term(bq_id)
+        base = data.get("card_name") or raw_title or re.sub(r"^(card|cc)_", "", bq_id)
+        return slugify_clean(base) or slugify_term(bq_id)
 
     if post_type == "airlines":
-        base = data.get("airline_name") or primary or re.sub(r"^airline_", "", bq_id)
-        return slugify_term(base) or slugify_term(bq_id)
+        base = data.get("airline_name") or raw_title or re.sub(r"^airline_", "", bq_id)
+        return slugify_clean(base) or slugify_term(bq_id)
 
     if post_type == "flight_routes":
         orig = slugify_term(data.get("origin_airport_code") or "")
