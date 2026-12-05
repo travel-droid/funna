@@ -156,12 +156,14 @@
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 
-                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-1.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                         <span class="flex items-center gap-1.5">
                             <i data-lucide="star" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
                             <span class="truncate"><?php echo esc_html($loyalty); ?></span>
                         </span>
                     </div>
+
+                    <?php echo funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
                 </div>
 
                 <div class="p-5 flex flex-col flex-grow">

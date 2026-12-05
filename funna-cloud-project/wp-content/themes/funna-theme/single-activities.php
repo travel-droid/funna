@@ -116,6 +116,7 @@
                             Book Ahead
                         </span>
                     <?php endif; ?>
+                    <?php echo funna_render_save_button($pid, 'hero'); ?>
                 </div>
                 <?php funna_render_editorial_byline($pid, false); ?>
             </div>

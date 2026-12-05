@@ -75,7 +75,7 @@ function funna_scripts() {
 			'funna-concierge-map',
 			get_template_directory_uri() . '/assets/js/concierge-map.js',
 			array( 'leaflet' ),
-			_S_VERSION,
+			'1.1.0',
 			true
 		);
 	}
@@ -84,7 +84,7 @@ function funna_scripts() {
 			'funna-points-finder',
 			get_template_directory_uri() . '/assets/js/points-finder.js',
 			array(),
-			'1.0.0',
+			'1.1.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -95,6 +95,16 @@ function funna_scripts() {
 		wp_enqueue_script(
 			'funna-global-search',
 			get_template_directory_uri() . '/assets/js/global-search.js',
+			array(),
+			'1.0.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+		wp_enqueue_script(
+			'funna-trip-drawer',
+			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
 			'1.0.0',
 			array(
@@ -740,15 +750,16 @@ function funna_get_destination_map_pois($dest_post_id) {
             }
 
             $pois[] = array(
-                'id'      => $pid,
-                'title'   => html_entity_decode(wp_strip_all_tags(get_the_title($pid)), ENT_QUOTES, 'UTF-8'),
-                'type'    => $src['poi_type'],
-                'url'     => get_permalink($pid),
-                'lat'     => round($lat, 6),
-                'lng'     => round($lng, 6),
-                'image'   => trim((string) get_post_meta($pid, 'hero_image_url', true)),
-                'address' => trim((string) get_post_meta($pid, 'street_address', true)),
-                'badge'   => $badge,
+                'id'        => $pid,
+                'title'     => html_entity_decode(wp_strip_all_tags(get_the_title($pid)), ENT_QUOTES, 'UTF-8'),
+                'type'      => $src['poi_type'],
+                'url'       => get_permalink($pid),
+                'lat'       => round($lat, 6),
+                'lng'       => round($lng, 6),
+                'image'     => trim((string) get_post_meta($pid, 'hero_image_url', true)),
+                'address'   => trim((string) get_post_meta($pid, 'street_address', true)),
+                'badge'     => $badge,
+                'trip_item' => funna_build_trip_item_payload($pid),
             );
         }
     }
@@ -897,13 +908,16 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                         $sub_label = 'Verified Experience';
                     }
                 ?>
-                <div class="min-w-[255px] sm:min-w-[285px] md:min-w-[310px] max-w-[310px] flex-shrink-0 snap-start">
+                <div class="relative min-w-[255px] sm:min-w-[285px] md:min-w-[310px] max-w-[310px] flex-shrink-0 snap-start">
+                    <?php if (in_array($post_type, array('accommodations', 'dining', 'activities'), true)) : ?>
+                        <?php echo funna_render_save_button($post_id, 'card', 'absolute top-3 right-3 z-20'); ?>
+                    <?php endif; ?>
                     <a href="<?php the_permalink(); ?>" class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
                         <div class="h-44 overflow-hidden relative bg-funna-navy">
                             <img src="<?php echo esc_url($thumb); ?>"
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                            <div class="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                            <div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                                 <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
                             </div>
                         </div>
@@ -1980,6 +1994,9 @@ function funna_flush_search_index_cache( $post_id ) {
     if ( in_array( $pt, array( 'accommodations', 'flight_routes', 'credit_cards', 'airlines' ), true ) ) {
         delete_transient( 'funna_pf_dataset_v2' );
     }
+    if ( $pt === 'credit_cards' ) {
+        delete_transient( 'funna_trip_cards_v1' );
+    }
 }
 add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
@@ -2868,3 +2885,278 @@ function funna_resolve_top_redemptions( $dest_post_id = 0 ) {
     set_transient( 'funna_global_top10_v2', $global_items, HOUR_IN_SECONDS );
     return $global_items;
 }
+
+/**
+ * MY TRIP / SAVED ITINERARY HELPERS & /wp-json/funna/v1/trip-hydrate ENDPOINT
+ * 100% client-side (localStorage) — zero PHP sessions or cookies so Cloudflare edge cache stays intact.
+ */
+function funna_dining_price_tier_estimate( $price_tier ) {
+    $raw   = trim( (string) $price_tier );
+    $count = substr_count( $raw, '$' );
+    if ( $count <= 0 ) {
+        return 55;
+    }
+    if ( $count === 1 ) {
+        return 25;
+    }
+    if ( $count === 2 ) {
+        return 55;
+    }
+    if ( $count === 3 ) {
+        return 110;
+    }
+    return 220;
+}
+
+function funna_build_trip_item_payload( $post_id ) {
+    $pid = (int) $post_id;
+    if ( $pid <= 0 || get_post_status( $pid ) !== 'publish' ) {
+        return null;
+    }
+
+    $pt       = get_post_type( $pid );
+    $silo_map = array(
+        'accommodations' => 'stay',
+        'dining'         => 'dining',
+        'activities'     => 'activity',
+    );
+    if ( ! isset( $silo_map[ $pt ] ) ) {
+        return null;
+    }
+    $silo = $silo_map[ $pt ];
+
+    $fallbacks = array(
+        'stay'     => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=75',
+        'dining'   => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=75',
+        'activity' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=800&q=75',
+    );
+
+    $raw_title = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+    $title     = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) );
+    if ( $title === '' ) {
+        $title = trim( $raw_title );
+    }
+
+    $permalink = get_permalink( $pid );
+    $rel_url   = $permalink ? ( wp_make_link_relative( $permalink ) ?: $permalink ) : '';
+    $img       = funna_image_or_fallback( get_post_meta( $pid, 'hero_image_url', true ), $fallbacks[ $silo ] );
+
+    $geo      = funna_get_post_geo_meta( $pid );
+    $loc_slug = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+    $city     = trim( (string) ( $geo['destination_name'] ?: get_post_meta( $pid, 'city', true ) ) );
+    if ( $city === '' && $loc_slug !== '' ) {
+        $city = funna_format_slug( $loc_slug );
+    }
+    $country = trim( (string) $geo['country'] );
+    if ( $city !== '' && $country !== '' && strcasecmp( $city, $country ) !== 0 ) {
+        $loc = $city . ', ' . $country;
+    } else {
+        $loc = $city !== '' ? $city : $country;
+    }
+
+    $payload = array(
+        'id'    => $pid,
+        'silo'  => $silo,
+        'title' => $title,
+        'url'   => $rel_url,
+        'img'   => $img,
+        'loc'   => $loc,
+        'city'  => $city,
+        'slug'  => $loc_slug,
+    );
+
+    if ( $silo === 'stay' ) {
+        $prog           = strtolower( trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) ) );
+        $pts_raw        = get_post_meta( $pid, 'points_cost_low', true );
+        $is_independent = ( $prog === 'independent-cash' || $prog === 'independent-luxury' || ! is_numeric( $pts_raw ) || (float) $pts_raw <= 0 );
+        $cash_raw       = get_post_meta( $pid, 'cash_rate_low', true );
+        $raw_tp         = get_post_meta( $pid, 'transfer_partners', true );
+        $partners       = array();
+        if ( ! $is_independent && is_array( $raw_tp ) ) {
+            $partners = array_values( array_unique( array_filter( array_map( 'trim', array_map( 'strval', $raw_tp ) ) ) ) );
+        }
+
+        $payload['pts']      = $is_independent ? 0 : (int) round( (float) $pts_raw );
+        $payload['cash']     = ( is_numeric( $cash_raw ) && (float) $cash_raw > 0 ) ? (int) round( (float) $cash_raw ) : 0;
+        $payload['prog']     = $prog !== '' ? $prog : ( $is_independent ? 'independent-cash' : '' );
+        $payload['partners'] = $partners;
+        $payload['book_url'] = funna_build_stay22_booking_url( $pid, 'stay' );
+    } elseif ( $silo === 'dining' ) {
+        $price_tier = trim( (string) get_post_meta( $pid, 'price_tier', true ) ) ?: '$$';
+        $accolade   = trim( (string) get_post_meta( $pid, 'accolade_badge', true ) );
+        $cuisines   = get_post_meta( $pid, 'cuisine_type', true );
+        $badge      = '';
+        if ( $accolade !== '' && strcasecmp( $accolade, 'Local Classic' ) !== 0 ) {
+            $badge = $accolade;
+        } elseif ( is_array( $cuisines ) && ! empty( $cuisines[0] ) ) {
+            $badge = trim( (string) $cuisines[0] );
+        } else {
+            $badge = 'Curated Dining';
+        }
+
+        $payload['price'] = $price_tier;
+        $payload['cash']  = funna_dining_price_tier_estimate( $price_tier );
+        $payload['badge'] = $badge;
+    } else {
+        $cost_raw = get_post_meta( $pid, 'cash_cost_adult', true );
+        $dur_raw  = get_post_meta( $pid, 'duration_hours', true );
+        $dur_fmt  = ( is_numeric( $dur_raw ) && (float) $dur_raw > 0 )
+            ? rtrim( rtrim( number_format( (float) $dur_raw, 1 ), '0' ), '.' ) . ' hrs'
+            : '';
+
+        $payload['cash']     = ( is_numeric( $cost_raw ) && (float) $cost_raw > 0 ) ? (int) round( (float) $cost_raw ) : 0;
+        $payload['dur']      = $dur_fmt;
+        $payload['book_url'] = funna_build_stay22_booking_url( $pid, 'activity' );
+    }
+
+    return $payload;
+}
+
+function funna_render_save_button( $post_id, $variant = 'card', $extra_classes = '' ) {
+    $payload = funna_build_trip_item_payload( $post_id );
+    if ( ! $payload ) {
+        return '';
+    }
+
+    $json      = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+    $title_lbl = 'Save ' . $payload['title'] . ' to My Trip';
+    $heart_svg = '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+
+    if ( $variant === 'hero' ) {
+        $cls = trim( 'funna-save-btn inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-black text-xs md:text-sm transition-all cursor-pointer shadow-sm ' . $extra_classes );
+        return '<button type="button"'
+            . ' class="' . esc_attr( $cls ) . '"'
+            . ' data-trip-variant="hero"'
+            . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
+            . ' data-trip-item="' . esc_attr( $json ) . '"'
+            . ' aria-pressed="false"'
+            . ' aria-label="' . esc_attr( $title_lbl ) . '">'
+            . $heart_svg
+            . '<span data-trip-btn-label>Save to My Trip</span>'
+            . '</button>';
+    }
+
+    $cls = trim( 'funna-save-btn w-9 h-9 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/10 backdrop-blur-md shadow-md flex items-center justify-center transition-all cursor-pointer ' . $extra_classes );
+    return '<button type="button"'
+        . ' class="' . esc_attr( $cls ) . '"'
+        . ' data-trip-variant="card"'
+        . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
+        . ' data-trip-item="' . esc_attr( $json ) . '"'
+        . ' aria-pressed="false"'
+        . ' aria-label="' . esc_attr( $title_lbl ) . '"'
+        . ' title="' . esc_attr( $title_lbl ) . '">'
+        . $heart_svg
+        . '</button>';
+}
+
+function funna_get_active_cards_summary() {
+    $cache_key = 'funna_trip_cards_v1';
+    $cached    = get_transient( $cache_key );
+    if ( is_array( $cached ) ) {
+        return $cached;
+    }
+
+    $cards   = array();
+    $cards_q = new WP_Query( array(
+        'post_type'      => 'credit_cards',
+        'post_status'    => 'publish',
+        'posts_per_page' => 50,
+        'no_found_rows'  => true,
+    ) );
+
+    foreach ( $cards_q->posts as $cp ) {
+        $cid = (int) $cp->ID;
+        if ( ! funna_meta_bool( $cid, 'is_active' ) ) {
+            continue;
+        }
+        $raw_tp = get_post_meta( $cid, 'transfer_partners', true );
+        $fee    = get_post_meta( $cid, 'annual_fee', true );
+        $cards[] = array(
+            'id'        => $cid,
+            'name'      => (string) ( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) ),
+            'issuer'    => (string) get_post_meta( $cid, 'issuer', true ),
+            'ecosystem' => (string) get_post_meta( $cid, 'points_ecosystem', true ),
+            'bonus'     => (string) get_post_meta( $cid, 'current_bonus', true ),
+            'spend'     => (string) get_post_meta( $cid, 'spend_requirement', true ),
+            'fee'       => is_numeric( $fee ) ? '$' . number_format( (float) $fee ) . '/yr' : 'See Terms',
+            'perk'      => (string) get_post_meta( $cid, 'highlight_perk', true ),
+            'best_for'  => (string) ( get_post_meta( $cid, 'best_for_tag', true ) ?: 'Top Points Pick' ),
+            'url'       => (string) ( get_post_meta( $cid, 'referral_url', true ) ?: home_url( '/credit-cards/' ) ),
+            'partners'  => is_array( $raw_tp ) ? array_values( array_map( 'strval', $raw_tp ) ) : array(),
+        );
+    }
+
+    set_transient( $cache_key, $cards, HOUR_IN_SECONDS );
+    return $cards;
+}
+
+function funna_rest_trip_hydrate( WP_REST_Request $request ) {
+    $raw_ids = (string) $request->get_param( 'ids' );
+    $parts   = array_filter( array_map( 'absint', explode( ',', $raw_ids ) ), function ( $n ) {
+        return $n > 0;
+    } );
+    $ids = array_slice( array_values( array_unique( $parts ) ), 0, 25 );
+
+    if ( empty( $ids ) ) {
+        $resp = new WP_REST_Response( array(), 200 );
+        $resp->header( 'Cache-Control', 'public, max-age=3600' );
+        return $resp;
+    }
+
+    $sorted = $ids;
+    sort( $sorted, SORT_NUMERIC );
+    $cache_key = 'funna_trip_hyd_' . md5( implode( ',', $sorted ) );
+    $cached    = get_transient( $cache_key );
+
+    if ( is_array( $cached ) ) {
+        $by_id = array();
+        foreach ( $cached as $row ) {
+            if ( ! empty( $row['id'] ) ) {
+                $by_id[ (int) $row['id'] ] = $row;
+            }
+        }
+    } else {
+        $q = new WP_Query( array(
+            'post_type'      => array( 'accommodations', 'dining', 'activities' ),
+            'post_status'    => 'publish',
+            'post__in'       => $sorted,
+            'posts_per_page' => 25,
+            'no_found_rows'  => true,
+        ) );
+        $by_id = array();
+        foreach ( $q->posts as $p ) {
+            $item = funna_build_trip_item_payload( $p->ID );
+            if ( $item ) {
+                $by_id[ (int) $p->ID ] = $item;
+            }
+        }
+        set_transient( $cache_key, array_values( $by_id ), HOUR_IN_SECONDS );
+    }
+
+    $ordered = array();
+    foreach ( $ids as $id ) {
+        if ( isset( $by_id[ $id ] ) ) {
+            $ordered[] = $by_id[ $id ];
+        }
+    }
+
+    $resp = new WP_REST_Response( $ordered, 200 );
+    $resp->header( 'Cache-Control', 'public, max-age=3600' );
+    return $resp;
+}
+
+add_action( 'rest_api_init', function () {
+    register_rest_route( 'funna/v1', '/trip-hydrate', array(
+        'methods'             => 'GET',
+        'callback'            => 'funna_rest_trip_hydrate',
+        'permission_callback' => '__return_true',
+    ) );
+} );
+
+function funna_render_trip_drawer() {
+    if ( is_admin() ) {
+        return;
+    }
+    get_template_part( 'template-parts/trip-drawer' );
+}
+add_action( 'wp_footer', 'funna_render_trip_drawer', 6 );

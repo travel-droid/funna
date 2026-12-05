@@ -73,6 +73,19 @@
 
         const badgeText = poi.badge ? typeMeta.label + ' \u2022 ' + poi.badge : typeMeta.label;
         const gmapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(poi.lat + ',' + poi.lng);
+        let saveBtnHtml = '';
+        if (poi.trip_item && poi.trip_item.id) {
+            saveBtnHtml =
+                '<button type="button" class="funna-save-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy font-black text-[10px] uppercase tracking-wider cursor-pointer transition-colors"' +
+                ' data-trip-variant="popup"' +
+                ' data-trip-id="' + escapeHtml(poi.trip_item.id) + '"' +
+                ' data-trip-item="' + escapeHtml(JSON.stringify(poi.trip_item)) + '"' +
+                ' aria-pressed="false"' +
+                ' aria-label="Save ' + escapeHtml(poi.title) + ' to My Trip">' +
+                    '<svg data-trip-heart width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+                    '<span data-trip-btn-label>Save</span>' +
+                '</button>';
+        }
 
         return (
             '<div style="font-family:\'Nunito\',sans-serif;background:#ffffff;color:#0b3252;">' +
@@ -84,9 +97,12 @@
                     '<h4 style="margin:0 0 8px;font-family:\'Playfair Display\',serif;font-size:14px;line-height:1.3;font-weight:900;color:#0b3252;">' +
                         escapeHtml(poi.title) +
                     '</h4>' +
-                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #f1f5f9;">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:8px;border-top:1px solid #f1f5f9;">' +
                         '<a href="' + escapeHtml(poi.url) + '" style="font-size:11px;font-weight:900;color:#d82823;text-decoration:none;letter-spacing:0.04em;">View Guide &rarr;</a>' +
-                        '<a href="' + escapeHtml(gmapsUrl) + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#6bb1a6;text-decoration:none;">Google Maps</a>' +
+                        '<div style="display:flex;align-items:center;gap:6px;">' +
+                            saveBtnHtml +
+                            '<a href="' + escapeHtml(gmapsUrl) + '" target="_blank" rel="noopener" style="font-size:11px;font-weight:700;color:#6bb1a6;text-decoration:none;">Map</a>' +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
             '</div>'
@@ -139,6 +155,11 @@
         });
         map.on('mouseout', function () {
             map.scrollWheelZoom.disable();
+        });
+        map.on('popupopen', function () {
+            if (window.FunnaTrip && typeof window.FunnaTrip.syncButtons === 'function') {
+                window.FunnaTrip.syncButtons();
+            }
         });
 
         const activeLayer = L.featureGroup().addTo(map);

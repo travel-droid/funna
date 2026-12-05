@@ -100,10 +100,11 @@ $act_q = new WP_Query(array(
                 <div class="relative h-48 overflow-hidden bg-funna-navy">
                     <img src="<?php echo esc_url($img); ?>" alt="<?php echo esc_attr(get_the_title($pid)); ?>" loading="lazy"
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                    <div class="absolute top-3 left-3 bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider">
+                    <div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider truncate">
                         <?php echo esc_html($term->name); ?>
                     </div>
-                    <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md <?php echo $is_free ? 'bg-funna-teal text-white' : 'bg-white/95 text-funna-navy'; ?>">
+                    <?php echo funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
+                    <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md <?php echo $is_free ? 'bg-funna-teal text-white' : 'bg-white/95 text-funna-navy'; ?>">
                         <?php echo esc_html($cost_lbl); ?>
                     </div>
                 </div>

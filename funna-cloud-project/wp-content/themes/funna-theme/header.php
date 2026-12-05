@@ -85,6 +85,13 @@
 
             <div class="flex-1 flex justify-end items-center gap-2 sm:gap-3.5">
                 <button type="button"
+                        data-trip-open
+                        aria-label="Open My Trip saved itinerary"
+                        class="lg:hidden relative text-current p-2 rounded-full hover:opacity-80 transition-opacity cursor-pointer">
+                    <i data-lucide="bookmark" class="w-5 h-5"></i>
+                    <span data-trip-badge class="hidden absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-funna-red text-white text-[9px] font-black leading-none items-center justify-center shadow-sm">0</span>
+                </button>
+                <button type="button"
                         data-search-open
                         aria-label="Search cities, hotels, dining, and activities"
                         class="lg:hidden text-current p-2 rounded-full hover:opacity-80 transition-opacity cursor-pointer">
@@ -94,16 +101,26 @@
                     <i data-lucide="menu" class="w-6 h-6"></i>
                 </button>
 
-                <div class="hidden lg:flex items-center gap-3">
+                <div class="hidden lg:flex items-center gap-2.5">
                     <button type="button"
                             id="global-search-trigger"
                             data-search-open
                             aria-label="Open search (Command+K)"
-                            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border transition-all cursor-pointer <?php echo $has_hero ? 'bg-white/15 border-white/25 text-white hover:bg-white/25' : 'bg-funna-cream border-funna-navy/15 text-funna-navy hover:border-funna-teal'; ?>">
+                            class="inline-flex items-center gap-2 px-3 py-2 rounded-full border transition-all cursor-pointer <?php echo $has_hero ? 'bg-white/15 border-white/25 text-white hover:bg-white/25' : 'bg-funna-cream border-funna-navy/15 text-funna-navy hover:border-funna-teal'; ?>">
                         <i data-lucide="search" class="w-3.5 h-3.5 shrink-0 opacity-85"></i>
                         <span class="hidden xl:inline text-[11px] font-bold opacity-85 whitespace-nowrap">Search cities, hotels, dining...</span>
                         <span class="xl:hidden text-[11px] font-bold opacity-85 whitespace-nowrap">Search...</span>
                         <kbd data-search-kbd class="ml-0.5 px-1.5 py-0.5 text-[9px] font-black rounded border border-current/25 opacity-75 leading-none">⌘K</kbd>
+                    </button>
+
+                    <button type="button"
+                            id="trip-drawer-trigger"
+                            data-trip-open
+                            aria-label="Open My Trip saved itinerary"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border transition-all cursor-pointer whitespace-nowrap <?php echo $has_hero ? 'bg-white/15 border-white/25 text-white hover:bg-white/25' : 'bg-funna-cream border-funna-navy/15 text-funna-navy hover:border-funna-teal'; ?>">
+                        <i data-lucide="bookmark" class="w-3.5 h-3.5 shrink-0 text-funna-teal"></i>
+                        <span class="text-[11px] font-black tracking-wide">My Trip</span>
+                        <span data-trip-badge class="hidden min-w-[18px] h-[18px] px-1.5 rounded-full bg-funna-red text-white text-[10px] font-black leading-none items-center justify-center shadow-sm">0</span>
                     </button>
 
                     <a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="bg-funna-red text-white px-4 xl:px-5 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20 inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -160,6 +177,7 @@
             const nav = document.getElementById('main-nav');
             const logo = document.getElementById('nav-logo');
             const searchTrigger = document.getElementById('global-search-trigger');
+            const tripTrigger = document.getElementById('trip-drawer-trigger');
             const disclosure = document.getElementById('disclosure-bar');
             const hasHero = <?php echo $has_hero ? 'true' : 'false'; ?>;
             if (!nav || !logo) return;
@@ -171,18 +189,20 @@
                 nav.classList.remove('bg-transparent', 'border-transparent', 'text-white');
                 nav.classList.add('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.remove('brightness-0', 'invert');
-                if (searchTrigger) {
-                    searchTrigger.classList.remove('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
-                    searchTrigger.classList.add('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
-                }
+                [searchTrigger, tripTrigger].forEach(function (btn) {
+                    if (!btn) return;
+                    btn.classList.remove('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
+                    btn.classList.add('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
+                });
             } else {
                 nav.classList.add('bg-transparent', 'border-transparent', 'text-white');
                 nav.classList.remove('bg-white/95', 'backdrop-blur-md', 'border-gray-200', 'shadow-sm', 'text-funna-navy');
                 logo.classList.add('brightness-0', 'invert');
-                if (searchTrigger) {
-                    searchTrigger.classList.add('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
-                    searchTrigger.classList.remove('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
-                }
+                [searchTrigger, tripTrigger].forEach(function (btn) {
+                    if (!btn) return;
+                    btn.classList.add('bg-white/15', 'border-white/25', 'text-white', 'hover:bg-white/25');
+                    btn.classList.remove('bg-funna-cream', 'border-funna-navy/15', 'text-funna-navy', 'hover:border-funna-teal');
+                });
             }
         }
 

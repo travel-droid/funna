@@ -116,32 +116,35 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                          class="group bg-funna-cream/45 hover:bg-white rounded-2xl border border-funna-navy/10 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 transition-all duration-300 flex flex-col sm:flex-row">
 
                     <!-- Left / Top Thumbnail -->
-                    <a href="<?php echo esc_url( $item['url'] ); ?>"
-                       class="relative sm:w-52 md:w-56 h-48 sm:h-auto shrink-0 overflow-hidden bg-funna-navy block">
-                        <img src="<?php echo esc_url( $item['image'] ); ?>"
-                             alt="<?php echo esc_attr( $item['title'] ); ?>"
-                             loading="lazy"
-                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
-                        <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-funna-navy/20"></div>
+                    <div class="relative sm:w-52 md:w-56 h-48 sm:h-auto shrink-0 overflow-hidden bg-funna-navy">
+                        <a href="<?php echo esc_url( $item['url'] ); ?>" class="block w-full h-full">
+                            <img src="<?php echo esc_url( $item['image'] ); ?>"
+                                 alt="<?php echo esc_attr( $item['title'] ); ?>"
+                                 loading="lazy"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
+                            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-funna-navy/20"></div>
+                        </a>
 
-                        <!-- Rank Medal -->
-                        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full border text-xs font-black tracking-wider shadow-md <?php echo esc_attr( $rank_bg ); ?>">
-                            #<?php echo esc_html( $item['rank'] ); ?>
+                        <!-- Rank Medal + CPP Badge -->
+                        <div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
+                            <div class="px-2.5 py-1 rounded-full border text-xs font-black tracking-wider shadow-md <?php echo esc_attr( $rank_bg ); ?>">
+                                #<?php echo esc_html( $item['rank'] ); ?>
+                            </div>
+                            <div class="px-2.5 py-1 rounded-full bg-funna-teal text-white text-[11px] font-black shadow-md">
+                                <?php echo esc_html( $item['cpp_label'] ); ?>
+                            </div>
                         </div>
 
-                        <!-- CPP Badge -->
-                        <div class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-funna-teal text-white text-[11px] font-black shadow-md">
-                            <?php echo esc_html( $item['cpp_label'] ); ?>
-                        </div>
+                        <?php echo funna_render_save_button( $item['post_id'], 'card', 'absolute top-3 right-3 z-20' ); ?>
 
                         <!-- Sweet-Spot Tag -->
-                        <div class="absolute bottom-3 left-3 right-3">
+                        <div class="absolute bottom-3 left-3 right-3 pointer-events-none">
                             <span class="inline-flex items-center gap-1 bg-funna-navy/85 backdrop-blur-md border border-white/20 text-funna-teal text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full max-w-full truncate">
                                 <i data-lucide="zap" class="w-3 h-3 shrink-0"></i>
                                 <span class="truncate"><?php echo esc_html( $item['sweet_spot_tag'] ); ?></span>
                             </span>
                         </div>
-                    </a>
+                    </div>
 
                     <!-- Right / Body Content -->
                     <div class="p-4 md:p-5 flex flex-col flex-grow min-w-0">

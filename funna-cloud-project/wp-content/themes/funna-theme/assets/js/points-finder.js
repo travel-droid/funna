@@ -259,15 +259,44 @@
             ? '<span class="inline-flex items-center gap-1 text-[10px] font-black text-funna-red bg-funna-red/10 border border-funna-red/20 px-2.5 py-0.5 rounded-full">Only ' + fmtNum(gap) + ' pts away</span>'
             : '<span class="inline-flex items-center gap-1 text-[10px] font-bold text-funna-teal">' + fmtNum(remaining) + ' pts left over</span>';
 
+        var relUrl = String(s.url || '').replace(/^https?:\/\/[^/]+/, '') || String(s.url || '');
+        var tripItem = {
+            id: s.id,
+            silo: 'stay',
+            title: s.title,
+            url: relUrl,
+            img: s.image || '',
+            loc: locText,
+            city: s.destination_name || '',
+            slug: s.location_slug || '',
+            pts: Number(s.points_low) || 0,
+            cash: Number(s.cash_low) || 0,
+            prog: s.loyalty_program || '',
+            partners: Array.isArray(s.transfer_partners) ? s.transfer_partners : [],
+            book_url: s.stay22_url || ''
+        };
+        var saveBtnHtml =
+            '<button type="button"' +
+            ' class="funna-save-btn w-9 h-9 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/10 backdrop-blur-md shadow-md flex items-center justify-center transition-all cursor-pointer absolute top-3 right-3 z-20"' +
+            ' data-trip-variant="card"' +
+            ' data-trip-id="' + esc(s.id) + '"' +
+            ' data-trip-item="' + esc(JSON.stringify(tripItem)) + '"' +
+            ' aria-pressed="false"' +
+            ' aria-label="Save ' + esc(s.title) + ' to My Trip"' +
+            ' title="Save ' + esc(s.title) + ' to My Trip">' +
+                '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+            '</button>';
+
         return (
             '<article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">' +
                 '<div class="relative h-44 overflow-hidden bg-funna-navy">' +
                     '<img src="' + esc(s.image) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">' +
-                    '<div class="absolute top-3 left-3 max-w-[65%] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase truncate">' +
+                    '<div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase truncate">' +
                         esc(s.loyalty_label) +
                     '</div>' +
+                    saveBtnHtml +
                     (cppVal > 0
-                        ? '<div class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-black shadow-md ' + cppBadgeCls + '">' + cppVal.toFixed(2) + '&cent;/pt</div>'
+                        ? '<div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black shadow-md ' + cppBadgeCls + '">' + cppVal.toFixed(2) + '&cent;/pt</div>'
                         : '') +
                 '</div>' +
                 '<div class="p-4 md:p-5 flex flex-col flex-grow">' +
@@ -583,9 +612,12 @@
         // Render dynamic top-up credit cards
         renderCardsSection();
 
-        // Re-hydrate Lucide icons
+        // Re-hydrate Lucide icons & saved trip buttons
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
             window.lucide.createIcons();
+        }
+        if (window.FunnaTrip && typeof window.FunnaTrip.syncButtons === 'function') {
+            window.FunnaTrip.syncButtons();
         }
 
         syncUrl();

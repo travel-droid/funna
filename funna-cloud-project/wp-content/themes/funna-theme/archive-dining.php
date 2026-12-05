@@ -123,12 +123,14 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 
-                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-1.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                         <span class="flex items-center gap-1.5">
                             <i data-lucide="utensils" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
                             <span class="truncate"><?php echo esc_html($badge_label); ?></span>
                         </span>
                     </div>
+
+                    <?php echo funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
 
                     <?php if ($has_accolade) : ?>
                         <div class="absolute bottom-3 left-3.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-md border <?php echo $is_michelin ? 'bg-amber-400 text-funna-navy border-amber-200' : 'bg-funna-teal text-funna-navy border-white/30'; ?>">

@@ -90,6 +90,7 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
                         <i data-lucide="calendar-check" class="w-4 h-4 text-funna-red"></i>
                         <?php echo $res_required ? 'Reservations Recommended' : 'Walk-ins Welcome'; ?>
                     </span>
+                    <?php echo funna_render_save_button($pid, 'hero'); ?>
                 </div>
                 <?php funna_render_editorial_byline($pid, false); ?>
             </div>
