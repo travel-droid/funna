@@ -1192,28 +1192,38 @@ STRICT EDITORIAL & GROUNDING RULES:
     response = None
     used_model = model_candidates[0]
     last_err = None
-    for candidate in model_candidates[:6]:
-        try:
-            used_model = candidate
-            print(f"  Calling Gemini ({candidate}) for '{clean_city}' [{cfg['label']}]...", flush=True)
-            response = genai_client.models.generate_content(
-                model=candidate,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=DestinationBundle,
-                    temperature=0.25,
-                ),
-            )
+    for candidate in model_candidates[:8]:
+        for attempt in range(2):
+            try:
+                used_model = candidate
+                print(f"  Calling Gemini ({candidate}) for '{clean_city}' [{cfg['label']}]...", flush=True)
+                response = genai_client.models.generate_content(
+                    model=candidate,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=DestinationBundle,
+                        temperature=0.25,
+                    ),
+                )
+                break
+            except Exception as err:
+                last_err = err
+                code = getattr(err, "code", None)
+                is_transient = isinstance(err, genai_errors.APIError) and code in (404, 408, 429, 500, 503, 504)
+                is_timeout = "timeout" in str(err).lower() or "timed out" in str(err).lower()
+                if not (is_transient or is_timeout):
+                    raise
+                if attempt == 0 and code in (503, 504):
+                    import time
+                    time.sleep(3)
+                    continue
+                if force_model:
+                    raise
+                print(f"  Model '{candidate}' unavailable ({code or type(err).__name__}); trying next Flash model...", flush=True)
+                break
+        if response is not None:
             break
-        except Exception as err:
-            last_err = err
-            code = getattr(err, "code", None)
-            is_transient = isinstance(err, genai_errors.APIError) and code in (404, 408, 429, 500, 503, 504)
-            is_timeout = "timeout" in str(err).lower() or "timed out" in str(err).lower()
-            if force_model or not (is_transient or is_timeout):
-                raise
-            print(f"  Model '{candidate}' unavailable ({code or type(err).__name__}); trying next Flash model...", flush=True)
     if response is None and last_err is not None:
         raise last_err
 
@@ -1650,6 +1660,22 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         for r in bundle["activities"]:
             r["nearby_dining_ids"] = list(dict.fromkeys(remap.get(x, x) for x in r["nearby_dining_ids"]))
 
+    # Union any existing destination top_*_ids in Python (BigQuery forbids correlated subqueries inside MERGE UPDATE SET)
+    ex_dest_arrs = list(
+        bq.query(
+            f"SELECT top_accommodation_ids, top_dining_ids, top_activity_ids "
+            f"FROM `{PROJECT_ID}.{DATASET_ID}.destinations` WHERE bq_sync_id = @sid LIMIT 1",
+            job_config=bigquery.QueryJobConfig(
+                query_parameters=[bigquery.ScalarQueryParameter("sid", "STRING", str(d["bq_sync_id"]))]
+            ),
+        ).result()
+    )
+    if ex_dest_arrs:
+        ed = dict(ex_dest_arrs[0])
+        d["top_accommodation_ids"] = list(dict.fromkeys([x for x in (ed.get("top_accommodation_ids") or []) if x] + d["top_accommodation_ids"]))
+        d["top_dining_ids"] = list(dict.fromkeys([x for x in (ed.get("top_dining_ids") or []) if x] + d["top_dining_ids"]))
+        d["top_activity_ids"] = list(dict.fromkeys([x for x in (ed.get("top_activity_ids") or []) if x] + d["top_activity_ids"]))
+
     # 1. MERGE destinations
     dest_sql = f"""
     MERGE `{PROJECT_ID}.{DATASET_ID}.destinations` T
@@ -1692,9 +1718,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       country = S.country,
       destination_name = S.destination_name,
       destination_types = S.destination_types,
-      top_accommodation_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_accommodation_ids, ARRAY<STRING>[]), S.top_accommodation_ids)) AS x WHERE x IS NOT NULL AND x != ''),
-      top_dining_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_dining_ids, ARRAY<STRING>[]), S.top_dining_ids)) AS x WHERE x IS NOT NULL AND x != ''),
-      top_activity_ids = ARRAY(SELECT DISTINCT x FROM UNNEST(ARRAY_CONCAT(IFNULL(T.top_activity_ids, ARRAY<STRING>[]), S.top_activity_ids)) AS x WHERE x IS NOT NULL AND x != ''),
+      top_accommodation_ids = S.top_accommodation_ids,
+      top_dining_ids = S.top_dining_ids,
+      top_activity_ids = S.top_activity_ids,
       best_months_to_visit = S.best_months_to_visit,
       weather_vibe = S.weather_vibe,
       closest_airports = S.closest_airports,
