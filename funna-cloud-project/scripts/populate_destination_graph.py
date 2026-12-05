@@ -2757,10 +2757,14 @@ def print_bundle_summary(bundle: Dict[str, Any], model_id: str, in_tok: int, out
     acts = bundle["activities"]
     rts = bundle["flight_routes"]
 
-    pts_min = min(a["points_cost_low"] for a in accs) if accs else 0
-    pts_max = max(a["points_cost_high"] for a in accs) if accs else 0
-    cash_min = min(a["cash_rate_low"] for a in accs) if accs else 0
-    cash_max = max(a["cash_rate_high"] for a in accs) if accs else 0
+    pts_lows = [int(a["points_cost_low"]) for a in accs if a.get("points_cost_low")]
+    pts_highs = [int(a["points_cost_high"]) for a in accs if a.get("points_cost_high")]
+    cash_lows = [int(a["cash_rate_low"]) for a in accs if a.get("cash_rate_low")]
+    cash_highs = [int(a["cash_rate_high"]) for a in accs if a.get("cash_rate_high")]
+    pts_min = min(pts_lows) if pts_lows else 0
+    pts_max = max(pts_highs) if pts_highs else 0
+    cash_min = min(cash_lows) if cash_lows else 0
+    cash_max = max(cash_highs) if cash_highs else 0
 
     accolade_counts: Dict[str, int] = {}
     for x in dins:
