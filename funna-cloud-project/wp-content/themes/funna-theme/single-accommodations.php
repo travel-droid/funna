@@ -17,6 +17,13 @@
     $resort_fee       = get_post_meta($pid, 'resort_fee_cash', true);
     $perks            = get_post_meta($pid, 'elite_status_perks', true);
     $vibe             = get_post_meta($pid, 'content_intro_vibe', true);
+    $room_rec         = trim((string) get_post_meta($pid, 'content_room_recommendation', true));
+    $pros_cons        = trim((string) get_post_meta($pid, 'content_pros_cons', true));
+    $on_prop_dining   = trim((string) get_post_meta($pid, 'on_property_dining', true));
+    $amenities_raw    = get_post_meta($pid, 'amenity_highlights', true);
+    $amenities_list   = is_array($amenities_raw)
+        ? array_values(array_filter(array_map('trim', array_map('strval', $amenities_raw))))
+        : array();
     $verified_str     = funna_format_verified_date(get_post_meta($pid, 'last_verified_timestamp', true));
 
     $has_lounge  = funna_meta_bool($pid, 'has_club_lounge');
@@ -105,9 +112,24 @@
                 <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">
                     The Property Vibe
                 </h2>
-                <p class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5">
-                    <?php echo esc_html($vibe); ?>
-                </p>
+                <div class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5 space-y-4">
+                    <?php echo wpautop(wp_kses_post($vibe)); ?>
+                </div>
+                <?php if (!empty($amenities_list)) : ?>
+                    <div class="mt-5 pt-4 border-t border-gray-100">
+                        <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/60 mb-2.5">
+                            Standout Amenities
+                        </span>
+                        <div class="flex flex-wrap gap-2">
+                            <?php foreach ($amenities_list as $am_item) : ?>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-teal/25 text-xs font-bold text-funna-navy">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-funna-teal shrink-0"></i>
+                                    <?php echo esc_html($am_item); ?>
+                                </span>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="bg-funna-teal/10 border-l-8 border-funna-navy rounded-r-2xl p-6 md:p-8 shadow-sm relative overflow-hidden reveal">
@@ -206,8 +228,8 @@
                     What to Expect with Status
                 </h3>
 
-                <div class="bg-funna-cream/50 rounded-xl p-5 mb-5 text-gray-700 text-sm md:text-base leading-relaxed border border-funna-teal/15">
-                    <?php echo wp_kses_post($perks); ?>
+                <div class="bg-funna-cream/50 rounded-xl p-5 mb-5 text-gray-700 text-sm md:text-base leading-relaxed border border-funna-teal/15 space-y-3">
+                    <?php echo wpautop(wp_kses_post($perks)); ?>
                 </div>
 
                 <div class="flex flex-wrap gap-5 pt-2">
@@ -226,6 +248,53 @@
                     </div>
                 </div>
             </div>
+
+            <?php if ($room_rec !== '' || $pros_cons !== '' || $on_prop_dining !== '') : ?>
+                <div class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal space-y-5">
+                    <div>
+                        <span class="eyebrow !mb-0.5">Insider Property Playbook</span>
+                        <h3 class="text-xl md:text-2xl font-black text-funna-navy font-heading">
+                            Room Strategy, Dining &amp; Honest Verdict
+                        </h3>
+                    </div>
+
+                    <?php if ($room_rec !== '') : ?>
+                        <div class="bg-funna-cream/60 rounded-xl p-4 md:p-5 border border-funna-navy/10">
+                            <h4 class="text-xs font-black uppercase tracking-[0.16em] text-funna-navy flex items-center gap-2 mb-2">
+                                <i data-lucide="bed-double" class="w-4 h-4 text-funna-teal"></i>
+                                Which Room to Book
+                            </h4>
+                            <div class="text-gray-700 text-sm md:text-base leading-relaxed space-y-2.5">
+                                <?php echo wpautop(wp_kses_post($room_rec)); ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($on_prop_dining !== '') : ?>
+                        <div class="bg-funna-cream/40 rounded-xl p-4 md:p-5 border border-funna-teal/20">
+                            <h4 class="text-xs font-black uppercase tracking-[0.16em] text-funna-navy flex items-center gap-2 mb-2">
+                                <i data-lucide="utensils" class="w-4 h-4 text-funna-red"></i>
+                                On-Property Dining &amp; Drinks
+                            </h4>
+                            <div class="text-gray-700 text-sm md:text-base leading-relaxed space-y-2.5">
+                                <?php echo wpautop(wp_kses_post($on_prop_dining)); ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($pros_cons !== '') : ?>
+                        <div class="bg-funna-navy/5 rounded-xl p-4 md:p-5 border border-funna-navy/15">
+                            <h4 class="text-xs font-black uppercase tracking-[0.16em] text-funna-navy flex items-center gap-2 mb-2">
+                                <i data-lucide="scale" class="w-4 h-4 text-funna-teal"></i>
+                                Pros &amp; Tradeoffs
+                            </h4>
+                            <div class="text-gray-700 text-sm md:text-base leading-relaxed space-y-2.5">
+                                <?php echo wpautop(wp_kses_post($pros_cons)); ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
 
             <?php funna_render_faq_section($pid, 'Property FAQs'); ?>
 

@@ -205,8 +205,8 @@
                 <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">
                     The Fun-na Review
                 </h2>
-                <div class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5">
-                    <?php echo wp_kses_post($review); ?>
+                <div class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5 space-y-4">
+                    <?php echo wpautop(wp_kses_post($review)); ?>
                 </div>
 
                 <?php if (!empty($included)) : ?>
@@ -234,8 +234,8 @@
                             <i data-lucide="sparkles" class="w-5 h-5 text-funna-teal"></i>
                             Insider Secrets
                         </h3>
-                        <div class="text-gray-700 text-sm md:text-base leading-relaxed">
-                            <?php echo wp_kses_post($tips); ?>
+                        <div class="text-gray-700 text-sm md:text-base leading-relaxed space-y-3">
+                            <?php echo wpautop(wp_kses_post($tips)); ?>
                         </div>
                     </div>
                 </section>

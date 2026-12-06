@@ -15,6 +15,11 @@
     $sweet_spots  = get_post_meta($dest_id, 'flight_points_sweet_spots', true);
     $hotel_spots  = get_post_meta($dest_id, 'hotel_points_sweet_spots', true);
     $safety       = get_post_meta($dest_id, 'content_safety_tips', true);
+    $getting_around = trim((string) get_post_meta($dest_id, 'getting_around_mode', true));
+    $best_months_raw = get_post_meta($dest_id, 'best_months_to_visit', true);
+    $best_months  = is_array($best_months_raw)
+        ? array_values(array_filter(array_map('trim', array_map('strval', $best_months_raw))))
+        : array();
 
     // Dynamic Logistics
     $transfer_partners = get_post_meta($dest_id, 'transfer_partners', true);
@@ -90,7 +95,22 @@
         <div class="lg:col-span-8 space-y-6">
             <div class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal">
                 <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">The Vibe</h2>
-                <p class="text-gray-600 text-base md:text-lg leading-relaxed font-medium border-l-4 border-funna-teal/30 pl-5"><?php echo esc_html($vibe); ?></p>
+                <div class="text-gray-600 text-base md:text-lg leading-relaxed font-medium border-l-4 border-funna-teal/30 pl-5 space-y-4">
+                    <?php echo wpautop(wp_kses_post($vibe)); ?>
+                </div>
+                <?php if (!empty($best_months)) : ?>
+                    <div class="mt-5 pt-4 border-t border-gray-100 flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-funna-navy/60 mr-1">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-funna-teal"></i>
+                            Prime Months
+                        </span>
+                        <?php foreach ($best_months as $bm) : ?>
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-funna-cream border border-funna-teal/25 text-xs font-bold text-funna-navy">
+                                <?php echo esc_html($bm); ?>
+                            </span>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <div class="bg-funna-navy text-white rounded-2xl p-6 md:p-8 shadow-lg relative overflow-hidden reveal">
@@ -99,23 +119,35 @@
                     <h3 class="text-2xl md:text-3xl font-black flex items-center gap-2.5 font-heading">
                         <i data-lucide="zap" class="w-6 h-6 text-funna-teal"></i> Award Sweet Spots
                     </h3>
-                    <div class="text-gray-200 text-sm md:text-base leading-relaxed space-y-3"><?php echo wp_kses_post($sweet_spots); ?></div>
+                    <div class="text-gray-200 text-sm md:text-base leading-relaxed space-y-3">
+                        <span class="block text-[10px] font-black uppercase tracking-widest text-funna-teal mb-1">Flights &amp; Airport Strategy</span>
+                        <?php echo wpautop(wp_kses_post($sweet_spots)); ?>
+                    </div>
                     <?php if (!empty($hotel_spots)) : ?>
-                        <div class="pt-3 border-t border-white/10 text-gray-300 text-sm md:text-base leading-relaxed">
+                        <div class="pt-3 border-t border-white/10 text-gray-300 text-sm md:text-base leading-relaxed space-y-3">
                             <span class="block text-[10px] font-black uppercase tracking-widest text-funna-teal mb-1">Hotel Points Strategy</span>
-                            <?php echo wp_kses_post($hotel_spots); ?>
+                            <?php echo wpautop(wp_kses_post($hotel_spots)); ?>
                         </div>
                     <?php endif; ?>
                 </div>
             </div>
 
-            <div class="bg-white border border-gray-100 rounded-2xl p-6 md:p-7 shadow-sm reveal">
-                <h3 class="text-xl md:text-2xl font-black text-funna-navy mb-3 flex items-center gap-2.5 font-heading">
+            <div class="bg-white border border-gray-100 rounded-2xl p-6 md:p-7 shadow-sm reveal space-y-4">
+                <h3 class="text-xl md:text-2xl font-black text-funna-navy flex items-center gap-2.5 font-heading">
                     <i data-lucide="shield-check" class="text-funna-red w-6 h-6"></i>
                     Insider Safety &amp; Logistics
                 </h3>
-                <div class="bg-funna-cream/50 rounded-xl p-5 text-gray-700 text-sm md:text-base leading-relaxed border border-funna-teal/20">
-                    <?php echo wp_kses_post($safety); ?>
+                <?php if ($getting_around !== '') : ?>
+                    <div class="bg-funna-navy/5 rounded-xl p-4 border border-funna-navy/10 flex items-start gap-3">
+                        <i data-lucide="compass" class="w-5 h-5 text-funna-teal shrink-0 mt-0.5"></i>
+                        <div class="text-sm md:text-base text-funna-navy leading-relaxed">
+                            <span class="block text-[10px] font-black uppercase tracking-widest text-funna-navy/60 mb-0.5">Getting Around</span>
+                            <?php echo wp_kses_post($getting_around); ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <div class="bg-funna-cream/50 rounded-xl p-5 text-gray-700 text-sm md:text-base leading-relaxed border border-funna-teal/20 space-y-3.5">
+                    <?php echo wpautop(wp_kses_post($safety)); ?>
                 </div>
             </div>
 

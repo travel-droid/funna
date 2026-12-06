@@ -957,7 +957,7 @@ function funna_get_destination_map_pois($dest_post_id) {
         $q = new WP_Query(array(
             'post_type'      => $src['post_type'],
             'post_status'    => 'publish',
-            'posts_per_page' => 50,
+            'posts_per_page' => 60,
             'no_found_rows'  => true,
             'meta_query'     => $meta_query,
         ));
@@ -1077,7 +1077,17 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         );
     }
 
-    $carousel_limit = ($post_type === 'accommodations') ? 18 : (($post_type === 'flight_routes') ? 8 : 12);
+    if ($post_type === 'activities') {
+        $carousel_limit = 36;
+    } elseif ($post_type === 'accommodations') {
+        $carousel_limit = 18;
+    } elseif ($post_type === 'dining') {
+        $carousel_limit = 16;
+    } elseif ($post_type === 'flight_routes') {
+        $carousel_limit = 8;
+    } else {
+        $carousel_limit = 12;
+    }
     $query = new WP_Query(array(
         'post_type'      => $post_type,
         'posts_per_page' => $carousel_limit,
@@ -1109,6 +1119,23 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         }
     }
 
+    $activity_cat_counts = array();
+    if ($post_type === 'activities' && !empty($query->posts)) {
+        foreach ($query->posts as $act_post) {
+            $raw_cats = get_post_meta($act_post->ID, 'activity_type', true);
+            if (is_array($raw_cats)) {
+                foreach ($raw_cats as $rc) {
+                    $clean_cat = trim((string) $rc);
+                    if ($clean_cat !== '') {
+                        $activity_cat_counts[$clean_cat] = isset($activity_cat_counts[$clean_cat]) ? $activity_cat_counts[$clean_cat] + 1 : 1;
+                    }
+                }
+            }
+        }
+        arsort($activity_cat_counts);
+    }
+    $show_activity_controls = ($post_type === 'activities' && count($query->posts) > 6);
+
     $carousel_id = function_exists('wp_unique_id') ? wp_unique_id('funna-carousel-') : 'funna-carousel-' . sanitize_html_class($post_type);
     $fallback_img = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80';
     if ($post_type === 'dining') {
@@ -1119,7 +1146,7 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
         $fallback_img = 'https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1000&q=80';
     }
     ?>
-    <section class="reveal px-6 mb-10">
+    <section class="reveal px-6 mb-10" data-carousel-section="<?php echo esc_attr($carousel_id); ?>">
         <div class="max-w-7xl mx-auto mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
                 <span class="eyebrow"><?php echo esc_html(str_replace('_', ' ', $post_type)); ?></span>
@@ -1128,6 +1155,15 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
             </div>
 
             <div class="flex items-center gap-2 flex-shrink-0">
+                <?php if ($show_activity_controls) : ?>
+                    <button type="button"
+                            data-carousel-grid-toggle="<?php echo esc_attr($carousel_id); ?>"
+                            aria-pressed="false"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-funna-navy/15 text-[11px] font-black text-funna-navy hover:bg-funna-teal hover:text-white hover:border-funna-teal transition-colors whitespace-nowrap shadow-xs">
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                        <span data-grid-toggle-label>Grid View (<?php echo esc_html(count($query->posts)); ?>)</span>
+                    </button>
+                <?php endif; ?>
                 <?php if (!empty($view_all_url)) : ?>
                     <a href="<?php echo esc_url($view_all_url); ?>"
                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-navy/15 text-[11px] font-black text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-colors mr-1 whitespace-nowrap">
@@ -1136,12 +1172,14 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                     </a>
                 <?php endif; ?>
                 <button type="button"
+                        data-carousel-nav="<?php echo esc_attr($carousel_id); ?>"
                         aria-label="Scroll <?php echo esc_attr($title); ?> left"
                         onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', -1)"
                         class="w-9 h-9 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-all shadow-sm flex items-center justify-center">
                     <i data-lucide="chevron-left" class="w-4 h-4"></i>
                 </button>
                 <button type="button"
+                        data-carousel-nav="<?php echo esc_attr($carousel_id); ?>"
                         aria-label="Scroll <?php echo esc_attr($title); ?> right"
                         onclick="funnaScrollCarousel('<?php echo esc_attr($carousel_id); ?>', 1)"
                         class="w-9 h-9 rounded-full bg-white border border-gray-200 text-funna-navy hover:bg-funna-red hover:text-white hover:border-funna-red transition-all shadow-sm flex items-center justify-center">
@@ -1150,12 +1188,37 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
             </div>
         </div>
 
+        <?php if ($show_activity_controls && !empty($activity_cat_counts)) : ?>
+            <div class="max-w-7xl mx-auto mb-4 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide" data-act-cat-bar="<?php echo esc_attr($carousel_id); ?>">
+                <button type="button"
+                        data-act-cat-btn="all"
+                        aria-pressed="true"
+                        class="px-3.5 py-1.5 rounded-full text-[11px] font-black border transition-all whitespace-nowrap shrink-0 bg-funna-red text-white border-funna-red shadow-sm">
+                    All Experiences (<?php echo esc_html(count($query->posts)); ?>)
+                </button>
+                <?php foreach ($activity_cat_counts as $cat_name => $cat_cnt) : ?>
+                    <button type="button"
+                            data-act-cat-btn="<?php echo esc_attr(sanitize_title($cat_name)); ?>"
+                            aria-pressed="false"
+                            class="px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-all whitespace-nowrap shrink-0 bg-white text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal">
+                        <?php echo esc_html($cat_name . ' (' . $cat_cnt . ')'); ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
         <div class="max-w-7xl mx-auto">
             <div id="<?php echo esc_attr($carousel_id); ?>" class="flex gap-4 md:gap-5 overflow-x-auto pb-3 scrollbar-hide snap-x snap-mandatory scroll-smooth">
-                <?php while ($query->have_posts()) : $query->the_post();
-                    $post_id  = get_the_ID();
-                    $thumb    = funna_image_or_fallback(get_post_meta($post_id, 'hero_image_url', true), $fallback_img);
-                    $partners = get_post_meta($post_id, $post_type === 'flight_routes' ? 'best_points_to_use' : 'transfer_partners', true);
+                <?php
+                $card_idx = 0;
+                while ($query->have_posts()) : $query->the_post();
+                    $card_idx++;
+                    $post_id      = get_the_ID();
+                    $thumb        = funna_image_or_fallback(get_post_meta($post_id, 'hero_image_url', true), $fallback_img);
+                    $partners     = get_post_meta($post_id, $post_type === 'flight_routes' ? 'best_points_to_use' : 'transfer_partners', true);
+                    $teaser_text  = '';
+                    $cat_pills    = array();
+                    $cat_slugs    = array();
 
                     if ($post_type === 'accommodations') {
                         $pts    = get_post_meta($post_id, 'points_cost_low', true);
@@ -1171,13 +1234,48 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                         $hrs = get_post_meta($post_id, 'flight_duration_hours', true);
                         $sub_label = !empty($hrs) ? $hrs . ' Hours' : 'Points Route';
                     } elseif ($post_type === 'dining') {
-                        $price = get_post_meta($post_id, 'price_tier', true);
-                        $sub_label = !empty($price) ? $price . ' • Curated Table' : 'Verified Dining';
+                        $price    = get_post_meta($post_id, 'price_tier', true);
+                        $accolade = trim((string) get_post_meta($post_id, 'accolade_badge', true));
+                        $sub_label = !empty($price) ? $price . ' • ' . ($accolade !== '' ? $accolade : 'Curated Table') : 'Verified Dining';
+                        $cuisines = get_post_meta($post_id, 'cuisine_type', true);
+                        if (is_array($cuisines)) {
+                            $cat_pills = array_slice(array_filter(array_map('trim', array_map('strval', $cuisines))), 0, 2);
+                        }
+                        $raw_rev = wp_strip_all_tags((string) get_post_meta($post_id, 'content_review', true));
+                        if ($raw_rev !== '') {
+                            $teaser_text = wp_trim_words($raw_rev, 18, '…');
+                        }
                     } else {
-                        $sub_label = 'Verified Experience';
+                        $adult_cost = get_post_meta($post_id, 'cash_cost_adult', true);
+                        $dur_hrs    = get_post_meta($post_id, 'duration_hours', true);
+                        $sub_parts  = array();
+                        if ($adult_cost !== '' && is_numeric($adult_cost)) {
+                            $sub_parts[] = ((int) $adult_cost === 0) ? 'Free Entry' : 'From $' . number_format((int) $adult_cost);
+                        }
+                        if (is_numeric($dur_hrs) && (float) $dur_hrs > 0) {
+                            $sub_parts[] = rtrim(rtrim(number_format((float) $dur_hrs, 1), '0'), '.') . ' hrs';
+                        }
+                        $sub_label = !empty($sub_parts) ? implode(' • ', $sub_parts) : 'Verified Experience';
+
+                        $raw_types = get_post_meta($post_id, 'activity_type', true);
+                        if (is_array($raw_types)) {
+                            foreach ($raw_types as $rt) {
+                                $rt_clean = trim((string) $rt);
+                                if ($rt_clean !== '') {
+                                    $cat_pills[] = $rt_clean;
+                                    $cat_slugs[] = sanitize_title($rt_clean);
+                                }
+                            }
+                        }
+                        $raw_rev = wp_strip_all_tags((string) get_post_meta($post_id, 'content_review', true));
+                        if ($raw_rev !== '') {
+                            $teaser_text = wp_trim_words($raw_rev, 19, '…');
+                        }
                     }
                 ?>
-                <div class="relative min-w-[255px] sm:min-w-[285px] md:min-w-[310px] max-w-[310px] flex-shrink-0 snap-start">
+                <div data-carousel-card
+                     <?php if (!empty($cat_slugs)) : ?>data-act-cats="<?php echo esc_attr(implode(' ', $cat_slugs)); ?>"<?php endif; ?>
+                     class="relative min-w-[255px] sm:min-w-[285px] md:min-w-[310px] max-w-[310px] flex-shrink-0 snap-start">
                     <?php if (in_array($post_type, array('accommodations', 'dining', 'activities'), true)) : ?>
                         <?php echo funna_render_save_button($post_id, 'card', 'absolute top-3 right-3 z-20'); ?>
                     <?php endif; ?>
@@ -1188,20 +1286,31 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                         <div class="h-44 overflow-hidden relative bg-funna-navy">
                             <img src="<?php echo esc_url($thumb); ?>"
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
+                                 <?php echo ($card_idx > 4) ? 'loading="lazy"' : ''; ?>
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                                 <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
                             </div>
                         </div>
                         <div class="p-4 md:p-5 flex-grow flex flex-col">
-                            <h3 class="text-lg md:text-xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-2.5 line-clamp-2 leading-snug"><?php the_title(); ?></h3>
+                            <h3 class="text-lg md:text-xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-2 line-clamp-2 leading-snug"><?php the_title(); ?></h3>
 
-                            <?php if (!empty($partners) && is_array($partners)) : ?>
+                            <?php if (!empty($cat_pills)) : ?>
+                                <div class="flex flex-wrap gap-1.5 mb-2.5">
+                                    <?php foreach (array_slice($cat_pills, 0, 2) as $cp) : ?>
+                                        <span class="text-[9px] font-black bg-funna-cream text-funna-navy/80 px-2 py-0.5 rounded uppercase border border-funna-navy/10"><?php echo esc_html($cp); ?></span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php elseif (!empty($partners) && is_array($partners)) : ?>
                                 <div class="flex flex-wrap gap-1.5 mb-3">
                                     <?php foreach (array_slice($partners, 0, 3) as $p) : ?>
                                         <span class="text-[9px] font-black bg-funna-cream text-funna-teal px-2 py-0.5 rounded uppercase border border-funna-teal/15"><?php echo esc_html($p); ?></span>
                                     <?php endforeach; ?>
                                 </div>
+                            <?php endif; ?>
+
+                            <?php if ($teaser_text !== '') : ?>
+                                <p class="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-3"><?php echo esc_html($teaser_text); ?></p>
                             <?php endif; ?>
 
                             <div class="mt-auto pt-1">
@@ -1215,6 +1324,75 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                 <?php endwhile; wp_reset_postdata(); ?>
             </div>
         </div>
+
+        <?php if ($show_activity_controls) : ?>
+            <script>
+            (function() {
+                const track = document.getElementById(<?php echo wp_json_encode($carousel_id); ?>);
+                const section = track ? track.closest('[data-carousel-section]') : null;
+                if (!track || !section) return;
+                const cards = Array.from(track.querySelectorAll('[data-carousel-card]'));
+                const catBar = section.querySelector('[data-act-cat-bar]');
+                const catBtns = catBar ? Array.from(catBar.querySelectorAll('[data-act-cat-btn]')) : [];
+                const gridBtn = section.querySelector('[data-carousel-grid-toggle]');
+                const navBtns = Array.from(section.querySelectorAll('[data-carousel-nav]'));
+                let isGrid = false;
+                let activeCat = 'all';
+
+                function applyState() {
+                    let shown = 0;
+                    cards.forEach((card) => {
+                        const cats = (card.getAttribute('data-act-cats') || '').split(/\s+/).filter(Boolean);
+                        const match = activeCat === 'all' || cats.includes(activeCat);
+                        card.style.display = match ? '' : 'none';
+                        if (match) shown++;
+                        if (isGrid) {
+                            card.classList.remove('min-w-[255px]', 'sm:min-w-[285px]', 'md:min-w-[310px]', 'max-w-[310px]', 'flex-shrink-0', 'snap-start');
+                        } else {
+                            card.classList.add('min-w-[255px]', 'sm:min-w-[285px]', 'md:min-w-[310px]', 'max-w-[310px]', 'flex-shrink-0', 'snap-start');
+                        }
+                    });
+                    if (isGrid) {
+                        track.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5 pb-3';
+                        navBtns.forEach((b) => { b.style.display = 'none'; });
+                    } else {
+                        track.className = 'flex gap-4 md:gap-5 overflow-x-auto pb-3 scrollbar-hide snap-x snap-mandatory scroll-smooth';
+                        navBtns.forEach((b) => { b.style.display = ''; });
+                    }
+                    if (gridBtn) {
+                        gridBtn.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+                        const lbl = gridBtn.querySelector('[data-grid-toggle-label]');
+                        if (lbl) lbl.textContent = isGrid ? 'Carousel View' : ('Grid View (' + shown + ')');
+                        gridBtn.className = isGrid
+                            ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-funna-navy border border-funna-navy text-[11px] font-black text-white transition-colors whitespace-nowrap shadow-sm'
+                            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-funna-navy/15 text-[11px] font-black text-funna-navy hover:bg-funna-teal hover:text-white hover:border-funna-teal transition-colors whitespace-nowrap shadow-xs';
+                    }
+                }
+
+                catBtns.forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        activeCat = btn.getAttribute('data-act-cat-btn') || 'all';
+                        catBtns.forEach((b) => {
+                            const on = b === btn;
+                            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                            b.className = on
+                                ? 'px-3.5 py-1.5 rounded-full text-[11px] font-black border transition-all whitespace-nowrap shrink-0 bg-funna-red text-white border-funna-red shadow-sm'
+                                : 'px-3.5 py-1.5 rounded-full text-[11px] font-bold border transition-all whitespace-nowrap shrink-0 bg-white text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
+                        });
+                        applyState();
+                        if (!isGrid) track.scrollTo({ left: 0, behavior: 'smooth' });
+                    });
+                });
+
+                if (gridBtn) {
+                    gridBtn.addEventListener('click', () => {
+                        isGrid = !isGrid;
+                        applyState();
+                    });
+                }
+            })();
+            </script>
+        <?php endif; ?>
     </section>
     <?php
 }

@@ -103,9 +103,9 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
             <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">
                 The Culinary Review
             </h2>
-            <p class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5">
-                <?php echo esc_html(!empty($review) ? $review : 'Curated local dining experience vetted by the Fun-na editorial team.'); ?>
-            </p>
+            <div class="text-gray-600 text-base md:text-lg leading-relaxed border-l-4 border-funna-teal/30 pl-5 space-y-4">
+                <?php echo wpautop(wp_kses_post(!empty($review) ? $review : 'Curated local dining experience vetted by the Fun-na editorial team.')); ?>
+            </div>
         </div>
 
         <?php if (!empty($dishes_list) || !empty($know_before)) : ?>
@@ -137,9 +137,9 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
                     <?php if (!empty($know_before)) : ?>
                         <div class="bg-white/85 rounded-xl border border-funna-navy/10 p-4 flex items-start gap-3">
                             <i data-lucide="lightbulb" class="w-5 h-5 text-funna-red flex-shrink-0 mt-0.5"></i>
-                            <div>
+                            <div class="text-sm text-funna-navy font-medium leading-relaxed space-y-2">
                                 <span class="block text-[10px] font-black uppercase tracking-wider text-funna-navy/60 mb-0.5">Know Before You Go</span>
-                                <p class="text-sm text-funna-navy font-medium leading-relaxed"><?php echo esc_html($know_before); ?></p>
+                                <?php echo wpautop(wp_kses_post($know_before)); ?>
                             </div>
                         </div>
                     <?php endif; ?>
