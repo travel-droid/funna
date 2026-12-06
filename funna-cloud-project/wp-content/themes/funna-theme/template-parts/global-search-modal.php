@@ -25,6 +25,7 @@ foreach ($popular_dests_q->posts as $dp) {
 }
 ?>
 <div id="funna-search-modal"
+     data-nosnippet
      data-index-url="<?php echo esc_url(rest_url('funna/v1/search-index')); ?>"
      role="dialog"
      aria-modal="true"

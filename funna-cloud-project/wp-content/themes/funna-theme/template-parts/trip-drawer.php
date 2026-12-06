@@ -14,6 +14,7 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
 <script id="funna-trip-config" type="application/json"><?php echo $config_json; ?></script>
 
 <div id="funna-trip-drawer"
+     data-nosnippet
      role="dialog"
      aria-modal="true"
      aria-labelledby="funna-trip-title"

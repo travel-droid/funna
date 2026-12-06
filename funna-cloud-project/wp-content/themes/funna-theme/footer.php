@@ -35,12 +35,12 @@
                 <ul class="space-y-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <li><a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="hover:text-funna-red transition-colors">Points Finder Tool</a></li>
                     <li><a href="<?php echo esc_url(home_url('/credit-cards/')); ?>" class="hover:text-funna-red transition-colors">Credit Card Offers</a></li>
-                    <li><a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="hover:text-funna-red transition-colors">Transfer Partners</a></li>
-                    <li><a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="hover:text-funna-red transition-colors">Elite Status Perks</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/transfer-partners/')); ?>" class="hover:text-funna-red transition-colors">Transfer Partners</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/elite-status-perks/')); ?>" class="hover:text-funna-red transition-colors">Elite Status Perks</a></li>
                 </ul>
             </div>
 
-            <div class="md:col-span-3 space-y-3">
+            <div class="md:col-span-3 space-y-3" data-nosnippet>
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Join the Club</h4>
                 <p class="text-xs text-gray-500">Questions, partnerships, or points strategy updates—reach our editorial desk anytime.</p>
                 <a href="<?php echo esc_url(home_url('/contact/')); ?>"
@@ -51,7 +51,7 @@
 
         </div>
 
-        <div id="footer-disclosure" class="scroll-mt-24 mb-8 p-5 md:p-6 bg-funna-cream/50 rounded-2xl border border-gray-100 reveal">
+        <div id="footer-disclosure" data-nosnippet class="scroll-mt-24 mb-8 p-5 md:p-6 bg-funna-cream/50 rounded-2xl border border-gray-100 reveal">
             <div class="max-w-5xl">
                 <h5 class="text-[10px] font-black uppercase tracking-[0.2em] text-funna-navy mb-2.5 flex items-center gap-2">
                     <i data-lucide="info" class="w-3.5 h-3.5 text-funna-teal"></i>

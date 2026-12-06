@@ -54,12 +54,18 @@
 <body <?php body_class(); ?>>
     <?php wp_body_open(); ?>
 
-    <div id="disclosure-bar" class="bg-funna-navy text-white/75 text-[9px] py-1.5 px-4 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
+    <div id="disclosure-bar" data-nosnippet class="bg-funna-navy text-white/75 text-[9px] py-1.5 px-4 text-center border-b border-white/5 uppercase tracking-widest font-black relative z-[60]">
         Advertiser Disclosure: We may receive compensation from the offers on this page. 
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
     <?php 
-        $has_hero = is_front_page() || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes')) || is_page(array('about', 'contact', 'points-finder')) || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php')) || (function_exists('funna_is_points_finder') && funna_is_points_finder()); 
+        $has_hero = is_front_page()
+            || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
+            || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks'))
+            || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php'))
+            || (function_exists('funna_is_points_finder') && funna_is_points_finder())
+            || (function_exists('funna_is_transfer_partners') && funna_is_transfer_partners())
+            || (function_exists('funna_is_elite_status_perks') && funna_is_elite_status_perks()); 
     ?>
 
     <header>

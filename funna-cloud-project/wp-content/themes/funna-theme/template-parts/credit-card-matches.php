@@ -67,6 +67,7 @@ if (!$is_stack) {
 }
 ?>
 <section id="funna-best-card-box"
+         data-nosnippet
          data-card-matches-count="<?php echo esc_attr($count); ?>"
          data-card-matches-layout="<?php echo esc_attr($layout); ?>"
          class="scroll-mt-28 <?php echo $is_stack ? 'space-y-3' : 'bg-white rounded-2xl border border-funna-navy/10 p-5 md:p-7 shadow-sm'; ?> reveal">

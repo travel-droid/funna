@@ -18,6 +18,9 @@
 
     function getPageType() {
         var cls = (document.body && document.body.className) ? document.body.className : '';
+        if (cls.indexOf('funna-transfer-partners-page') !== -1) return 'transfer_partners_hub';
+        if (cls.indexOf('funna-elite-perks-page') !== -1) return 'elite_status_hub';
+        if (cls.indexOf('funna-points-finder-page') !== -1) return 'points_finder';
         if (cls.indexOf('single-accommodations') !== -1) return 'accommodation';
         if (cls.indexOf('single-destinations') !== -1) return 'destination';
         if (cls.indexOf('single-dining') !== -1) return 'dining';
@@ -92,7 +95,17 @@
             return;
         }
 
-        // 5. Points-to-Reality Calculator button clicks (+/- nights, rate tier toggle)
+        // 5. Transfer Partner Hub -> Points Finder deep-link click
+        var tpPfLink = target.closest('a[data-tp-pf-link]');
+        if (tpPfLink) {
+            sendEvent('transfer_partner_to_pf_click', {
+                partner_id: tpPfLink.getAttribute('data-tp-pf-link') || '',
+                page_path: getPagePath()
+            });
+            return;
+        }
+
+        // 6. Points-to-Reality Calculator button clicks (+/- nights, rate tier toggle)
         var calcBtn = target.closest('[data-points-calc] button[data-calc-nights-dec], [data-points-calc] button[data-calc-nights-inc], [data-points-calc] button[data-calc-tier]');
         if (calcBtn) {
             scheduleCalculatorEvent();
