@@ -61,11 +61,12 @@
     <?php 
         $has_hero = is_front_page()
             || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
-            || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks'))
-            || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php'))
+            || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks', 'compare'))
+            || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php', 'page-compare.php'))
             || (function_exists('funna_is_points_finder') && funna_is_points_finder())
             || (function_exists('funna_is_transfer_partners') && funna_is_transfer_partners())
-            || (function_exists('funna_is_elite_status_perks') && funna_is_elite_status_perks()); 
+            || (function_exists('funna_is_elite_status_perks') && funna_is_elite_status_perks())
+            || (function_exists('funna_is_compare') && funna_is_compare()); 
     ?>
 
     <header>

@@ -410,6 +410,9 @@ $schema = array(
                             <div class="absolute top-3 right-3 z-10">
                                 <?php echo funna_render_save_button($s['id'], 'card'); ?>
                             </div>
+                            <?php if (function_exists('funna_render_compare_button')) : ?>
+                                <?php echo funna_render_compare_button($s['id'], 'card', 'absolute bottom-3 right-3 z-10'); ?>
+                            <?php endif; ?>
                         </div>
 
                         <div class="p-5 flex-1 flex flex-col justify-between gap-4">

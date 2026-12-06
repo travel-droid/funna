@@ -153,6 +153,7 @@
 
                 <div class="relative h-48 overflow-hidden bg-funna-navy">
                     <img src="<?php echo esc_url($hero_url); ?>"
+                         loading="<?php echo $i <= 6 ? 'eager' : 'lazy'; ?>"
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 
@@ -164,6 +165,9 @@
                     </div>
 
                     <?php echo funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
+                    <?php if (function_exists('funna_render_compare_button')) : ?>
+                        <?php echo funna_render_compare_button($pid, 'card', 'absolute bottom-3 right-3 z-20'); ?>
+                    <?php endif; ?>
                 </div>
 
                 <div class="p-5 flex flex-col flex-grow">

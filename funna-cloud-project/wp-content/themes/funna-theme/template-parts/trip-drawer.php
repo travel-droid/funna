@@ -182,11 +182,18 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
                 <span id="funna-trip-copy-label">Copy Shareable Trip Link</span>
             </button>
 
-            <div class="flex items-center justify-between gap-3 text-[11px] font-bold">
-                <a href="<?php echo esc_url( home_url( '/points-finder/' ) ); ?>"
-                   class="text-funna-navy hover:text-funna-teal transition-colors font-black">
-                    Open in Points Finder &rarr;
-                </a>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                <div class="flex flex-wrap items-center gap-3">
+                    <a id="funna-trip-compare-link"
+                       href="<?php echo esc_url( home_url( '/compare/' ) ); ?>"
+                       class="hidden text-funna-teal hover:text-funna-navy transition-colors font-black">
+                        Compare Stays &rarr;
+                    </a>
+                    <a href="<?php echo esc_url( home_url( '/points-finder/' ) ); ?>"
+                       class="text-funna-navy hover:text-funna-teal transition-colors font-black">
+                        Points Finder &rarr;
+                    </a>
+                </div>
                 <button type="button"
                         id="funna-trip-clear"
                         class="text-gray-400 hover:text-funna-red transition-colors font-bold cursor-pointer">

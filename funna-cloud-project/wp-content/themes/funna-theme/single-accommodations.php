@@ -87,6 +87,9 @@
                         </span>
                     <?php endif; ?>
                     <?php echo funna_render_save_button($pid, 'hero'); ?>
+                    <?php if (function_exists('funna_render_compare_button')) : ?>
+                        <?php echo funna_render_compare_button($pid, 'hero'); ?>
+                    <?php endif; ?>
                 </div>
 
                 <?php funna_render_editorial_byline($pid, true); ?>
@@ -407,6 +410,17 @@
                        class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-full bg-funna-red text-white text-xs font-black tracking-brand hover:bg-funna-navy transition-colors shadow-sm">
                         Check Live Cash Rates &rarr;
                     </a>
+                    <?php if (function_exists('funna_get_peer_stay_compare_url')) :
+                        $stay_geo_meta = funna_get_post_geo_meta($pid);
+                        $peer_dest_lbl = !empty($stay_geo_meta['destination_name']) ? $stay_geo_meta['destination_name'] : ($city ?: 'Destination');
+                        $peer_cmp_url  = funna_get_peer_stay_compare_url($pid);
+                    ?>
+                        <a href="<?php echo esc_url($peer_cmp_url); ?>"
+                           class="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-funna-cream border border-funna-navy/15 text-funna-navy text-[11px] font-black uppercase tracking-wider hover:bg-funna-navy hover:text-white transition-colors">
+                            <i data-lucide="git-compare" class="w-3.5 h-3.5 text-funna-teal"></i>
+                            <?php echo esc_html('Compare With Other ' . $peer_dest_lbl . ' Stays →'); ?>
+                        </a>
+                    <?php endif; ?>
                 </div>
 
                 <?php funna_render_best_card_box('accommodation', $pid, 'stack', 6); ?>

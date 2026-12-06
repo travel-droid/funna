@@ -50,6 +50,7 @@
 
     var groupsEl = document.getElementById('funna-trip-groups');
     var cardBoxEl = document.getElementById('funna-trip-card-box');
+    var compareLinkEl = document.getElementById('funna-trip-compare-link');
     var copyBtnEl = document.getElementById('funna-trip-copy-link');
     var copyLabelEl = document.getElementById('funna-trip-copy-label');
     var clearBtnEl = document.getElementById('funna-trip-clear');
@@ -633,6 +634,18 @@
                 '</div>';
         }
         if (groupsEl) groupsEl.innerHTML = groupsHtml;
+
+        // Update Side-by-Side Compare Bridge Link
+        if (compareLinkEl) {
+            if (stays.length >= 1) {
+                var cmpIds = stays.slice(0, 3).map(function (st) { return st.id; }).join(',');
+                compareLinkEl.setAttribute('href', '/compare/?ids=' + encodeURIComponent(cmpIds) + '&nights=' + encodeURIComponent(state.nights));
+                compareLinkEl.textContent = 'Compare Stays (' + Math.min(3, stays.length) + ') \u2192';
+                compareLinkEl.classList.remove('hidden');
+            } else {
+                compareLinkEl.classList.add('hidden');
+            }
+        }
 
         // Render Smart Card Match
         var bestCard = selectBestCreditCard(stays, totalPts);

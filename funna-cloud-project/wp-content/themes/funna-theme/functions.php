@@ -84,7 +84,7 @@ function funna_scripts() {
 			'funna-points-finder',
 			get_template_directory_uri() . '/assets/js/points-finder.js',
 			array(),
-			'1.2.2',
+			'1.3.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -95,6 +95,18 @@ function funna_scripts() {
 		wp_enqueue_script(
 			'funna-transfer-partners',
 			get_template_directory_uri() . '/assets/js/transfer-partners.js',
+			array(),
+			'1.0.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+	}
+	if ( function_exists( 'funna_is_compare' ) && funna_is_compare() ) {
+		wp_enqueue_script(
+			'funna-hotel-compare',
+			get_template_directory_uri() . '/assets/js/hotel-compare.js',
 			array(),
 			'1.0.0',
 			array(
@@ -118,7 +130,17 @@ function funna_scripts() {
 			'funna-trip-drawer',
 			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
-			'1.1.1',
+			'1.2.0',
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+		wp_enqueue_script(
+			'funna-compare-dock',
+			get_template_directory_uri() . '/assets/js/compare-dock.js',
+			array(),
+			'1.0.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -130,7 +152,7 @@ function funna_scripts() {
 			'funna-analytics',
 			get_template_directory_uri() . '/assets/js/funna-analytics.js',
 			array(),
-			'1.1.0',
+			'1.2.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -1159,6 +1181,9 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                     <?php if (in_array($post_type, array('accommodations', 'dining', 'activities'), true)) : ?>
                         <?php echo funna_render_save_button($post_id, 'card', 'absolute top-3 right-3 z-20'); ?>
                     <?php endif; ?>
+                    <?php if ($post_type === 'accommodations' && function_exists('funna_render_compare_button')) : ?>
+                        <?php echo funna_render_compare_button($post_id, 'card', 'absolute top-[8.4rem] right-3 z-20'); ?>
+                    <?php endif; ?>
                     <a href="<?php the_permalink(); ?>" class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
                         <div class="h-44 overflow-hidden relative bg-funna-navy">
                             <img src="<?php echo esc_url($thumb); ?>"
@@ -1473,7 +1498,7 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_ensure_strategy_pages() {
-    if ( get_option( 'funna_strategy_pages_ver' ) === '20261206_v1' ) {
+    if ( get_option( 'funna_strategy_pages_ver' ) === '20261206_v2' ) {
         return;
     }
     $specs = array(
@@ -1491,6 +1516,11 @@ function funna_ensure_strategy_pages() {
             'slug'     => 'elite-status-perks',
             'title'    => 'Hotel Elite Status & Credit Card Perks Guide',
             'template' => 'page-elite-status-perks.php',
+        ),
+        array(
+            'slug'     => 'compare',
+            'title'    => 'Compare Points & Luxury Stays Head-to-Head',
+            'template' => 'page-compare.php',
         ),
     );
     foreach ( $specs as $sp ) {
@@ -1515,14 +1545,14 @@ function funna_ensure_strategy_pages() {
             update_post_meta( $page_id, '_wp_page_template', $sp['template'] );
         }
     }
-    update_option( 'funna_strategy_pages_ver', '20261206_v1' );
+    update_option( 'funna_strategy_pages_ver', '20261206_v2' );
 }
 add_action( 'init', 'funna_ensure_strategy_pages', 18 );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261206_v2' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261206_v3' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261206_v2' );
+        update_option( 'funna_rewrite_ver', '20261206_v3' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
@@ -2286,6 +2316,11 @@ function funna_output_seo_and_schema() {
         $desc  = 'Unlock free hotel breakfast, suite upgrades, 5th-night-free awards, and waived resort fees across Hyatt, Hilton, Marriott, and IHG stays.';
         $url   = home_url('/elite-status-perks/');
         $type  = 'website';
+    } elseif (function_exists('funna_is_compare') && funna_is_compare()) {
+        $title = 'Compare Points & Luxury Stays Head-to-Head – ' . $site_name;
+        $desc  = 'Compare luxury points resorts and boutique hotels side-by-side by nightly points, cash rates, waived resort fees, cents-per-point value, and perks.';
+        $url   = home_url('/compare/');
+        $type  = 'website';
     } elseif (is_singular()) {
         $pid       = get_queried_object_id();
         $seo_title = get_post_meta($pid, 'seo_meta_title', true);
@@ -2352,6 +2387,7 @@ function funna_flush_search_index_cache( $post_id ) {
     if ( in_array( $pt, array( 'destinations', 'accommodations', 'dining', 'activities' ), true ) ) {
         delete_transient( 'funna_global_search_index_v1' );
         delete_transient( 'funna_global_search_index_v2' );
+        delete_transient( 'funna_global_search_index_v3' );
     }
     if ( in_array( $pt, array( 'destinations', 'accommodations' ), true ) ) {
         delete_transient( 'funna_global_top10_v1' );
@@ -2364,6 +2400,10 @@ function funna_flush_search_index_cache( $post_id ) {
         delete_transient( 'funna_transfer_hub_v1' );
         delete_transient( 'funna_elite_perks_v1' );
     }
+    if ( in_array( $pt, array( 'accommodations', 'credit_cards' ), true ) ) {
+        delete_transient( 'funna_compare_hotels_v1' );
+        delete_transient( 'funna_compare_hotels_v2' );
+    }
     if ( $pt === 'credit_cards' ) {
         delete_transient( 'funna_trip_cards_v1' );
         delete_transient( 'funna_trip_cards_v2' );
@@ -2373,7 +2413,7 @@ add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
 
 function funna_build_global_search_index() {
-    $cache_key = 'funna_global_search_index_v2';
+    $cache_key = 'funna_global_search_index_v3';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;
@@ -2403,6 +2443,14 @@ function funna_build_global_search_index() {
             'loc' => 'Interactive Points Tool',
             'b'   => 'Points Strategy',
             'k'   => 'points finder calculator reverse search chase amex bilt hyatt hilton marriott',
+        ),
+        array(
+            't'   => 'Side-by-Side Hotel Comparison Tool',
+            'u'   => '/compare/',
+            's'   => 'stay',
+            'loc' => 'Interactive Hotel Matrix',
+            'b'   => 'Compare Stays',
+            'k'   => 'compare hotels side by side head to head cpp points vs cash resort fees perks',
         ),
         array(
             't'   => 'Credit Card Transfer Partners Matrix',
@@ -2570,6 +2618,7 @@ function funna_register_points_finder_route() {
     add_rewrite_rule( '^points-finder/?$', 'index.php?funna_points_finder=1', 'top' );
     add_rewrite_rule( '^transfer-partners/?$', 'index.php?funna_transfer_partners=1', 'top' );
     add_rewrite_rule( '^elite-status-perks/?$', 'index.php?funna_elite_status_perks=1', 'top' );
+    add_rewrite_rule( '^compare/?$', 'index.php?funna_compare=1', 'top' );
 }
 add_action( 'init', 'funna_register_points_finder_route', 12 );
 
@@ -2577,6 +2626,7 @@ function funna_points_finder_query_vars( $vars ) {
     $vars[] = 'funna_points_finder';
     $vars[] = 'funna_transfer_partners';
     $vars[] = 'funna_elite_status_perks';
+    $vars[] = 'funna_compare';
     return $vars;
 }
 add_filter( 'query_vars', 'funna_points_finder_query_vars' );
@@ -2591,6 +2641,10 @@ function funna_is_transfer_partners() {
 
 function funna_is_elite_status_perks() {
     return ( get_query_var( 'funna_elite_status_perks' ) == '1' ) || is_page( 'elite-status-perks' ) || is_page_template( 'page-elite-status-perks.php' );
+}
+
+function funna_is_compare() {
+    return ( get_query_var( 'funna_compare' ) == '1' ) || is_page( 'compare' ) || is_page_template( 'page-compare.php' );
 }
 
 function funna_points_finder_template_include( $template ) {
@@ -2627,6 +2681,17 @@ function funna_points_finder_template_include( $template ) {
             return $esp_tpl;
         }
     }
+    if ( funna_is_compare() ) {
+        status_header( 200 );
+        global $wp_query;
+        if ( $wp_query ) {
+            $wp_query->is_404 = false;
+        }
+        $cmp_tpl = get_template_directory() . '/page-compare.php';
+        if ( file_exists( $cmp_tpl ) ) {
+            return $cmp_tpl;
+        }
+    }
     return $template;
 }
 add_filter( 'template_include', 'funna_points_finder_template_include', 99 );
@@ -2638,6 +2703,8 @@ function funna_points_finder_document_title( $parts ) {
         $parts['title'] = 'Credit Card Transfer Partners Matrix';
     } elseif ( funna_is_elite_status_perks() ) {
         $parts['title'] = 'Hotel Elite Status & Credit Card Perks Guide';
+    } elseif ( funna_is_compare() ) {
+        $parts['title'] = 'Compare Points & Luxury Stays Head-to-Head';
     }
     return $parts;
 }
@@ -2652,6 +2719,9 @@ function funna_points_finder_body_class( $classes ) {
     }
     if ( funna_is_elite_status_perks() ) {
         $classes[] = 'funna-elite-perks-page';
+    }
+    if ( funna_is_compare() ) {
+        $classes[] = 'funna-compare-page';
     }
     return $classes;
 }
@@ -4159,3 +4229,484 @@ function funna_get_elite_perks_dataset() {
     $cached['cards'] = $matched_posts;
     return $cached;
 }
+
+/**
+ * SIDE-BY-SIDE HOTEL COMPARISON (/compare/), + COMPARE BUTTON & FLOATING DOCK
+ * 100% client-side (localStorage + URL params) — zero PHP sessions or cookies.
+ */
+function funna_build_compare_item_summary( $post_id ) {
+    $pid = (int) $post_id;
+    if ( $pid <= 0 || get_post_type( $pid ) !== 'accommodations' || get_post_status( $pid ) !== 'publish' ) {
+        return null;
+    }
+    $stay_fb   = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=75';
+    $raw_title = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+    $title     = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) ) ?: $raw_title;
+    $geo       = funna_get_post_geo_meta( $pid );
+    $city      = trim( (string) ( $geo['destination_name'] ?: get_post_meta( $pid, 'city', true ) ) );
+    $img       = funna_image_or_fallback( get_post_meta( $pid, 'hero_image_url', true ), $stay_fb );
+    $permalink = get_permalink( $pid );
+    $rel_url   = $permalink ? ( wp_make_link_relative( $permalink ) ?: $permalink ) : '';
+
+    return array(
+        'id'    => $pid,
+        'title' => $title,
+        'city'  => $city,
+        'img'   => $img,
+        'url'   => $rel_url,
+    );
+}
+
+function funna_render_compare_button( $post_id, $variant = 'card', $extra_classes = '' ) {
+    $summary = funna_build_compare_item_summary( $post_id );
+    if ( ! $summary ) {
+        return '';
+    }
+    $json      = wp_json_encode( $summary, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+    $aria_lbl  = 'Compare ' . $summary['title'] . ' side-by-side';
+    $icon_svg  = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>';
+
+    if ( $variant === 'hero' ) {
+        $cls = trim( 'funna-compare-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-black text-xs md:text-sm transition-all cursor-pointer shadow-sm ' . $extra_classes );
+        return '<button type="button"'
+            . ' class="' . esc_attr( $cls ) . '"'
+            . ' data-compare-variant="hero"'
+            . ' data-compare-id="' . esc_attr( $summary['id'] ) . '"'
+            . ' data-compare-item="' . esc_attr( $json ) . '"'
+            . ' aria-pressed="false"'
+            . ' aria-label="' . esc_attr( $aria_lbl ) . '">'
+            . $icon_svg
+            . '<span data-compare-btn-label>+ Compare</span>'
+            . '</button>';
+    }
+
+    $cls = trim( 'funna-compare-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/15 backdrop-blur-md shadow-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ' . $extra_classes );
+    return '<button type="button"'
+        . ' class="' . esc_attr( $cls ) . '"'
+        . ' data-compare-variant="card"'
+        . ' data-compare-id="' . esc_attr( $summary['id'] ) . '"'
+        . ' data-compare-item="' . esc_attr( $json ) . '"'
+        . ' aria-pressed="false"'
+        . ' aria-label="' . esc_attr( $aria_lbl ) . '"'
+        . ' title="' . esc_attr( $aria_lbl ) . '">'
+        . $icon_svg
+        . '<span data-compare-btn-label>+ Compare</span>'
+        . '</button>';
+}
+
+function funna_get_peer_stay_compare_url( $post_id ) {
+    $pid      = (int) $post_id;
+    $loc_slug = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+    $ids      = array( $pid );
+
+    if ( $loc_slug !== '' ) {
+        $peers_q = new WP_Query( array(
+            'post_type'      => 'accommodations',
+            'post_status'    => 'publish',
+            'posts_per_page' => 12,
+            'post__not_in'   => array( $pid ),
+            'no_found_rows'  => true,
+            'meta_query'     => array(
+                array( 'key' => 'location_slug', 'value' => $loc_slug, 'compare' => '=' ),
+            ),
+        ) );
+        $candidates = array();
+        foreach ( $peers_q->posts as $pp ) {
+            $pts = (float) get_post_meta( $pp->ID, 'points_cost_low', true );
+            $csh = (float) get_post_meta( $pp->ID, 'cash_rate_low', true );
+            $candidates[] = array(
+                'id'    => (int) $pp->ID,
+                'score' => ( $pts > 0 ? 1000 : 0 ) + $csh,
+            );
+        }
+        usort( $candidates, function ( $a, $b ) {
+            return $b['score'] <=> $a['score'];
+        } );
+        foreach ( array_slice( $candidates, 0, 2 ) as $cand ) {
+            $ids[] = $cand['id'];
+        }
+    }
+
+    return home_url( '/compare/?ids=' . implode( ',', $ids ) );
+}
+
+function funna_score_accommodation_cards_fast( $loyalty_norm, $target_norms, $pinned_sync_ids, $cards_pool ) {
+    if ( empty( $cards_pool ) ) {
+        return array();
+    }
+    if ( ! empty( $pinned_sync_ids ) ) {
+        $pinned = array();
+        foreach ( $pinned_sync_ids as $psid ) {
+            $k = strtolower( trim( (string) $psid ) );
+            foreach ( $cards_pool as $c ) {
+                if ( $c['sync_id_low'] === $k ) {
+                    $pinned[] = $c['id'];
+                    if ( count( $pinned ) >= 2 ) {
+                        return $pinned;
+                    }
+                }
+            }
+        }
+        if ( ! empty( $pinned ) ) {
+            return $pinned;
+        }
+    }
+
+    $is_ind = ( $loyalty_norm === '' || $loyalty_norm === 'independent cash' || $loyalty_norm === 'independent luxury' );
+    $scored = array();
+
+    foreach ( $cards_pool as $c ) {
+        $score = 0;
+        if ( $is_ind ) {
+            $is_flex = in_array( $c['eco_norm'], array( 'chase ultimate rewards', 'amex membership rewards', 'bilt rewards', 'capital one miles' ), true );
+            if ( $is_flex && ( strpos( $c['name_low'], 'sapphire reserve' ) !== false || strpos( $c['name_low'], 'platinum' ) !== false ) ) {
+                $score += 140;
+            } elseif ( $is_flex && strpos( $c['name_low'], 'sapphire preferred' ) !== false ) {
+                $score += 125;
+            } elseif ( $is_flex && strpos( $c['name_low'], 'bilt' ) !== false ) {
+                $score += 95;
+            } elseif ( $c['is_freedom'] ) {
+                $score += 75;
+            }
+        } else {
+            if ( $c['eco_norm'] === $loyalty_norm ) {
+                $score += ( $c['fee_num'] > 0 ) ? 210 : 195;
+            } elseif ( in_array( $loyalty_norm, $c['partner_norms'], true ) ) {
+                $score += $c['is_dining_card'] ? 75 : 135;
+            } elseif ( ! empty( $target_norms ) ) {
+                if ( ! $c['is_freedom'] && in_array( $c['eco_norm'], $target_norms, true ) ) {
+                    $score += $c['is_dining_card'] ? 70 : 110;
+                } elseif ( $c['is_freedom'] && in_array( 'chase ultimate rewards', $target_norms, true ) ) {
+                    $score += 70;
+                } elseif ( ! empty( array_intersect( $c['partner_norms'], $target_norms ) ) ) {
+                    $score += $c['is_dining_card'] ? 35 : 65;
+                }
+            }
+        }
+        $scored[] = array( 'id' => $c['id'], 'score' => $score, 'tie' => $c['tie'] );
+    }
+
+    $qual = array_values( array_filter( $scored, function ( $r ) {
+        return $r['score'] >= 65;
+    } ) );
+    if ( empty( $qual ) ) {
+        $qual = $scored;
+    }
+    usort( $qual, function ( $a, $b ) {
+        if ( $b['score'] !== $a['score'] ) {
+            return $b['score'] <=> $a['score'];
+        }
+        return $b['tie'] <=> $a['tie'];
+    } );
+
+    return array_map( function ( $r ) {
+        return $r['id'];
+    }, array_slice( $qual, 0, 2 ) );
+}
+
+function funna_get_hotel_comparison_dataset() {
+    $cache_key = 'funna_compare_hotels_v2';
+    $cached    = get_transient( $cache_key );
+    if ( is_array( $cached ) && isset( $cached['hotels'], $cached['cards'], $cached['presets'] ) ) {
+        return $cached;
+    }
+
+    // 1. Preload active external-referral credit cards once
+    $raw_cards  = funna_get_active_cards_summary();
+    $cards_map  = array();
+    $cards_pool = array();
+
+    foreach ( $raw_cards as $rc ) {
+        $cid      = (int) $rc['id'];
+        $sid_low  = strtolower( trim( (string) $rc['sync_id'] ) );
+        $name_low = strtolower( (string) $rc['name'] );
+        $eco_norm = funna_normalize_program_token( $rc['ecosystem'] );
+        $p_norms  = array();
+        if ( ! empty( $rc['partners'] ) && is_array( $rc['partners'] ) ) {
+            foreach ( $rc['partners'] as $cp ) {
+                $n = funna_normalize_program_token( $cp );
+                if ( $n !== '' ) {
+                    $p_norms[] = $n;
+                }
+            }
+        }
+        $tie = 0;
+        if ( strpos( $sid_low, 'sapphire_preferred' ) !== false )      { $tie = 9; }
+        elseif ( strpos( $sid_low, 'sapphire_reserve' ) !== false )    { $tie = 8; }
+        elseif ( strpos( $sid_low, 'amex_platinum' ) !== false )       { $tie = 7; }
+        elseif ( strpos( $sid_low, 'amex_gold' ) !== false )           { $tie = 6; }
+        elseif ( strpos( $sid_low, 'bilt_blue' ) !== false )           { $tie = 5; }
+        elseif ( strpos( $sid_low, 'hilton_honors_aspire' ) !== false ){ $tie = 4; }
+        elseif ( strpos( $sid_low, 'hilton_honors_amex' ) !== false )  { $tie = 3; }
+        elseif ( strpos( $sid_low, 'freedom_unlimited' ) !== false )   { $tie = 2; }
+        elseif ( strpos( $sid_low, 'freedom_flex' ) !== false )        { $tie = 1; }
+
+        $cards_map[ (string) $cid ] = array(
+            'id'       => $cid,
+            'name'     => $rc['name'],
+            'issuer'   => $rc['issuer'],
+            'is_amex'  => ! empty( $rc['is_amex'] ),
+            'bonus'    => $rc['bonus'],
+            'spend'    => $rc['spend'],
+            'fee'      => $rc['fee'],
+            'best_for' => $rc['best_for'],
+            'url'      => $rc['url'],
+        );
+
+        $cards_pool[] = array(
+            'id'             => $cid,
+            'sync_id_low'    => $sid_low,
+            'name_low'       => $name_low,
+            'eco_norm'       => $eco_norm,
+            'partner_norms'  => $p_norms,
+            'fee_num'        => isset( $rc['fee_num'] ) ? (int) $rc['fee_num'] : 0,
+            'is_freedom'     => ( strpos( $sid_low, 'freedom' ) !== false || strpos( $name_low, 'freedom' ) !== false ),
+            'is_dining_card' => ( strpos( $sid_low, 'amex_gold' ) !== false || strpos( $name_low, 'gold card' ) !== false ),
+            'tie'            => $tie,
+        );
+    }
+
+    // 2. Load all published accommodations (points chains + independent-cash stays)
+    $stay_fb = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80';
+    $sq = new WP_Query( array(
+        'post_type'      => 'accommodations',
+        'post_status'    => 'publish',
+        'posts_per_page' => 600,
+        'no_found_rows'  => true,
+        'orderby'        => 'title',
+        'order'          => 'ASC',
+    ) );
+
+    $hotels = array();
+    foreach ( $sq->posts as $p ) {
+        $pid          = (int) $p->ID;
+        $loyalty_slug = strtolower( trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) ) );
+        $pts_low_raw  = get_post_meta( $pid, 'points_cost_low', true );
+        $pts_high_raw = get_post_meta( $pid, 'points_cost_high', true );
+        $cash_low_raw = get_post_meta( $pid, 'cash_rate_low', true );
+        $cash_hi_raw  = get_post_meta( $pid, 'cash_rate_high', true );
+
+        $is_ind = ( $loyalty_slug === '' || $loyalty_slug === 'independent-cash' || $loyalty_slug === 'independent-luxury' || ! is_numeric( $pts_low_raw ) || (float) $pts_low_raw <= 0 );
+
+        $pts_low   = $is_ind ? 0 : (int) round( (float) $pts_low_raw );
+        $pts_high  = $is_ind ? 0 : ( ( is_numeric( $pts_high_raw ) && (float) $pts_high_raw >= $pts_low ) ? (int) round( (float) $pts_high_raw ) : $pts_low );
+        $cash_low  = ( is_numeric( $cash_low_raw ) && (float) $cash_low_raw > 0 ) ? (int) round( (float) $cash_low_raw ) : 0;
+        $cash_high = ( is_numeric( $cash_hi_raw ) && (float) $cash_hi_raw >= $cash_low ) ? (int) round( (float) $cash_hi_raw ) : $cash_low;
+
+        $resort_raw = get_post_meta( $pid, 'resort_fee_cash', true );
+        $resort_fee = ( is_numeric( $resort_raw ) && (float) $resort_raw > 0 ) ? (int) round( (float) $resort_raw ) : 0;
+        $waives     = ! $is_ind && funna_meta_bool( $pid, 'waives_resort_fees_on_award' );
+
+        $raw_tp   = $is_ind ? array() : get_post_meta( $pid, 'transfer_partners', true );
+        $partners = array();
+        $t_norms  = array();
+        if ( is_array( $raw_tp ) ) {
+            foreach ( $raw_tp as $tp ) {
+                $clean_tp = funna_clean_partner_display( $tp );
+                if ( $clean_tp !== '' && ! in_array( $clean_tp, $partners, true ) ) {
+                    $partners[] = $clean_tp;
+                }
+                $tn = funna_normalize_program_token( $tp );
+                if ( $tn !== '' && ! in_array( $tn, $t_norms, true ) ) {
+                    $t_norms[] = $tn;
+                }
+            }
+        }
+
+        $geo      = funna_get_post_geo_meta( $pid );
+        $loc_slug = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+        $city     = trim( (string) ( $geo['destination_name'] ?: get_post_meta( $pid, 'city', true ) ) );
+        $country  = trim( (string) $geo['country'] );
+        $loc      = ( $city !== '' && $country !== '' && strcasecmp( $city, $country ) !== 0 ) ? "{$city}, {$country}" : ( $city ?: $country );
+
+        $raw_title = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+        $title     = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) ) ?: $raw_title;
+        $vibe      = (string) get_post_meta( $pid, 'content_intro_vibe', true );
+        $tier      = trim( (string) get_post_meta( $pid, 'category_tier', true ) );
+
+        $amenities_raw = get_post_meta( $pid, 'amenity_highlights', true );
+        $amenities     = array();
+        if ( is_array( $amenities_raw ) ) {
+            foreach ( array_slice( $amenities_raw, 0, 5 ) as $am ) {
+                $am_c = trim( (string) $am );
+                if ( $am_c !== '' ) {
+                    $amenities[] = $am_c;
+                }
+            }
+        }
+
+        $hay_policy = strtolower( $raw_title . ' ' . $tier . ' ' . $vibe . ' ' . implode( ' ', $amenities ) );
+        $is_adults_only = (
+            strpos( $hay_policy, 'adults-only' ) !== false ||
+            strpos( $hay_policy, 'adults only' ) !== false ||
+            strpos( $hay_policy, 'adult-only' ) !== false ||
+            strpos( $hay_policy, 'adult retreat' ) !== false ||
+            strpos( $hay_policy, 'hyatt zilara' ) !== false ||
+            strpos( $hay_policy, 'secrets ' ) !== false
+        );
+        $is_all_inc = (
+            funna_meta_bool( $pid, 'is_all_inclusive' ) ||
+            strpos( $hay_policy, 'all-inclusive' ) !== false ||
+            strpos( $hay_policy, 'all inclusive' ) !== false ||
+            strpos( $hay_policy, 'hyatt ziva' ) !== false ||
+            strpos( $hay_policy, 'hyatt zilara' ) !== false ||
+            strpos( $hay_policy, 'secrets ' ) !== false ||
+            strpos( $hay_policy, 'dreams ' ) !== false ||
+            strpos( $hay_policy, 'alila ventana' ) !== false ||
+            strpos( $hay_policy, 'full-board' ) !== false
+        );
+
+        $max_occ_raw = get_post_meta( $pid, 'max_room_occupancy', true );
+        $max_occ     = ( is_numeric( $max_occ_raw ) && (int) $max_occ_raw > 0 ) ? (int) $max_occ_raw : 0;
+        $kids_club   = funna_meta_bool( $pid, 'kids_club_available' );
+        $conn_rooms  = funna_meta_bool( $pid, 'has_connecting_rooms' );
+        $zero_pool   = funna_meta_bool( $pid, 'has_zero_entry_pool' );
+        $club_lounge = funna_meta_bool( $pid, 'has_club_lounge' );
+        $spa         = funna_meta_bool( $pid, 'has_dedicated_spa' );
+
+        $is_family = ! $is_adults_only && (
+            funna_meta_bool( $pid, 'is_family_friendly' ) ||
+            $kids_club ||
+            $conn_rooms ||
+            $zero_pool ||
+            $max_occ >= 4
+        );
+
+        $dist_raw  = get_post_meta( $pid, 'distance_from_airport_mins', true );
+        $dist_mins = ( is_numeric( $dist_raw ) && (int) $dist_raw > 0 ) ? (int) $dist_raw : 0;
+        $perks     = trim( (string) get_post_meta( $pid, 'elite_status_perks', true ) );
+        $verified  = funna_format_verified_date( get_post_meta( $pid, 'last_verified_timestamp', true ) );
+
+        $pinned_raw = get_post_meta( $pid, 'recommended_card_ids', true );
+        $pinned_ids = is_array( $pinned_raw ) ? $pinned_raw : array();
+        $l_norm     = funna_normalize_program_token( $loyalty_slug );
+        $card_ids   = funna_score_accommodation_cards_fast( $l_norm, $t_norms, $pinned_ids, $cards_pool );
+
+        $permalink = get_permalink( $pid );
+        $rel_url   = $permalink ? ( wp_make_link_relative( $permalink ) ?: $permalink ) : '';
+        $book_url  = funna_build_stay22_booking_url( $pid, 'stay' );
+
+        $hotels[] = array(
+            'id'         => $pid,
+            'title'      => $title,
+            'url'        => $rel_url,
+            'img'        => funna_image_or_fallback( get_post_meta( $pid, 'hero_image_url', true ), $stay_fb ),
+            'city'       => $city,
+            'country'    => $country,
+            'region'     => $geo['region'],
+            'loc'        => $loc,
+            'slug'       => $loc_slug,
+            'prog'       => $is_ind ? 'independent-cash' : $loyalty_slug,
+            'prog_label' => $is_ind ? 'Boutique / Cash & Portal Stay' : ( funna_format_slug( $loyalty_slug ) ?: 'Points Partner' ),
+            'is_ind'     => $is_ind,
+            'tier'       => $tier,
+            'partners'   => $partners,
+            'pts_low'    => $pts_low,
+            'pts_high'   => $pts_high,
+            'cash_low'   => $cash_low,
+            'cash_high'  => $cash_high,
+            'fee'        => $resort_fee,
+            'waives'     => $waives,
+            'occ'        => $max_occ,
+            'adults'     => $is_adults_only,
+            'family'     => $is_family,
+            'all_inc'    => $is_all_inc,
+            'kids_club'  => $kids_club,
+            'conn'       => $conn_rooms,
+            'zero_pool'  => $zero_pool,
+            'lounge'     => $club_lounge,
+            'spa'        => $spa,
+            'air_mins'   => $dist_mins,
+            'perks'      => $perks,
+            'amenities'  => $amenities,
+            'verified'   => $verified,
+            'book_url'   => $book_url,
+            'cids'       => $card_ids,
+        );
+    }
+
+    // 3. Build 3 Curated Quick-Compare Presets from real live hotel IDs
+    $find_hotel_id = function ( $keywords, $exclude = array() ) use ( $hotels ) {
+        foreach ( $keywords as $kw ) {
+            $kw_low = strtolower( $kw );
+            foreach ( $hotels as $h ) {
+                if ( in_array( $h['id'], $exclude, true ) ) {
+                    continue;
+                }
+                if ( strpos( strtolower( $h['title'] . ' ' . $h['city'] ), $kw_low ) !== false ) {
+                    return $h['id'];
+                }
+            }
+        }
+        return 0;
+    };
+
+    $preset_defs = array(
+        array(
+            'label' => 'Big Sur & Coastal Icons (Points vs. Cash)',
+            'specs' => array(
+                array( 'Alila Ventana Big Sur' ),
+                array( 'Post Ranch Inn' ),
+                array( 'Andaz Maui', 'Carmel Valley Ranch', 'Waldorf Astoria Monarch Beach' ),
+            ),
+        ),
+        array(
+            'label' => 'Tokyo Luxury Showdown (Hyatt vs. Hilton vs. Marriott)',
+            'specs' => array(
+                array( 'Park Hyatt Tokyo', 'Andaz Tokyo', 'Grand Hyatt Tokyo' ),
+                array( 'Conrad Tokyo', 'Hilton Tokyo' ),
+                array( 'Tokyo EDITION', 'The Ritz-Carlton, Tokyo', 'Ritz-Carlton Tokyo', 'Prince Gallery' ),
+            ),
+        ),
+        array(
+            'label' => 'Overwater Bucket List (Bora Bora & Maldives)',
+            'specs' => array(
+                array( 'Conrad Bora Bora Nui' ),
+                array( 'The St. Regis Bora Bora', 'St. Regis Bora Bora' ),
+                array( 'Park Hyatt Maldives', 'Waldorf Astoria Maldives' ),
+            ),
+        ),
+    );
+
+    $presets = array();
+    foreach ( $preset_defs as $pd ) {
+        $p_ids = array();
+        foreach ( $pd['specs'] as $kw_group ) {
+            $found = $find_hotel_id( $kw_group, $p_ids );
+            if ( $found > 0 ) {
+                $p_ids[] = $found;
+            }
+        }
+        if ( count( $p_ids ) >= 2 ) {
+            $presets[] = array(
+                'label' => $pd['label'],
+                'ids'   => $p_ids,
+            );
+        }
+    }
+
+    // Guarantee at least 1 preset even if titles shift
+    if ( empty( $presets ) && count( $hotels ) >= 3 ) {
+        $presets[] = array(
+            'label' => 'Top Points Sweet Spots',
+            'ids'   => array( $hotels[0]['id'], $hotels[1]['id'], $hotels[2]['id'] ),
+        );
+    }
+
+    $dataset = array(
+        'hotels'  => $hotels,
+        'cards'   => $cards_map,
+        'presets' => $presets,
+    );
+
+    set_transient( $cache_key, $dataset, 4 * HOUR_IN_SECONDS );
+    return $dataset;
+}
+
+function funna_render_compare_dock() {
+    if ( is_admin() ) {
+        return;
+    }
+    get_template_part( 'template-parts/compare-dock' );
+}
+add_action( 'wp_footer', 'funna_render_compare_dock', 7 );

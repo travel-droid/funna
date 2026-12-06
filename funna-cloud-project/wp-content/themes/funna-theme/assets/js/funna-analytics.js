@@ -18,6 +18,7 @@
 
     function getPageType() {
         var cls = (document.body && document.body.className) ? document.body.className : '';
+        if (cls.indexOf('funna-compare-page') !== -1) return 'hotel_compare';
         if (cls.indexOf('funna-transfer-partners-page') !== -1) return 'transfer_partners_hub';
         if (cls.indexOf('funna-elite-perks-page') !== -1) return 'elite_status_hub';
         if (cls.indexOf('funna-points-finder-page') !== -1) return 'points_finder';

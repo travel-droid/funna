@@ -291,6 +291,25 @@
                 '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
             '</button>';
 
+        var cmpSummary = {
+            id: s.id,
+            title: s.title,
+            city: s.destination_name || '',
+            img: s.image || '',
+            url: relUrl
+        };
+        var compareBtnHtml =
+            '<button type="button"' +
+            ' class="funna-compare-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/15 backdrop-blur-md shadow-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer absolute bottom-3 right-3 z-20"' +
+            ' data-compare-variant="card"' +
+            ' data-compare-id="' + esc(s.id) + '"' +
+            ' data-compare-item="' + esc(JSON.stringify(cmpSummary)) + '"' +
+            ' aria-pressed="false"' +
+            ' aria-label="Compare ' + esc(s.title) + ' side-by-side">' +
+                '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>' +
+                '<span data-compare-btn-label>+ Compare</span>' +
+            '</button>';
+
         return (
             '<article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">' +
                 '<div class="relative h-44 overflow-hidden bg-funna-navy">' +
@@ -299,6 +318,7 @@
                         esc(s.loyalty_label) +
                     '</div>' +
                     saveBtnHtml +
+                    compareBtnHtml +
                     (cppVal > 0
                         ? '<div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black shadow-md ' + cppBadgeCls + '">' + cppVal.toFixed(2) + '&cent;/pt</div>'
                         : '') +
@@ -651,6 +671,9 @@
         }
         if (window.FunnaTrip && typeof window.FunnaTrip.syncButtons === 'function') {
             window.FunnaTrip.syncButtons();
+        }
+        if (window.FunnaCompare && typeof window.FunnaCompare.syncButtons === 'function') {
+            window.FunnaCompare.syncButtons();
         }
 
         syncUrl();
