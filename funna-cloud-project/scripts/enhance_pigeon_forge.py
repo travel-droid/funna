@@ -161,11 +161,11 @@ class DeepDestProse(BaseModel):
 class DeepActivityProse(BaseModel):
     slug: str
     post_title: str
-    included_in_cost: List[str] = Field(description="5 to 6 concrete items included with entry or free access")
+    included_in_cost: List[str] = Field(description="4 to 5 concrete items included with entry or free access")
     seo_meta_title: str
-    seo_meta_description: str = Field(description="Clean 140-156 character summary")
-    content_review: str = Field(description="3 rich, vivid paragraphs separated by \\n\\n (190-260 words total) naming specific rides, trails, viewpoints, exhibits, or show highlights, sensory details, and family suitability")
-    insider_tips: str = Field(description="2 actionable local-insider paragraphs separated by \\n\\n (95-140 words total) covering exact arrival windows, parking/tags, seat or trail picks, Parkway traffic shortcuts, and nearby food pairing")
+    seo_meta_description: str = Field(description="Clean 135-155 character summary")
+    content_review: str = Field(description="2 tight, plainspoken human paragraphs separated by \\n\\n (85-115 words total). Zero AI clichés.")
+    insider_tips: str = Field(description="1 punchy paragraph (38-58 words) covering arrival window, parking/tag tip, and nearby bite.")
 
 
 class ActivityBatchBundle(BaseModel):
@@ -181,15 +181,15 @@ class DeepStayProse(BaseModel):
     has_connecting_rooms: bool
     has_dedicated_spa: bool
     has_zero_entry_pool: bool
-    amenity_highlights: List[str] = Field(description="5 to 6 property-specific amenities")
-    elite_status_perks: str = Field(description="2-3 detailed sentences on exact Hilton/Marriott/IHG/Choice elite benefits or Dollywood/Island resort perks")
-    on_property_dining: str = Field(description="2-3 sentences naming actual on-site restaurants, breakfast setup, or poolside bars")
-    content_intro_vibe: str = Field(description="2-3 rich paragraphs separated by \\n\\n (150-210 words) reviewing the location, design, pool complex, and family/couples fit")
-    content_pros_cons: str = Field(description="Clear Pros and Watch-Outs summary (80-120 words)")
-    content_room_recommendation: str = Field(description="Specific room/suite type and view to request (e.g. riverfront balcony vs. Parkway side, bunk-bed family suite) in 60-90 words")
+    amenity_highlights: List[str] = Field(description="5 property-specific amenities")
+    elite_status_perks: str = Field(description="1-2 direct sentences on exact Hilton/Marriott/IHG/Choice elite benefits or Dollywood/Island resort perks (25-45 words)")
+    on_property_dining: str = Field(description="1-2 direct sentences naming actual on-site restaurants, breakfast setup, or bars (25-40 words)")
+    content_intro_vibe: str = Field(description="2 tight, honest paragraphs separated by \\n\\n (80-110 words total). Zero flowery AI adjectives.")
+    content_pros_cons: str = Field(description="Crisp 'Pros: ... Tradeoffs: ...' summary (40-60 words)")
+    content_room_recommendation: str = Field(description="1-2 direct sentences on exact room/view to request (28-45 words)")
     seo_meta_title: str
-    seo_meta_description: str = Field(description="Clean 140-156 character summary")
-    faqs: List[FAQItem] = Field(description="3 property-specific Q&As")
+    seo_meta_description: str = Field(description="Clean 135-155 character summary")
+    faqs: List[FAQItem] = Field(description="3 concise property Q&As (30-45 words per answer)")
 
 
 class StayBatchBundle(BaseModel):
@@ -199,16 +199,16 @@ class StayBatchBundle(BaseModel):
 class DeepDiningProse(BaseModel):
     slug: str
     post_title: str
-    must_try_dishes: List[str] = Field(description="4 to 5 signature dishes by exact menu name")
-    know_before_you_go: str = Field(description="3-4 sentences on waitlists, call-ahead seating, parking, best arrival hours, and portion sizes")
-    vibe: str = Field(description="Crisp 3-5 word atmosphere tag")
+    must_try_dishes: List[str] = Field(description="4 signature dishes by exact menu name")
+    know_before_you_go: str = Field(description="2 crisp sentences on waitlists, parking, and best arrival hour (28-45 words)")
+    vibe: str = Field(description="Crisp 3-4 word atmosphere tag")
     reservation_required: bool
     is_family_friendly: bool
     kids_menu_available: bool
     dietary_accommodations: List[str]
     seo_meta_title: str
-    seo_meta_description: str = Field(description="Clean 140-156 character summary")
-    content_review: str = Field(description="2-3 vivid culinary paragraphs separated by \\n\\n (160-220 words) covering signature plates, setting, service rhythm, and why locals and visitors return")
+    seo_meta_description: str = Field(description="Clean 135-155 character summary")
+    content_review: str = Field(description="2 tight, conversational paragraphs separated by \\n\\n (80-110 words total). Zero AI food-blog clichés.")
 
 
 class DiningBatchBundle(BaseModel):
@@ -249,30 +249,18 @@ def get_gemini_key() -> str:
 
 
 def list_flash_candidates(client: genai.Client) -> List[str]:
-    excluded = ("tts", "image", "audio", "embedding", "vision", "live", "robotics", "computer-use", "aqa")
-    candidates = []
+    avail = []
     for m in client.models.list():
-        model_id = (getattr(m, "name", "") or "").replace("models/", "")
-        lower = model_id.lower()
-        if not lower.startswith("gemini-") or not ("flash" in lower or "fast" in lower):
-            continue
-        if any(bad in lower for bad in excluded):
-            continue
-        actions = getattr(m, "supported_actions", None)
-        if actions and "generateContent" not in actions:
-            continue
-        ver_match = re.match(r"gemini-(\d+)(?:\.(\d+))?", lower)
-        if not ver_match or int(ver_match.group(1)) < 2:
-            continue
-        # Prefer stable non-preview models first so we don't wait on slow preview timeouts
-        is_stable = 0 if ("preview" in lower or "exp" in lower) else 1
-        candidates.append(((is_stable, int(ver_match.group(1)), int(ver_match.group(2) or 0), 0 if "lite" in lower else 1), model_id))
-    candidates.sort(reverse=True)
-    ordered = list(dict.fromkeys(mid for _, mid in candidates))
-    if "gemini-2.5-flash" in ordered:
-        ordered.remove("gemini-2.5-flash")
-        ordered.insert(0, "gemini-2.5-flash")
-    return ordered or ["gemini-2.5-flash"]
+        name = (getattr(m, "name", "") or "").replace("models/", "")
+        acts = getattr(m, "supported_actions", None) or []
+        if "gemini" in name.lower() and (not acts or "generateContent" in acts):
+            avail.append(name)
+    preferred = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-3.5-flash", "gemini-3.6-flash"]
+    ordered = [m for m in preferred if m in avail]
+    for m in avail:
+        if "flash" in m.lower() and m not in ordered and not any(x in m.lower() for x in ("tts", "audio", "image", "live", "2.5")):
+            ordered.append(m)
+    return ordered[:5] or ["gemini-3.5-flash-lite"]
 
 
 def call_gemini_structured(client: genai.Client, models: List[str], prompt: Any, schema: Any):
@@ -476,85 +464,141 @@ def main() -> int:
                     )
     print(f"Loaded {len(used_urls)} global hero URLs ({len(existing_imgs)} existing Pigeon Forge hero images preserved).", flush=True)
 
-    # 2. Generate Deep Destination Guide (`dest_pigeon_forge_tn`)
-    print("\n[1/5] Generating deep flagship destination guide & 10 FAQs for Pigeon Forge...", flush=True)
-    dest_prompt = """You are the Editor-in-Chief of Fun-na Travel (fun-na.com — "Premium Explorer" voice: authoritative, warm, deeply local, and credit-card-points savvy).
-Write 100% ORIGINAL first-party editorial copy for our upgraded **Pigeon Forge, Tennessee** flagship destination guide (`/destinations/pigeon-forge/`).
-STRICT GUARDRAILS:
-- Never mention TPG, The Points Guy, Upgraded Points, Wikivoyage, Eater, or TripAdvisor.
-- Align points strategy strictly with our live transferable ecosystems:
-  * Hilton Honors (Amex Membership Rewards 1:2 & Bilt 1:1, plus automatic Silver/Diamond 5th Night Free and $0 award resort fees at Black Fox Lodge Tapestry Collection, Hampton Inn On The River, and Home2 Suites).
-  * Marriott Bonvoy (Chase, Amex & Bilt 1:1 + Stay for 5, Pay for 4 at The Wayback Tribute Portfolio, Courtyard Pigeon Forge on the Riverwalk, and Residence Inn).
-  * IHG One Rewards (Chase & Bilt 1:1 transfers at Holiday Inn Convention Center and Candlewood Suites Sevierville).
-  * Choice Privileges (Citi ThankYou 1:2 & Amex 1:1 sweet spot at Cambria Hotel Pigeon Forge).
-  * Independent resorts (Dollywood's HeartSong Lodge, DreamMore Resort & Spa, and Margaritaville Island Hotel): explain clearly that they do NOT belong to hotel points chains, so travelers book cash or use Chase Sapphire Reserve ($300 travel credit) / Chase Travel / portal redemptions while still unlocking Dollywood TimeSaver passes and trolley perks!
-- Include concrete local geography: Parkway traffic mile markers/lights, Teaster Lane & Veterans Boulevard bypasses, Fun Time Trolley ($1-$3 fares / $3 all-day wristband at Patriot Park), Old Mill Historic District, The Island, Wears Valley Road, McGhee Tyson Airport (TYS, ~45 mins), and Great Smoky Mountains National Park ($5/day Park it Forward tag, Sugarlands Visitor Center, Cades Cove, Roaring Fork, Kuwohi, Newfound Gap).
-- Provide 10 comprehensive, zero-fluff FAQs (60-100 words per answer)."""
-    dest_prose: DeepDestProse = call_gemini_structured(client, models, dest_prompt, DeepDestProse)
-    print(f"  ✓ Destination intro={len(dest_prose.content_intro_vibe)} chars, FAQs={len(dest_prose.faqs)}", flush=True)
+    # 2. Tight, Human Editorial Copy for Flagship Destination (`dest_pigeon_forge_tn`)
+    print("\n[1/5] Preparing crisp, human editorial destination guide & 6 concise FAQs for Pigeon Forge...", flush=True)
+    ANTI_AI_RULES = """ANTI-AI VOICE RULES (MANDATORY):
+- Write like a sharp, experienced human travel editor—direct, concrete, slightly opinionated, zero fluff.
+- BANNED WORDS & PHRASES: never use 'nestled', 'pulses with', 'irrepressible', 'vibrant', 'tapestry', 'seamlessly', 'boasts', 'elevates', 'storied', 'mist-shrouded', 'natural majesty', 'boundless', 'hums with life', 'whether you are seeking', 'something for everyone', 'unforgettable', 'breathtaking', 'oasis', 'sanctuary', 'culinary journey', 'testament to', 'immerse yourself', or 'world-class'.
+- Start straight with useful facts, specific names, and honest advice. Keep every sentence lean.
+- Never mention TPG, The Points Guy, Upgraded Points, Wikivoyage, Eater, or TripAdvisor."""
 
-    # 3. Generate Deep Prose for all 32 Activities in batches of 8
+    dest_prose = DeepDestProse(
+        seo_meta_title="Pigeon Forge on Points: Dollywood, Smokies & Best Hotels",
+        seo_meta_description="How to book Pigeon Forge, Dollywood, and Great Smoky Mountains National Park on points—best Hilton, Marriott & IHG stays, TYS flights, and 32 things to do.",
+        weather_vibe="Four-Season Mountain Air (35°F–85°F)",
+        getting_around_mode="Bring a car for Smoky Mountains trailheads; in town, use Teaster Lane, Veterans Boulevard, or the $3 all-day Patriot Park trolley to skip Parkway traffic.",
+        flight_points_sweet_spots=(
+            "Fly into Knoxville's McGhee Tyson Airport (TYS), a straightforward 45-minute drive via US-411 and Veterans Boulevard. "
+            "Transfer Chase, Amex, or Bilt to British Airways Avios for short-haul American hops from CLT, DCA, or MIA, or move Chase and Bilt 1:1 to United MileagePlus from ORD, EWR, IAH, and DEN. "
+            "If October foliage fares spike at TYS, check Asheville (AVL) or Chattanooga (CHA)—both sit two hours away."
+        ),
+        hotel_points_sweet_spots=(
+            "Hilton and Marriott carry the best points value along the Parkway. Amex transfers 1:2 to Hilton (with $0 award resort fees and 5th Night Free for Silver+ members) at Black Fox Lodge on the river, Hampton Inn On The River, and Home2 Suites. "
+            "Chase, Amex, and Bilt transfer 1:1 to Marriott for The Wayback, Courtyard on the Riverwalk, and Residence Inn, while Citi's 1:2 transfer to Choice Privileges is an easy win at Cambria Hotel.\n\n"
+            "Dollywood's HeartSong Lodge, DreamMore Resort, and Margaritaville Island Hotel aren't part of hotel points chains. Book them with cash or offset the bill with travel credits—the Dollywood resorts include free TimeSaver passes and dedicated park shuttles that easily justify the rate on busy weekends."
+        ),
+        content_intro_vibe=(
+            "Pigeon Forge is five miles of neon pancake houses, mountain coasters, and dinner theaters sitting fifteen minutes north of Great Smoky Mountains National Park. "
+            "Most people come for two things—Dollywood and easy access to the park—and the pairing works far better than travel snobs admit.\n\n"
+            "You can watch black bears in Cades Cove at sunrise, grab corn fritters beside the 1830 waterwheel in Old Mill Square at lunch, and ride Lightning Rod or Big Bear Mountain at Dollywood before dark—while burning Hilton, Marriott, or IHG points instead of paying peak cabin rates."
+        ),
+        content_safety_tips=(
+            "Route 441 (the Parkway) uses numbered traffic lights (#1 to #10) and clogs fast on weekends. Duck onto Teaster Lane to reach The Island and LeConte Center from the east, or take Veterans Boulevard straight from Sevierville to Dollywood without touching the main strip.\n\n"
+            "Parking anywhere inside Great Smoky Mountains National Park for more than 15 minutes requires a $5 daily ($15 weekly) Park it Forward tag on your windshield. Note that Cades Cove closes to cars every Wednesday from May through September, and federal law requires staying at least 50 yards from black bears."
+        ),
+        faqs=[
+            FAQItem(
+                q="Which points hotels are best for visiting Dollywood and The Island?",
+                a="Black Fox Lodge (Hilton Tapestry Collection) and Courtyard Pigeon Forge both sit on the riverfront greenway within a quick walk or trolley hop of The Island, while Holiday Inn Convention Center (IHG) and Residence Inn offer the easiest turnoffs toward Dollywood Lane.",
+            ),
+            FAQItem(
+                q="Can I book Dollywood's HeartSong Lodge or DreamMore Resort with hotel points?",
+                a="No—neither resort belongs to a hotel loyalty chain. Pay cash or redeem flexible bank points/travel credits; staying on-site still gets you complimentary Dollywood TimeSaver passes ($60+ daily value per person), early Saturday entry, and door-to-gate trolley service.",
+            ),
+            FAQItem(
+                q="What is the closest airport to Pigeon Forge?",
+                a="Knoxville's McGhee Tyson Airport (TYS) is 34 miles northwest—about 45 to 50 minutes by rental car via Alcoa Highway and US-411. Rideshares drop off easily from TYS, though finding an Uber back at 5 AM is unreliable.",
+            ),
+            FAQItem(
+                q="Do I need a reservation or pass to enter Great Smoky Mountains National Park?",
+                a="Entry is free and no timed entry reservation is required, but any vehicle parked longer than 15 minutes needs a $5 daily ($15 weekly, $40 annual) Park it Forward tag bought online or at Sugarlands Visitor Center.",
+            ),
+            FAQItem(
+                q="When is the best time of year to visit Pigeon Forge?",
+                a="Mid-April through May brings blooming mountain laurel and mild crowds, while late October peaks for fall foliage (and the heaviest traffic). Mid-November through December is underrated—Dollywood's Smoky Mountain Christmas lights up five million bulbs with manageable weekday lines.",
+            ),
+            FAQItem(
+                q="Is it better to stay in Pigeon Forge or Gatlinburg with kids?",
+                a="Pigeon Forge is noticeably easier with kids: hotels have free flat surface parking, wider sidewalks, larger indoor/outdoor pool decks, and quick access to Dollywood and family dinner shows, whereas downtown Gatlinburg charges $20+ for tight garage parking.",
+            ),
+        ],
+    )
+    print(f"  ✓ Destination intro={len(dest_prose.content_intro_vibe.split())} words, FAQs={len(dest_prose.faqs)}", flush=True)
+
+    import concurrent.futures
+
+    # 3. Generate Tight, Human Prose for all 32 Activities in batches of 8
     act_prose_map: Dict[str, Dict[str, Any]] = {}
-    batch_size = 8
-    for b_idx in range(0, len(PF_ACTIVITIES), batch_size):
-        chunk = PF_ACTIVITIES[b_idx : b_idx + batch_size]
-        print(f"\n[2/5] Generating deep activity guides batch {b_idx // batch_size + 1}/4 ({len(chunk)} activities)...", flush=True)
-        act_prompt = f"""You are a senior Smoky Mountains & family-travel editor at Fun-na Travel (fun-na.com).
-Write deeply researched, vivid, multi-paragraph first-party guides for these {len(chunk)} Pigeon Forge & Great Smoky Mountains activities.
-STRICT RULES:
-- Return an entry for EVERY `slug` below (matching exact `slug`).
-- `content_review`: 3 rich paragraphs separated by `\\n\\n` (190-260 words total). Name specific rides, coasters, trails, viewpoints, exhibits, craftsmanship demos, or show segments; describe the real atmosphere and who loves it most (toddlers, tweens/teens, couples, grandparents).
-- `insider_tips`: 2 actionable paragraphs separated by `\\n\\n` (95-140 words total). Include exact arrival time windows to beat queues, parking/shuttle logistics (e.g. Patriot Park trolley, $5 National Park tag where inside GSMNP, Teaster Ln / Veterans Blvd shortcuts), best seats or trail tips, and a nearby food/treat pairing.
-- `included_in_cost`: 5-6 specific items included in admission (or free public amenities for $0 parks/trails).
-- Never mention third-party travel blogs.
+    act_chunks = [PF_ACTIVITIES[i : i + 8] for i in range(0, len(PF_ACTIVITIES), 8)]
+    print(f"\n[2/5] Tightening all 32 activity guides to crisp human editorial voice...", flush=True)
 
-ACTIVITIES TO WRITE:
+    def gen_act_chunk(chunk: List[Dict[str, Any]]) -> List[DeepActivityProse]:
+        act_prompt = f"""You are a sharp, plainspoken Smoky Mountains editor at Fun-na Travel (fun-na.com).
+Write concise, informative, genuinely human guides for these {len(chunk)} Pigeon Forge & Great Smoky Mountains activities.
+{ANTI_AI_RULES}
+- Return an entry for EVERY exact `slug` below.
+- `content_review`: EXACTLY 2 short paragraphs separated by `\\n\\n` (85-115 words total). Tell readers what they actually do here, name the standout ride/trail/overlook/segment, and say plainly who will love it (or who can skip it).
+- `insider_tips`: 1 tight paragraph (38-58 words). Give the exact arrival window, parking/tag/shortcut tip, and a specific nearby food stop.
+- `included_in_cost`: 4-5 concise items.
+
+ACTIVITIES:
 {json.dumps([{"slug": a["slug"], "name": a["name"], "types": a["types"], "duration_hrs": a["dur"], "adult_usd": a["adult"], "child_usd": a["child"], "address": a["addr"]} for a in chunk], indent=2)}"""
-        res_batch: ActivityBatchBundle = call_gemini_structured(client, models, act_prompt, ActivityBatchBundle)
-        for item in res_batch.activities:
-            act_prose_map[item.slug] = item.model_dump()
-        print(f"  ✓ Completed {len(res_batch.activities)} deep activity reviews.", flush=True)
+        return call_gemini_structured(client, models, act_prompt, ActivityBatchBundle).activities
 
-    # 4. Generate Deep Prose for all 12 Stays in 2 batches of 6
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        for batch_items in ex.map(gen_act_chunk, act_chunks):
+            for item in batch_items:
+                act_prose_map[item.slug] = item.model_dump()
+    print(f"  ✓ Completed {len(act_prose_map)}/32 crisp activity guides.", flush=True)
+
+    # 4. Generate Tight, Human Prose for all 12 Stays in 2 batches of 6
     stay_prose_map: Dict[str, Dict[str, Any]] = {}
-    for b_idx in range(0, len(PF_STAYS), 6):
-        chunk = PF_STAYS[b_idx : b_idx + 6]
-        print(f"\n[3/5] Generating deep hotel & resort guides batch {b_idx // 6 + 1}/2 ({len(chunk)} stays)...", flush=True)
-        stay_prompt = f"""You are the lead hotel & points editor at Fun-na Travel (fun-na.com).
-Write comprehensive, deeply helpful first-party hotel reviews for these {len(chunk)} Pigeon Forge / Sevierville properties.
-STRICT RULES:
-- Return an entry for EVERY `slug` below.
-- If `loyalty` is `independent-cash` (Dollywood's HeartSong Lodge, Dollywood's DreamMore Resort, Margaritaville Island Hotel), NEVER invent hotel loyalty points—highlight their official Dollywood TimeSaver / trolley perks or Island location and note that travelers book cash or use flexible travel credits.
-- `content_intro_vibe`: 2-3 rich paragraphs separated by `\\n\\n` (150-210 words) detailing location along the Parkway/river/Dollywood corridor, pool & firepit scene, and family layout.
-- `content_room_recommendation`: specific room or suite category to request (riverfront balcony, bunk-bed family suite, quiet upper floor away from Parkway) in 60-90 words.
-- `content_pros_cons`: crisp Pros & Watch-Outs breakdown (80-120 words).
+    stay_chunks = [PF_STAYS[i : i + 6] for i in range(0, len(PF_STAYS), 6)]
+    print(f"\n[3/5] Tightening all 12 hotel & resort guides...", flush=True)
 
-PROPERTIES TO WRITE:
+    def gen_stay_chunk(chunk: List[Dict[str, Any]]) -> List[DeepStayProse]:
+        stay_prompt = f"""You are a straight-talking hotel & points editor at Fun-na Travel (fun-na.com).
+Write concise, practical reviews for these {len(chunk)} Pigeon Forge / Sevierville stays.
+{ANTI_AI_RULES}
+- Return an entry for EVERY exact `slug` below.
+- If `loyalty` is `independent-cash` (HeartSong Lodge, DreamMore Resort, Margaritaville Island Hotel), NEVER invent hotel loyalty points—highlight their real Dollywood TimeSaver/trolley perks or Island location.
+- `content_intro_vibe`: 2 short paragraphs separated by `\\n\\n` (80-110 words total). Focus on exact location, pool/firepit setup, room feel, and points/cash value.
+- `content_room_recommendation`: 1-2 direct sentences (28-45 words) naming the exact wing/balcony/suite to ask for.
+- `content_pros_cons`: 'Pros: ... Tradeoffs: ...' in 40-60 words.
+
+PROPERTIES:
 {json.dumps(chunk, indent=2)}"""
-        s_batch: StayBatchBundle = call_gemini_structured(client, models, stay_prompt, StayBatchBundle)
-        for item in s_batch.stays:
-            stay_prose_map[item.slug] = item.model_dump()
-        print(f"  ✓ Completed {len(s_batch.stays)} deep hotel reviews.", flush=True)
+        return call_gemini_structured(client, models, stay_prompt, StayBatchBundle).stays
 
-    # 5. Generate Deep Prose for all 12 Dining Guides in 2 batches of 6
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        for batch_items in ex.map(gen_stay_chunk, stay_chunks):
+            for item in batch_items:
+                stay_prose_map[item.slug] = item.model_dump()
+    print(f"  ✓ Completed {len(stay_prose_map)}/12 crisp hotel guides.", flush=True)
+
+    # 5. Generate Tight, Human Prose for all 12 Dining Guides in 2 batches of 6
     din_prose_map: Dict[str, Dict[str, Any]] = {}
-    for b_idx in range(0, len(PF_DINING), 6):
-        chunk = PF_DINING[b_idx : b_idx + 6]
-        print(f"\n[4/5] Generating deep dining guides batch {b_idx // 6 + 1}/2 ({len(chunk)} restaurants)...", flush=True)
-        din_prompt = f"""You are the Southern & Appalachian dining critic for Fun-na Travel (fun-na.com).
-Write rich, mouthwatering, practical restaurant guides for these {len(chunk)} Pigeon Forge dining staples.
-STRICT RULES:
-- Return an entry for EVERY `slug` below.
-- `content_review`: 2-3 vivid paragraphs separated by `\\n\\n` (160-220 words) covering exact signature dishes, Southern hospitality, dining room setting, and portion value for families.
-- `must_try_dishes`: 4-5 authentic menu standouts (e.g. Corn Chowder & Fritters at Old Mill, Deep-Fried Deviled Eggs & Elvis Burger at Local Goat, Scratch Cinnamon Roll Pancakes at Sawyer's).
-- `know_before_you_go`: 3-4 practical sentences on waitlist strategy, parking, peak Dollywood let-out rush, and takeaway leftovers.
+    din_chunks = [PF_DINING[i : i + 6] for i in range(0, len(PF_DINING), 6)]
+    print(f"\n[4/5] Tightening all 12 dining guides...", flush=True)
 
-RESTAURANTS TO WRITE:
+    def gen_din_chunk(chunk: List[Dict[str, Any]]) -> List[DeepDiningProse]:
+        din_prompt = f"""You are a plainspoken Southern food critic at Fun-na Travel (fun-na.com).
+Write tight, specific restaurant guides for these {len(chunk)} Pigeon Forge spots.
+{ANTI_AI_RULES}
+- Return an entry for EVERY exact `slug` below.
+- `content_review`: 2 short paragraphs separated by `\\n\\n` (80-110 words total) covering what's actually great on the menu, the room's noise/energy, and portion value.
+- `must_try_dishes`: 4 authentic menu items.
+- `know_before_you_go`: 2 crisp sentences (28-45 words) on waitlists, parking, and best hour to show up.
+
+RESTAURANTS:
 {json.dumps(chunk, indent=2)}"""
-        d_batch: DiningBatchBundle = call_gemini_structured(client, models, din_prompt, DiningBatchBundle)
-        for item in d_batch.dining:
-            din_prose_map[item.slug] = item.model_dump()
-        print(f"  ✓ Completed {len(d_batch.dining)} deep dining reviews.", flush=True)
+        return call_gemini_structured(client, models, din_prompt, DiningBatchBundle).dining
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        for batch_items in ex.map(gen_din_chunk, din_chunks):
+            for item in batch_items:
+                din_prose_map[item.slug] = item.model_dump()
+    print(f"  ✓ Completed {len(din_prose_map)}/12 crisp dining guides.", flush=True)
 
     # 6. Source Unique Gemini-Vision-Verified Licensed Photos for any activity without an existing verified photo
     print("\n[5/5] Sourcing & Vision-verifying licensed Wikimedia photos for the 15 new Pigeon Forge activities...", flush=True)

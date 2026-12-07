@@ -230,6 +230,11 @@ DEST_AUTHENTIC_QUERIES: Dict[str, List[str]] = {
     "vancouver-canada": ["Stanley Park Vancouver skyline mountains", "Coal Harbour Vancouver sunset", "False Creek Granville Island Vancouver", "English Bay Vancouver"],
     "vienna-austria": ["Schonbrunn Palace Vienna", "Belvedere Palace Vienna garden", "Vienna State Opera Ringstrasse", "St Stephens Cathedral Vienna"],
     "washington-dc": ["Lincoln Memorial Washington Monument sunset", "Tidal Basin cherry blossoms DC", "US Capitol twilight", "Georgetown waterfront Potomac"],
+    "auckland-new-zealand": ["Auckland skyline Waitemata Harbour sunset", "Sky Tower Viaduct Harbour Auckland", "Waiheke Island vineyard coastal", "Rangitoto Waitemata Harbour"],
+    "queenstown-new-zealand": ["Queenstown Lake Wakatipu Remarkables sunset", "Milford Sound Mitre Peak waterfall", "Lake Wakatipu alpine mountains", "Fiordland Milford Sound"],
+    "rotorua-new-zealand": ["Champagne Pool Wai-O-Tapu Rotorua", "Pohutu Geyser Rotorua geothermal", "Lake Tarawera Rotorua", "Whakarewarewa Redwoods Rotorua"],
+    "wellington-new-zealand": ["Wellington Harbour Mount Victoria sunset", "Oriental Bay Wellington skyline", "Wellington Cable Car Botanic view", "Te Papa waterfront Wellington"],
+    "christchurch-new-zealand": ["Aoraki Mount Cook Hooker Valley", "Lake Pukaki Mount Cook turquoise", "Church of the Good Shepherd Lake Tekapo", "Avon River Botanic Gardens Christchurch"],
 }
 
 # Dedicated Hero Skyline Queries specifically for Destination main banners

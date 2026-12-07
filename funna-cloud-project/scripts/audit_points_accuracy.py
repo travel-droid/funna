@@ -82,7 +82,7 @@ CHAIN_BRAND_RULES: List[Tuple[str, Tuple[str, ...]]] = [
     ("accor-live-limitless", (
         "fairmont", "raffles", "sofitel", "banyan tree", "pullman", "novotel",
         "mercure", "ibis ", "mgallery", "25hours", "swissôtel", "swissotel",
-        "mövenpick", "movenpick", "mondrian", "sls ", "accor",
+        "mövenpick", "movenpick", "mondrian", "sls ", "peppers ", "accor",
     )),
     ("wyndham-rewards", (
         "wyndham", "la quinta", "ramada", "days inn", "super 8", "baymont",

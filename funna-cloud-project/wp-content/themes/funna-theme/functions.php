@@ -670,9 +670,14 @@ function funna_get_airport_display_meta($iata) {
         'SHA' => array('city' => 'Shanghai Central',  'airport' => 'Shanghai Hongqiao'),
         'SIN' => array('city' => 'Singapore',         'airport' => 'Singapore Changi'),
         // South Pacific
+        'AKL' => array('city' => 'Auckland',          'airport' => 'Auckland Int\'l'),
         'BOB' => array('city' => 'Bora Bora',         'airport' => 'Motu Mute (via PPT)'),
+        'CHC' => array('city' => 'Christchurch',      'airport' => 'Christchurch Int\'l'),
         'PPT' => array('city' => 'Papeete, Tahiti',   'airport' => 'Faaʻa Int\'l Gateway'),
+        'ROT' => array('city' => 'Rotorua',           'airport' => 'Rotorua Regional'),
         'SYD' => array('city' => 'Sydney',            'airport' => 'Kingsford Smith Int\'l'),
+        'WLG' => array('city' => 'Wellington',        'airport' => 'Wellington Int\'l'),
+        'ZQN' => array('city' => 'Queenstown',        'airport' => 'Queenstown Airport'),
     );
     if (isset($directory[$code])) {
         return array(
@@ -723,7 +728,11 @@ function funna_get_destination_routes_data($dest_id, $dest_title = '') {
 
     $location_slug = strtolower(trim((string) get_post_meta($dest_id, 'location_slug', true)));
     $slug_parts    = array_values(array_filter(explode('-', $location_slug), function($w) {
-        return strlen($w) >= 4 && !in_array($w, array('france', 'japan', 'mexico', 'hawaii', 'california', 'united', 'states', 'china', 'italy', 'canada', 'texas'), true);
+        return strlen($w) >= 4 && !in_array($w, array(
+            'france', 'japan', 'mexico', 'hawaii', 'california', 'united', 'states',
+            'china', 'italy', 'canada', 'texas', 'zealand', 'australia', 'spain',
+            'portugal', 'austria', 'netherlands', 'thailand', 'korea', 'south', 'north',
+        ), true);
     }));
     $title_primary = strtolower($dest_clean_name);
 
@@ -1608,7 +1617,7 @@ add_action( 'init', 'funna_register_taxonomies', 11 );
  */
 function funna_archive_posts_per_page( $query ) {
     if ( ! is_admin() && $query->is_main_query() && $query->is_post_type_archive( array( 'destinations', 'accommodations', 'dining', 'activities', 'credit_cards' ) ) ) {
-        $query->set( 'posts_per_page', 500 );
+        $query->set( 'posts_per_page', 1000 );
     }
 }
 add_action( 'pre_get_posts', 'funna_archive_posts_per_page' );
@@ -2080,16 +2089,22 @@ function funna_render_faq_section($post_id, $heading = 'Frequently Asked Questio
     }
     ?>
     <section id="faq" class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal" aria-labelledby="faq-heading">
-        <h2 id="faq-heading" class="text-xl md:text-2xl font-black text-funna-navy mb-4 flex items-center gap-2.5 font-heading">
-            <i data-lucide="help-circle" class="w-5 h-5 text-funna-teal"></i>
-            <?php echo esc_html($heading); ?>
-        </h2>
+        <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 id="faq-heading" class="text-xl md:text-2xl font-black text-funna-navy flex items-center gap-2.5 font-heading">
+                <i data-lucide="help-circle" class="w-5 h-5 text-funna-teal"></i>
+                <?php echo esc_html($heading); ?>
+            </h2>
+            <span class="text-[11px] font-bold text-gray-400"><?php echo esc_html(count($items)); ?> Q&amp;As</span>
+        </div>
         <div class="divide-y divide-gray-100">
-            <?php foreach ($items as $item) : ?>
-                <div class="py-3 first:pt-0 last:pb-0">
-                    <h3 class="text-sm md:text-base font-black text-funna-navy mb-1"><?php echo esc_html($item['q']); ?></h3>
-                    <p class="text-gray-600 text-sm leading-relaxed"><?php echo esc_html($item['a']); ?></p>
-                </div>
+            <?php foreach ($items as $idx => $item) : ?>
+                <details class="group py-3 first:pt-0 last:pb-0" <?php echo ($idx === 0) ? 'open' : ''; ?>>
+                    <summary class="flex items-center justify-between gap-3 cursor-pointer list-none text-sm md:text-base font-black text-funna-navy hover:text-funna-teal transition-colors select-none">
+                        <span><?php echo esc_html($item['q']); ?></span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-funna-teal shrink-0 transition-transform duration-200 group-open:rotate-180"></i>
+                    </summary>
+                    <p class="mt-2 text-gray-600 text-sm leading-relaxed pr-6"><?php echo esc_html($item['a']); ?></p>
+                </details>
             <?php endforeach; ?>
         </div>
     </section>
@@ -2906,7 +2921,7 @@ function funna_points_finder_body_class( $classes ) {
 add_filter( 'body_class', 'funna_points_finder_body_class' );
 
 function funna_get_points_finder_dataset() {
-    $cache_key = 'funna_pf_dataset_v4';
+    $cache_key = 'funna_pf_dataset_v5';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['stays'], $cached['routes'], $cached['cards'] ) ) {
         return $cached;
@@ -2918,7 +2933,7 @@ function funna_get_points_finder_dataset() {
     $stays_q = new WP_Query( array(
         'post_type'      => 'accommodations',
         'post_status'    => 'publish',
-        'posts_per_page' => 500,
+        'posts_per_page' => 1000,
         'no_found_rows'  => true,
     ) );
     $stay_fallback = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=75';
@@ -3017,7 +3032,7 @@ function funna_get_points_finder_dataset() {
     $routes_q = new WP_Query( array(
         'post_type'      => 'flight_routes',
         'post_status'    => 'publish',
-        'posts_per_page' => 450,
+        'posts_per_page' => 800,
         'no_found_rows'  => true,
     ) );
     foreach ( $routes_q->posts as $rp ) {
@@ -3554,7 +3569,7 @@ function funna_resolve_top_redemptions( $dest_post_id = 0 ) {
     $all_q = new WP_Query( array(
         'post_type'      => 'accommodations',
         'post_status'    => 'publish',
-        'posts_per_page' => 500,
+        'posts_per_page' => 1000,
         'no_found_rows'  => true,
     ) );
 
@@ -3891,7 +3906,7 @@ function funna_map_partner_name_to_eco_code( $raw ) {
 }
 
 function funna_get_transfer_partners_dataset() {
-    $cache_key = 'funna_transfer_hub_v1';
+    $cache_key = 'funna_transfer_hub_v2';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['partners'], $cached['totals'] ) ) {
         $cached['cards'] = funna_get_active_cards_summary();
@@ -3912,7 +3927,7 @@ function funna_get_transfer_partners_dataset() {
     $stays_q = new WP_Query( array(
         'post_type'      => 'accommodations',
         'post_status'    => 'publish',
-        'posts_per_page' => 500,
+        'posts_per_page' => 1000,
         'no_found_rows'  => true,
     ) );
 
@@ -4114,7 +4129,7 @@ function funna_get_transfer_partners_dataset() {
     $routes_q = new WP_Query( array(
         'post_type'      => 'flight_routes',
         'post_status'    => 'publish',
-        'posts_per_page' => 450,
+        'posts_per_page' => 800,
         'no_found_rows'  => true,
     ) );
 
@@ -4153,6 +4168,8 @@ function funna_get_transfer_partners_dataset() {
         'QR' => array( 'sweet' => true,  'speed' => 'Instant',             'note' => 'Book World\'s Best Business Class (Qsuites) to Maldives, Doha, Dubai, and Cape Town via Avios.' ),
         'SQ' => array( 'sweet' => false, 'speed' => 'Instant–1 Bus. Day',  'note' => 'Best award seat access on Singapore Airlines Suites & long-haul Business Class to Asia and Europe.' ),
         'CX' => array( 'sweet' => false, 'speed' => 'Instant–1 Bus. Day',  'note' => 'Key Oneworld portal for Cathay Pacific transpacific cabins and British Airways/JAL partner space.' ),
+        'NZ' => array( 'sweet' => true,  'speed' => 'Instant',             'note' => 'Book Air New Zealand nonstops to Auckland (JFK, LAX, SFO, IAH) & South Island hops via United MileagePlus or Air Canada Aeroplan.' ),
+        'QF' => array( 'sweet' => true,  'speed' => 'Instant',             'note' => '1:1 transfers from Amex, Citi & Capital One plus Oneworld partner awards (Alaska, AA, Avios) to Sydney, Auckland & Queenstown.' ),
     );
 
     $air_q = new WP_Query( array(
@@ -4268,7 +4285,7 @@ function funna_get_transfer_partners_dataset() {
 }
 
 function funna_get_elite_perks_dataset() {
-    $cache_key = 'funna_elite_perks_v1';
+    $cache_key = 'funna_elite_perks_v2';
     $cached    = get_transient( $cache_key );
 
     if ( ! is_array( $cached ) || ! isset( $cached['stays'], $cached['card_urls'] ) ) {
@@ -4276,7 +4293,7 @@ function funna_get_elite_perks_dataset() {
         $sq = new WP_Query( array(
             'post_type'      => 'accommodations',
             'post_status'    => 'publish',
-            'posts_per_page' => 500,
+            'posts_per_page' => 1000,
             'no_found_rows'  => true,
         ) );
 
@@ -4583,7 +4600,7 @@ function funna_score_accommodation_cards_fast( $loyalty_norm, $target_norms, $pi
 }
 
 function funna_get_hotel_comparison_dataset() {
-    $cache_key = 'funna_compare_hotels_v2';
+    $cache_key = 'funna_compare_hotels_v3';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) && isset( $cached['hotels'], $cached['cards'], $cached['presets'] ) ) {
         return $cached;
@@ -4649,7 +4666,7 @@ function funna_get_hotel_comparison_dataset() {
     $sq = new WP_Query( array(
         'post_type'      => 'accommodations',
         'post_status'    => 'publish',
-        'posts_per_page' => 600,
+        'posts_per_page' => 1000,
         'no_found_rows'  => true,
         'orderby'        => 'title',
         'order'          => 'ASC',
