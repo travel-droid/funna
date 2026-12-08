@@ -84,7 +84,7 @@ function funna_scripts() {
 			'funna-points-finder',
 			get_template_directory_uri() . '/assets/js/points-finder.js',
 			array(),
-			'1.4.0',
+			'1.5.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -108,7 +108,7 @@ function funna_scripts() {
 			'funna-hotel-compare',
 			get_template_directory_uri() . '/assets/js/hotel-compare.js',
 			array(),
-			'1.1.0',
+			'1.2.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -130,7 +130,7 @@ function funna_scripts() {
 			'funna-trip-drawer',
 			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
-			'1.2.0',
+			'1.3.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -1312,18 +1312,20 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                     <?php if ($post_type === 'accommodations' && function_exists('funna_render_compare_button')) : ?>
                         <?php echo funna_render_compare_button($post_id, 'card', 'absolute top-[8.4rem] right-3 z-20'); ?>
                     <?php endif; ?>
-                    <a href="<?php the_permalink(); ?>" class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
-                        <div class="h-44 overflow-hidden relative bg-funna-navy">
+                    <article class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
+                        <a href="<?php the_permalink(); ?>" class="h-44 overflow-hidden relative bg-funna-navy block">
                             <img src="<?php echo esc_url($thumb); ?>"
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
                                  <?php echo ($card_idx > 4) ? 'loading="lazy"' : ''; ?>
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                            <div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                            <div class="absolute top-3 left-3 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                                 <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
                             </div>
-                        </div>
+                        </a>
                         <div class="p-4 md:p-5 flex-grow flex flex-col">
-                            <h3 class="text-lg md:text-xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-2 line-clamp-2 leading-snug"><?php the_title(); ?></h3>
+                            <h3 class="text-lg md:text-xl font-black text-funna-navy group-hover:text-funna-teal transition-colors font-heading mb-2 line-clamp-2 leading-snug">
+                                <a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
+                            </h3>
 
                             <?php if (!empty($cat_pills)) : ?>
                                 <div class="flex flex-wrap gap-1.5 mb-2.5">
@@ -1343,13 +1345,18 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                                 <p class="text-xs text-gray-500 leading-relaxed line-clamp-2 mb-3"><?php echo esc_html($teaser_text); ?></p>
                             <?php endif; ?>
 
-                            <div class="mt-auto pt-1">
-                                <span class="text-funna-red font-black text-[10px] tracking-brand flex items-center gap-1.5">
-                                    View Details <i data-lucide="arrow-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-1"></i>
-                                </span>
+                            <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                                <?php if (in_array($post_type, array('accommodations', 'dining', 'activities'), true)) : ?>
+                                    <?php echo funna_render_save_button($post_id, 'inline'); ?>
+                                <?php else : ?>
+                                    <span></span>
+                                <?php endif; ?>
+                                <a href="<?php the_permalink(); ?>" class="text-funna-red hover:text-funna-navy font-black text-[10px] tracking-brand inline-flex items-center gap-1 transition-colors shrink-0">
+                                    View Details <i data-lucide="arrow-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"></i>
+                                </a>
                             </div>
                         </div>
-                    </a>
+                    </article>
                 </div>
                 <?php endwhile; wp_reset_postdata(); ?>
             </div>
@@ -4049,25 +4056,57 @@ function funna_render_save_button( $post_id, $variant = 'card', $extra_classes =
     }
 
     $json      = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-    $title_lbl = 'Save ' . $payload['title'] . ' to My Trip';
-    $heart_svg = '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+    $title_lbl = 'Save ' . $payload['title'] . ' to My Trip for later';
+    $heart_svg = '<svg data-trip-heart class="w-4 h-4 shrink-0 text-funna-red transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+    $heart_sm  = '<svg data-trip-heart class="w-3.5 h-3.5 shrink-0 text-funna-red transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
 
     if ( $variant === 'hero' ) {
-        $cls = trim( 'funna-save-btn inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/30 bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-black text-xs md:text-sm transition-all cursor-pointer shadow-sm ' . $extra_classes );
-        return '<button type="button"'
+        $cls = trim( 'funna-save-btn inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white bg-white hover:bg-funna-navy text-funna-navy hover:text-white font-black text-xs md:text-sm transition-all cursor-pointer shadow-md ' . $extra_classes );
+        return '<button type="button" data-nosnippet'
             . ' class="' . esc_attr( $cls ) . '"'
             . ' data-trip-variant="hero"'
             . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
             . ' data-trip-item="' . esc_attr( $json ) . '"'
             . ' aria-pressed="false"'
-            . ' aria-label="' . esc_attr( $title_lbl ) . '">'
+            . ' aria-label="' . esc_attr( $title_lbl ) . '"'
+            . ' title="' . esc_attr( $title_lbl ) . '">'
             . $heart_svg
             . '<span data-trip-btn-label>Save to My Trip</span>'
             . '</button>';
     }
 
-    $cls = trim( 'funna-save-btn w-9 h-9 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/10 backdrop-blur-md shadow-md flex items-center justify-center transition-all cursor-pointer ' . $extra_classes );
-    return '<button type="button"'
+    if ( $variant === 'sidebar' ) {
+        $cls = trim( 'funna-save-btn w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border-2 border-funna-navy/15 bg-funna-cream hover:bg-funna-navy hover:border-funna-navy text-funna-navy hover:text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-xs ' . $extra_classes );
+        return '<button type="button" data-nosnippet'
+            . ' class="' . esc_attr( $cls ) . '"'
+            . ' data-trip-variant="sidebar"'
+            . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
+            . ' data-trip-item="' . esc_attr( $json ) . '"'
+            . ' aria-pressed="false"'
+            . ' aria-label="' . esc_attr( $title_lbl ) . '"'
+            . ' title="' . esc_attr( $title_lbl ) . '">'
+            . $heart_svg
+            . '<span data-trip-btn-label>Save to My Trip &bull; Plan for Later</span>'
+            . '</button>';
+    }
+
+    if ( $variant === 'inline' ) {
+        $cls = trim( 'funna-save-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border border-funna-navy/15 bg-funna-cream hover:bg-funna-navy hover:border-funna-navy text-funna-navy hover:text-white text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 ' . $extra_classes );
+        return '<button type="button" data-nosnippet'
+            . ' class="' . esc_attr( $cls ) . '"'
+            . ' data-trip-variant="inline"'
+            . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
+            . ' data-trip-item="' . esc_attr( $json ) . '"'
+            . ' aria-pressed="false"'
+            . ' aria-label="' . esc_attr( $title_lbl ) . '"'
+            . ' title="' . esc_attr( $title_lbl ) . '">'
+            . $heart_sm
+            . '<span data-trip-btn-label>Save to Trip</span>'
+            . '</button>';
+    }
+
+    $cls = trim( 'funna-save-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 backdrop-blur-md shadow-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ' . $extra_classes );
+    return '<button type="button" data-nosnippet'
         . ' class="' . esc_attr( $cls ) . '"'
         . ' data-trip-variant="card"'
         . ' data-trip-id="' . esc_attr( $payload['id'] ) . '"'
@@ -4075,7 +4114,8 @@ function funna_render_save_button( $post_id, $variant = 'card', $extra_classes =
         . ' aria-pressed="false"'
         . ' aria-label="' . esc_attr( $title_lbl ) . '"'
         . ' title="' . esc_attr( $title_lbl ) . '">'
-        . $heart_svg
+        . $heart_sm
+        . '<span data-trip-btn-label>Save</span>'
         . '</button>';
 }
 

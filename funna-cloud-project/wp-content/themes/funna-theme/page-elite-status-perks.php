@@ -400,8 +400,8 @@ $schema = array(
                                      class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
                             </a>
 
-                            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[78%]">
-                                <span class="px-2.5 py-1 rounded-full bg-funna-navy/90 backdrop-blur-sm text-white text-[10px] font-black uppercase tracking-wider border border-white/15">
+                            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[calc(100%-5.75rem)] pointer-events-none">
+                                <span class="px-2.5 py-1 rounded-full bg-funna-navy/90 backdrop-blur-sm text-white text-[10px] font-black uppercase tracking-wider border border-white/15 truncate">
                                     <?php echo esc_html($s['loyalty_label']); ?>
                                 </span>
                                 <?php if ($s['waives_fees']) : ?>
@@ -452,19 +452,22 @@ $schema = array(
                                 </div>
                             </div>
 
-                            <div class="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                                <a href="<?php echo esc_url($s['url']); ?>"
-                                   class="text-xs font-black text-funna-navy hover:text-funna-teal transition-colors">
-                                    View Hotel Guide &rarr;
-                                </a>
-                                <a href="<?php echo esc_url($s['stay22_url']); ?>"
-                                   target="_blank"
-                                   rel="nofollow sponsored noopener"
-                                   data-ga-event="stay22_booking_click"
-                                   data-booking-type="stay"
-                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider text-funna-navy hover:bg-funna-navy hover:text-white transition-colors whitespace-nowrap">
-                                    Check Cash Rates &rarr;
-                                </a>
+                            <div class="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                                <?php echo funna_render_save_button($s['id'], 'inline'); ?>
+                                <div class="flex items-center gap-2 ml-auto">
+                                    <a href="<?php echo esc_url($s['url']); ?>"
+                                       class="text-xs font-black text-funna-navy hover:text-funna-teal transition-colors whitespace-nowrap">
+                                        Hotel Guide &rarr;
+                                    </a>
+                                    <a href="<?php echo esc_url($s['stay22_url']); ?>"
+                                       target="_blank"
+                                       rel="nofollow sponsored noopener"
+                                       data-ga-event="stay22_booking_click"
+                                       data-booking-type="stay"
+                                       class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider text-funna-navy hover:bg-funna-navy hover:text-white transition-colors whitespace-nowrap">
+                                        Cash Rates &rarr;
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </article>

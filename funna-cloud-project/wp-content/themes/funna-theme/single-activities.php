@@ -259,18 +259,22 @@
                             </h3>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                 <?php foreach ($nearby['dining'] as $dn) : ?>
-                                    <a href="<?php echo esc_url($dn['url']); ?>"
-                                       class="group rounded-xl border border-gray-100 bg-funna-cream/40 overflow-hidden hover:border-funna-teal hover:shadow-md transition-all flex flex-col">
+                                    <div class="relative group rounded-xl border border-gray-100 bg-funna-cream/40 overflow-hidden hover:border-funna-teal hover:shadow-md transition-all flex flex-col">
                                         <div class="relative h-28 bg-funna-navy overflow-hidden">
-                                            <img src="<?php echo esc_url($dn['image']); ?>" alt="<?php echo esc_attr($dn['title']); ?>" loading="lazy"
-                                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                            <a href="<?php echo esc_url($dn['url']); ?>" class="block w-full h-full">
+                                                <img src="<?php echo esc_url($dn['image']); ?>" alt="<?php echo esc_attr($dn['title']); ?>" loading="lazy"
+                                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                            </a>
+                                            <?php if (!empty($dn['id'])) : ?>
+                                                <?php echo funna_render_save_button((int) $dn['id'], 'card', 'absolute top-2 right-2 z-20'); ?>
+                                            <?php endif; ?>
                                             <?php if (!empty($dn['distance'])) : ?>
-                                                <span class="absolute bottom-2 left-2 bg-funna-navy/85 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
+                                                <span class="absolute bottom-2 left-2 bg-funna-navy/85 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full pointer-events-none">
                                                     <?php echo esc_html($dn['distance']); ?>
                                                 </span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="p-3 flex flex-col flex-grow">
+                                        <a href="<?php echo esc_url($dn['url']); ?>" class="p-3 flex flex-col flex-grow">
                                             <?php if (!empty($dn['badge'])) : ?>
                                                 <span class="text-[9px] font-black uppercase tracking-wider text-funna-red mb-0.5"><?php echo esc_html($dn['badge']); ?></span>
                                             <?php endif; ?>
@@ -280,8 +284,8 @@
                                             <?php if (!empty($dn['meta'])) : ?>
                                                 <span class="text-[10px] font-bold text-gray-500 mt-auto"><?php echo esc_html($dn['meta']); ?></span>
                                             <?php endif; ?>
-                                        </div>
-                                    </a>
+                                        </a>
+                                    </div>
                                 <?php endforeach; ?>
                             </div>
                         </div>
@@ -295,25 +299,29 @@
                             </h3>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                                 <?php foreach ($nearby['stays'] as $st) : ?>
-                                    <a href="<?php echo esc_url($st['url']); ?>"
-                                       class="group rounded-xl border border-gray-100 bg-funna-cream/40 overflow-hidden hover:border-funna-teal hover:shadow-md transition-all flex flex-col">
+                                    <div class="relative group rounded-xl border border-gray-100 bg-funna-cream/40 overflow-hidden hover:border-funna-teal hover:shadow-md transition-all flex flex-col">
                                         <div class="relative h-28 bg-funna-navy overflow-hidden">
-                                            <img src="<?php echo esc_url($st['image']); ?>" alt="<?php echo esc_attr($st['title']); ?>" loading="lazy"
-                                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                            <a href="<?php echo esc_url($st['url']); ?>" class="block w-full h-full">
+                                                <img src="<?php echo esc_url($st['image']); ?>" alt="<?php echo esc_attr($st['title']); ?>" loading="lazy"
+                                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                            </a>
+                                            <?php if (!empty($st['id'])) : ?>
+                                                <?php echo funna_render_save_button((int) $st['id'], 'card', 'absolute top-2 right-2 z-20'); ?>
+                                            <?php endif; ?>
                                             <?php if (!empty($st['distance'])) : ?>
-                                                <span class="absolute bottom-2 left-2 bg-funna-navy/85 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
+                                                <span class="absolute bottom-2 left-2 bg-funna-navy/85 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full pointer-events-none">
                                                     <?php echo esc_html($st['distance']); ?>
                                                 </span>
                                             <?php endif; ?>
                                         </div>
-                                        <div class="p-3 flex flex-col flex-grow">
+                                        <a href="<?php echo esc_url($st['url']); ?>" class="p-3 flex flex-col flex-grow">
                                             <span class="text-[9px] font-black uppercase tracking-wider text-funna-teal mb-0.5 truncate"><?php echo esc_html($st['badge']); ?></span>
                                             <h4 class="text-sm font-black text-funna-navy font-heading leading-snug group-hover:text-funna-teal transition-colors line-clamp-2 mb-1">
                                                 <?php echo esc_html($st['title']); ?>
                                             </h4>
                                             <span class="text-[10px] font-bold text-gray-500 mt-auto"><?php echo esc_html($st['meta']); ?></span>
-                                        </div>
-                                    </a>
+                                        </a>
+                                    </div>
                                 <?php endforeach; ?>
                             </div>
                         </div>
@@ -413,6 +421,17 @@
                             High-demand experience &bull; Book 48+ hours ahead
                         </p>
                     <?php endif; ?>
+
+                    <div data-nosnippet class="mt-3 pt-3 border-t border-gray-100 space-y-1.5">
+                        <?php echo funna_render_save_button($pid, 'sidebar'); ?>
+                        <button type="button"
+                                data-trip-open
+                                class="w-full text-center text-[11px] font-extrabold text-funna-navy/70 hover:text-funna-red transition-colors cursor-pointer inline-flex items-center justify-center gap-1 py-0.5">
+                            <span>View My Saved Trip Shortlist</span>
+                            <span data-trip-badge class="hidden min-w-[16px] h-4 px-1 rounded-full bg-funna-red text-white text-[9px] font-black leading-none items-center justify-center">0</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </button>
+                    </div>
                 </section>
 
                 <?php funna_render_best_card_box('activity', $pid, 'stack', 6); ?>

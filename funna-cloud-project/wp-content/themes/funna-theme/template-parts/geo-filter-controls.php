@@ -72,5 +72,16 @@ $select_cls = 'px-2.5 py-1 text-[11px] font-semibold rounded-full border border-
                placeholder="Filter keyword..."
                class="pl-7 pr-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy placeholder:text-funna-navy/45 hover:border-funna-teal focus:outline-none focus:border-funna-teal focus:bg-white w-36 sm:w-44 transition-colors">
     </div>
+
+    <button type="button"
+            data-trip-open
+            data-nosnippet
+            aria-label="Open My Saved Trip shortlist"
+            title="View items you saved for later"
+            class="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-extrabold rounded-full border border-funna-navy/15 bg-white text-funna-navy hover:border-funna-red hover:text-funna-red transition-colors cursor-pointer shrink-0">
+        <i data-lucide="heart" class="w-3 h-3 text-funna-red"></i>
+        <span>My Saved Trip</span>
+        <span data-trip-badge class="hidden min-w-[16px] h-4 px-1 rounded-full bg-funna-red text-white text-[9px] font-black leading-none items-center justify-center">0</span>
+    </button>
 </div>
 <?php endif; ?>

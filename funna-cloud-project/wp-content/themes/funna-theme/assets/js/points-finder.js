@@ -284,15 +284,16 @@
             book_url: s.stay22_url || ''
         };
         var saveBtnHtml =
-            '<button type="button"' +
-            ' class="funna-save-btn w-9 h-9 rounded-full bg-white/90 hover:bg-white text-funna-navy border border-funna-navy/10 backdrop-blur-md shadow-md flex items-center justify-center transition-all cursor-pointer absolute top-3 right-3 z-20"' +
+            '<button type="button" data-nosnippet' +
+            ' class="funna-save-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 backdrop-blur-md shadow-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer absolute top-3 right-3 z-20"' +
             ' data-trip-variant="card"' +
             ' data-trip-id="' + esc(s.id) + '"' +
             ' data-trip-item="' + esc(JSON.stringify(tripItem)) + '"' +
             ' aria-pressed="false"' +
             ' aria-label="Save ' + esc(s.title) + ' to My Trip"' +
-            ' title="Save ' + esc(s.title) + ' to My Trip">' +
-                '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+            ' title="Save ' + esc(s.title) + ' to My Trip for later">' +
+                '<svg data-trip-heart class="w-3.5 h-3.5 shrink-0 text-funna-red transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+                '<span data-trip-btn-label>Save</span>' +
             '</button>';
 
         var cmpSummary = {
@@ -314,11 +315,24 @@
                 '<span data-compare-btn-label>+ Compare</span>' +
             '</button>';
 
+        var inlineSaveBtnHtml =
+            '<button type="button" data-nosnippet' +
+            ' class="funna-save-btn inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-funna-cream hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer w-full"' +
+            ' data-trip-variant="inline"' +
+            ' data-trip-id="' + esc(s.id) + '"' +
+            ' data-trip-item="' + esc(JSON.stringify(tripItem)) + '"' +
+            ' aria-pressed="false"' +
+            ' aria-label="Save ' + esc(s.title) + ' to My Trip"' +
+            ' title="Save ' + esc(s.title) + ' to My Trip for later">' +
+                '<svg data-trip-heart class="w-3.5 h-3.5 shrink-0 text-funna-red transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+                '<span data-trip-btn-label>Save to Trip</span>' +
+            '</button>';
+
         return (
             '<article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">' +
                 '<div class="relative h-44 overflow-hidden bg-funna-navy">' +
                     '<img src="' + esc(s.image) + '" alt="' + esc(s.title) + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">' +
-                    '<div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase truncate">' +
+                    '<div class="absolute top-3 left-3 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-2.5 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase truncate">' +
                         esc(s.loyalty_label) +
                     '</div>' +
                     saveBtnHtml +
@@ -347,13 +361,16 @@
                         '</div>' +
                     '</div>' +
                     '<div class="mb-3">' + statusPillHtml + '</div>' +
-                    '<div class="mt-auto pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-2">' +
-                        '<a href="' + esc(s.url) + '" class="inline-flex items-center justify-center px-3 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors whitespace-nowrap">' +
-                            'View Hotel Guide &rarr;' +
-                        '</a>' +
-                        '<a href="' + esc(s.stay22_url) + '" target="_blank" rel="nofollow sponsored noopener" data-ga-event="stay22_booking_click" data-booking-type="stay" class="inline-flex items-center justify-center px-3 py-2 bg-funna-cream text-funna-navy border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider rounded-full hover:bg-funna-navy hover:text-white transition-colors whitespace-nowrap">' +
-                            'Check Cash Rates &rarr;' +
-                        '</a>' +
+                    '<div class="mt-auto pt-3 border-t border-gray-100 space-y-2">' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                            '<a href="' + esc(s.url) + '" class="inline-flex items-center justify-center px-3 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors whitespace-nowrap">' +
+                                'View Hotel Guide &rarr;' +
+                            '</a>' +
+                            '<a href="' + esc(s.stay22_url) + '" target="_blank" rel="nofollow sponsored noopener" data-ga-event="stay22_booking_click" data-booking-type="stay" class="inline-flex items-center justify-center px-3 py-2 bg-funna-cream text-funna-navy border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider rounded-full hover:bg-funna-navy hover:text-white transition-colors whitespace-nowrap">' +
+                                'Check Cash Rates &rarr;' +
+                            '</a>' +
+                        '</div>' +
+                        inlineSaveBtnHtml +
                     '</div>' +
                 '</div>' +
             '</article>'

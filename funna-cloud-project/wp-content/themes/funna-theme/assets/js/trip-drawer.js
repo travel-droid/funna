@@ -202,17 +202,40 @@
             btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
             if (heart) {
                 heart.setAttribute('fill', saved ? 'currentColor' : 'none');
+                if (saved) {
+                    heart.classList.remove('text-funna-red');
+                } else {
+                    heart.classList.add('text-funna-red');
+                }
             }
 
             if (variant === 'hero') {
                 if (saved) {
-                    btn.classList.remove('bg-white/15', 'hover:bg-white/25', 'border-white/30');
-                    btn.classList.add('bg-funna-red', 'hover:bg-funna-red/90', 'border-funna-red');
+                    btn.classList.remove('bg-white', 'bg-white/15', 'hover:bg-white/25', 'hover:bg-funna-navy', 'text-funna-navy', 'border-white', 'border-white/30');
+                    btn.classList.add('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
                 } else {
-                    btn.classList.add('bg-white/15', 'hover:bg-white/25', 'border-white/30');
-                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'border-funna-red');
+                    btn.classList.add('bg-white', 'hover:bg-funna-navy', 'text-funna-navy', 'border-white');
+                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red', 'bg-white/15', 'border-white/30');
                 }
-                if (label) label.textContent = saved ? 'Saved' : 'Save to My Trip';
+                if (label) label.textContent = saved ? 'Saved in My Trip' : 'Save to My Trip';
+            } else if (variant === 'sidebar') {
+                if (saved) {
+                    btn.classList.remove('bg-funna-cream', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15', 'hover:border-funna-navy');
+                    btn.classList.add('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
+                } else {
+                    btn.classList.add('bg-funna-cream', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15', 'hover:border-funna-navy');
+                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
+                }
+                if (label) label.textContent = saved ? 'Saved in My Trip \u2713' : 'Save to My Trip \u2022 Plan for Later';
+            } else if (variant === 'inline') {
+                if (saved) {
+                    btn.classList.remove('bg-funna-cream', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15', 'hover:border-funna-navy');
+                    btn.classList.add('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
+                } else {
+                    btn.classList.add('bg-funna-cream', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15', 'hover:border-funna-navy');
+                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
+                }
+                if (label) label.textContent = saved ? 'Saved' : 'Save to Trip';
             } else if (variant === 'popup') {
                 if (saved) {
                     btn.classList.remove('bg-funna-cream', 'text-funna-navy', 'border-funna-navy/15');
@@ -224,12 +247,13 @@
                 if (label) label.textContent = saved ? 'Saved' : 'Save';
             } else {
                 if (saved) {
-                    btn.classList.remove('bg-white/90', 'hover:bg-white', 'text-funna-navy', 'border-funna-navy/10');
+                    btn.classList.remove('bg-white/95', 'bg-white/90', 'hover:bg-white', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15', 'border-funna-navy/10');
                     btn.classList.add('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
                 } else {
-                    btn.classList.add('bg-white/90', 'hover:bg-white', 'text-funna-navy', 'border-funna-navy/10');
-                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red');
+                    btn.classList.add('bg-white/95', 'hover:bg-funna-navy', 'text-funna-navy', 'border-funna-navy/15');
+                    btn.classList.remove('bg-funna-red', 'hover:bg-funna-red/90', 'text-white', 'border-funna-red', 'bg-white/90');
                 }
+                if (label) label.textContent = saved ? 'Saved' : 'Save';
             }
         }
     }
@@ -702,6 +726,52 @@
         }, 280);
     }
 
+    var toastEl = null;
+    var toastTimer = null;
+
+    function showFloatingToast(item, added) {
+        if (isOpen) return;
+        if (!toastEl) {
+            toastEl = document.createElement('div');
+            toastEl.id = 'funna-trip-toast';
+            toastEl.setAttribute('data-nosnippet', '');
+            toastEl.setAttribute('role', 'status');
+            toastEl.setAttribute('aria-live', 'polite');
+            toastEl.className = 'fixed bottom-5 right-5 z-[9995] max-w-sm bg-funna-navy text-white rounded-2xl shadow-2xl border border-white/15 px-4 py-3 flex items-center gap-3 transition-all duration-200';
+            document.body.appendChild(toastEl);
+        }
+        var cleanTitle = String((item && item.title) || 'Item').trim();
+        if (cleanTitle.length > 36) cleanTitle = cleanTitle.slice(0, 34) + '\u2026';
+        var count = state.items.length;
+
+        if (added) {
+            toastEl.innerHTML =
+                '<div class="w-8 h-8 rounded-full bg-funna-red flex items-center justify-center shrink-0">' +
+                    '<svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+                '</div>' +
+                '<div class="min-w-0 flex-1">' +
+                    '<p class="text-xs font-black leading-snug truncate">Saved &ldquo;' + esc(cleanTitle) + '&rdquo;</p>' +
+                    '<p class="text-[11px] text-white/75 font-semibold">Added to your saved trip shortlist</p>' +
+                '</div>' +
+                '<button type="button" data-trip-open class="px-3 py-1.5 rounded-full bg-funna-teal text-funna-navy hover:bg-white text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0">' +
+                    'My Trip (' + count + ')' +
+                '</button>';
+        } else {
+            toastEl.innerHTML =
+                '<div class="min-w-0 flex-1">' +
+                    '<p class="text-xs font-bold text-white/90 truncate">Removed &ldquo;' + esc(cleanTitle) + '&rdquo; from My Trip</p>' +
+                '</div>' +
+                (count > 0
+                    ? '<button type="button" data-trip-open class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0">My Trip (' + count + ')</button>'
+                    : '');
+        }
+        toastEl.classList.remove('hidden');
+        if (toastTimer) window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () {
+            if (toastEl) toastEl.classList.add('hidden');
+        }, 4200);
+    }
+
     function toggleItem(item) {
         if (!item || !parseInt(item.id, 10)) return false;
         var numId = parseInt(item.id, 10);
@@ -736,6 +806,7 @@
         saveState();
         renderDrawer();
         syncButtons();
+        showFloatingToast(item, added);
         return added;
     }
 

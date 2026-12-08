@@ -123,7 +123,7 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 
-                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                         <span class="flex items-center gap-1.5">
                             <i data-lucide="utensils" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
                             <span class="truncate"><?php echo esc_html($badge_label); ?></span>
@@ -143,17 +143,20 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                 </div>
 
                 <div class="p-5 flex flex-col flex-grow">
-                    <?php if (!empty($loc_with_nbhd)) : ?>
-                        <div class="mb-2">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                        <?php if (!empty($loc_with_nbhd)) : ?>
                             <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 border border-funna-navy/10 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider max-w-full">
                                 <i data-lucide="map-pin" class="w-3 h-3 text-funna-red flex-shrink-0"></i>
                                 <span class="truncate"><?php echo esc_html($loc_with_nbhd); ?></span>
                             </span>
-                        </div>
-                    <?php endif; ?>
+                        <?php endif; ?>
+                        <span class="text-[10px] font-bold text-gray-400 truncate">
+                            <?php echo !empty($vibe) ? esc_html($vibe) : ($family_ok ? 'Family-Friendly' : 'Curated Dining'); ?>
+                        </span>
+                    </div>
 
                     <h2 class="text-xl md:text-2xl font-black text-funna-navy mb-2 font-heading leading-snug group-hover:text-funna-teal transition-colors">
-                        <?php the_title(); ?>
+                        <a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
                     </h2>
 
                     <?php if (!empty($review) || !empty($vibe)) : ?>
@@ -162,10 +165,8 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
                         </p>
                     <?php endif; ?>
 
-                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
-                        <span class="text-xs font-bold text-gray-500 truncate">
-                            <?php echo !empty($vibe) ? esc_html($vibe) : ($family_ok ? 'Family-Friendly' : 'Curated Dining'); ?>
-                        </span>
+                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <?php echo funna_render_save_button($pid, 'inline'); ?>
                         <a href="<?php the_permalink(); ?>"
                            class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors shrink-0">
                             View Table

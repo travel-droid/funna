@@ -490,6 +490,17 @@
                             <?php echo esc_html('Compare With Other ' . $peer_dest_lbl . ' Stays →'); ?>
                         </a>
                     <?php endif; ?>
+
+                    <div data-nosnippet class="mt-3 pt-3 border-t border-gray-100 space-y-1.5">
+                        <?php echo funna_render_save_button($pid, 'sidebar'); ?>
+                        <button type="button"
+                                data-trip-open
+                                class="w-full text-center text-[11px] font-extrabold text-funna-navy/70 hover:text-funna-red transition-colors cursor-pointer inline-flex items-center justify-center gap-1 py-0.5">
+                            <span>View My Saved Trip Shortlist</span>
+                            <span data-trip-badge class="hidden min-w-[16px] h-4 px-1 rounded-full bg-funna-red text-white text-[9px] font-black leading-none items-center justify-center">0</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </button>
+                    </div>
                 </div>
 
                 <?php funna_render_best_card_box('accommodation', $pid, 'stack', 6); ?>

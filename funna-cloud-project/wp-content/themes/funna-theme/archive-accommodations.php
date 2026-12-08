@@ -157,7 +157,7 @@
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 
-                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                    <div class="absolute top-3.5 left-3.5 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                         <span class="flex items-center gap-1.5">
                             <i data-lucide="star" class="w-3 h-3 text-funna-teal flex-shrink-0"></i>
                             <span class="truncate"><?php echo esc_html($loyalty); ?></span>
@@ -182,21 +182,28 @@
                     </div>
 
                     <h2 class="text-xl md:text-2xl font-black text-funna-navy mb-2 font-heading leading-snug group-hover:text-funna-teal transition-colors">
-                        <?php the_title(); ?>
+                        <a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
                     </h2>
 
                     <?php if (!empty($vibe)) : ?>
-                        <p class="text-gray-500 text-xs md:text-sm leading-relaxed line-clamp-2 mb-4">
+                        <p class="text-gray-500 text-xs md:text-sm leading-relaxed line-clamp-2 mb-3">
                             <?php echo esc_html($vibe); ?>
                         </p>
                     <?php endif; ?>
 
-                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-3">
-                        <span class="text-xs font-bold text-gray-500">
-                            <?php echo !empty($cash_text) ? esc_html($cash_text) : ($fees_waived ? 'No Resort Fees on Points' : ''); ?>
-                        </span>
+                    <?php
+                    $stay_meta_note = !empty($cash_text) ? $cash_text : ($fees_waived ? 'No Resort Fees on Points' : '');
+                    if ($stay_meta_note !== '') :
+                    ?>
+                        <p class="text-[11px] font-bold text-gray-500 mb-3">
+                            <?php echo esc_html($stay_meta_note); ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <?php echo funna_render_save_button($pid, 'inline'); ?>
                         <a href="<?php the_permalink(); ?>"
-                           class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
+                           class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors shrink-0">
                             View Details
                             <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-0.5 transition-transform"></i>
                         </a>

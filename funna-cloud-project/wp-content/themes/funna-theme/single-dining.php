@@ -99,6 +99,34 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
     </section>
 
     <div class="max-w-5xl mx-auto px-6 py-10 md:py-12 space-y-6">
+        <!-- Save This Restaurant for Later Shortlist Card -->
+        <div data-nosnippet class="bg-white rounded-2xl border border-funna-navy/15 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 reveal">
+            <div class="flex items-start gap-3.5">
+                <div class="w-10 h-10 rounded-xl bg-funna-cream border border-funna-navy/10 flex items-center justify-center shrink-0">
+                    <i data-lucide="heart" class="w-5 h-5 text-funna-red"></i>
+                </div>
+                <div>
+                    <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-teal mb-0.5">Trip Shortlist &bull; Save for Later</span>
+                    <h2 class="text-lg md:text-xl font-black text-funna-navy font-heading leading-snug">
+                        Planning a Trip? Save This Restaurant to Your Shortlist
+                    </h2>
+                    <p class="text-xs md:text-sm text-gray-500 leading-relaxed mt-0.5">
+                        Bookmark this spot alongside your favorite points hotels and activities so everything stays organized in one shareable itinerary.
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0 md:min-w-[235px]">
+                <?php echo funna_render_save_button($pid, 'sidebar'); ?>
+                <button type="button"
+                        data-trip-open
+                        class="text-[11px] font-extrabold text-funna-navy/75 hover:text-funna-red transition-colors cursor-pointer inline-flex items-center justify-center gap-1 py-0.5">
+                    <span>Open My Saved Trip</span>
+                    <span data-trip-badge class="hidden min-w-[16px] h-4 px-1 rounded-full bg-funna-red text-white text-[9px] font-black leading-none items-center justify-center">0</span>
+                    <span aria-hidden="true">&rarr;</span>
+                </button>
+            </div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal">
             <h2 class="text-2xl md:text-3xl font-black text-funna-navy border-b-2 border-funna-teal inline-block pb-1 mb-4 font-heading">
                 The Culinary Review

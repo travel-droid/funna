@@ -199,17 +199,22 @@ foreach ($sections_cfg as $pt => $cfg) {
                             $sub = (string) get_post_meta($pid, 'weather_vibe', true) ?: 'Destination Guide';
                         }
                         $excerpt = get_post_meta($pid, 'content_intro_vibe', true) ?: get_post_meta($pid, 'content_review', true);
+                        $geo_card_save   = funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20');
+                        $geo_inline_save = funna_render_save_button($pid, 'inline');
                     ?>
                         <article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                             <div class="relative h-44 overflow-hidden bg-funna-navy">
-                                <img src="<?php echo esc_url($img); ?>"
-                                     alt="<?php echo esc_attr(get_the_title($pid)); ?>"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                <a href="<?php echo esc_url(get_permalink($pid)); ?>" class="block w-full h-full">
+                                    <img src="<?php echo esc_url($img); ?>"
+                                         alt="<?php echo esc_attr(get_the_title($pid)); ?>"
+                                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                                </a>
                                 <?php if (!empty($sub)) : ?>
-                                    <div class="absolute top-3 left-3 max-w-[calc(100%-1.5rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
+                                    <div class="absolute top-3 left-3 <?php echo $geo_card_save !== '' ? 'max-w-[calc(100%-5.75rem)]' : 'max-w-[calc(100%-1.5rem)]'; ?> bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md pointer-events-none">
                                         <span class="block truncate"><?php echo esc_html($sub); ?></span>
                                     </div>
                                 <?php endif; ?>
+                                <?php echo $geo_card_save; ?>
                             </div>
                             <div class="p-5 flex flex-col flex-grow">
                                 <?php if (!empty($loc)) : ?>
@@ -221,16 +226,19 @@ foreach ($sections_cfg as $pt => $cfg) {
                                     </div>
                                 <?php endif; ?>
                                 <h3 class="text-lg md:text-xl font-black text-funna-navy mb-2 font-heading leading-snug group-hover:text-funna-teal transition-colors">
-                                    <?php echo esc_html(get_the_title($pid)); ?>
+                                    <a href="<?php echo esc_url(get_permalink($pid)); ?>"><?php echo esc_html(get_the_title($pid)); ?></a>
                                 </h3>
                                 <?php if (!empty($excerpt)) : ?>
                                     <p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-4">
                                         <?php echo esc_html($excerpt); ?>
                                     </p>
                                 <?php endif; ?>
-                                <div class="mt-auto pt-3 border-t border-gray-100 flex justify-end">
+                                <div class="mt-auto pt-3 border-t border-gray-100 flex items-center <?php echo $geo_inline_save !== '' ? 'justify-between' : 'justify-end'; ?> gap-2">
+                                    <?php if ($geo_inline_save !== '') : ?>
+                                        <?php echo $geo_inline_save; ?>
+                                    <?php endif; ?>
                                     <a href="<?php echo esc_url(get_permalink($pid)); ?>"
-                                       class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors">
+                                       class="inline-flex items-center justify-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors shrink-0">
                                         <?php echo esc_html($cfg['cta']); ?>
                                         <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1.5"></i>
                                     </a>

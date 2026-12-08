@@ -93,23 +93,28 @@ $silo_meta = array(
                 }
                 $clean_desc = wp_trim_words(wp_strip_all_tags($desc ?: get_the_excerpt()), 22, '...');
             ?>
+                <?php $search_card_save = funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
+                <?php $search_inline_save = funna_render_save_button($pid, 'inline'); ?>
                 <article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
-                    <a href="<?php the_permalink(); ?>" class="relative h-48 block overflow-hidden bg-funna-navy">
-                        <img src="<?php echo esc_url($hero); ?>"
-                             alt="<?php echo esc_attr(wp_strip_all_tags(get_the_title())); ?>"
-                             loading="lazy"
-                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                        <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-transparent"></div>
-                        <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-funna-navy/85 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider border border-white/15">
-                            <i data-lucide="<?php echo esc_attr($cfg['icon']); ?>" class="w-3 h-3 text-funna-teal"></i>
-                            <?php echo esc_html($cfg['label']); ?>
+                    <div class="relative h-48 overflow-hidden bg-funna-navy">
+                        <a href="<?php the_permalink(); ?>" class="block w-full h-full">
+                            <img src="<?php echo esc_url($hero); ?>"
+                                 alt="<?php echo esc_attr(wp_strip_all_tags(get_the_title())); ?>"
+                                 loading="lazy"
+                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-transparent"></div>
+                        </a>
+                        <span class="absolute top-3 left-3 <?php echo $search_card_save !== '' ? 'max-w-[calc(100%-5.75rem)] ' : 'max-w-[calc(100%-1.5rem)] '; ?>inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-funna-navy/85 backdrop-blur-md text-white text-[10px] font-black uppercase tracking-wider border border-white/15 pointer-events-none">
+                            <i data-lucide="<?php echo esc_attr($cfg['icon']); ?>" class="w-3 h-3 text-funna-teal shrink-0"></i>
+                            <span class="truncate"><?php echo esc_html($cfg['label']); ?></span>
                         </span>
+                        <?php echo $search_card_save; ?>
                         <?php if ($pill !== '') : ?>
-                            <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-funna-navy text-[10px] font-black shadow-sm">
+                            <span class="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-funna-navy text-[10px] font-black shadow-sm pointer-events-none">
                                 <?php echo esc_html($pill); ?>
                             </span>
                         <?php endif; ?>
-                    </a>
+                    </div>
 
                     <div class="p-5 flex-1 flex flex-col justify-between gap-3">
                         <div class="space-y-1.5">
@@ -124,9 +129,16 @@ $silo_meta = array(
                             <?php endif; ?>
                         </div>
 
-                        <a href="<?php the_permalink(); ?>" class="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-funna-navy hover:text-funna-red transition-colors pt-2 border-t border-gray-100">
-                            Explore Guide &rarr;
-                        </a>
+                        <div class="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <?php if ($search_inline_save !== '') : ?>
+                                <?php echo $search_inline_save; ?>
+                            <?php else : ?>
+                                <span></span>
+                            <?php endif; ?>
+                            <a href="<?php the_permalink(); ?>" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-funna-red text-white text-[10px] font-black uppercase tracking-wider hover:bg-funna-navy transition-colors shrink-0">
+                                Explore Guide &rarr;
+                            </a>
+                        </div>
                     </div>
                 </article>
             <?php endwhile; ?>

@@ -100,7 +100,7 @@ $act_q = new WP_Query(array(
                 <div class="relative h-48 overflow-hidden bg-funna-navy">
                     <img src="<?php echo esc_url($img); ?>" alt="<?php echo esc_attr(get_the_title($pid)); ?>" loading="lazy"
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                    <div class="absolute top-3 left-3 max-w-[calc(100%-4.25rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider truncate">
+                    <div class="absolute top-3 left-3 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider truncate">
                         <?php echo esc_html($term->name); ?>
                     </div>
                     <?php echo funna_render_save_button($pid, 'card', 'absolute top-3 right-3 z-20'); ?>
@@ -119,20 +119,21 @@ $act_q = new WP_Query(array(
                         <a href="<?php echo esc_url(get_permalink($pid)); ?>"><?php echo esc_html(get_the_title($pid)); ?></a>
                     </h2>
                     <?php if (!empty($review)) : ?>
-                        <p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-4"><?php echo esc_html($review); ?></p>
+                        <p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-3"><?php echo esc_html($review); ?></p>
                     <?php endif; ?>
-                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <?php if ($dur_fmt !== '') : ?>
-                                <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-funna-navy/10">
-                                    <i data-lucide="clock" class="w-3 h-3 text-funna-teal"></i>
-                                    <?php echo esc_html($dur_fmt); ?>
-                                </span>
-                            <?php endif; ?>
-                            <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-funna-navy/10">
-                                <?php echo esc_html($inten); ?>
+                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                        <?php if ($dur_fmt !== '') : ?>
+                            <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-funna-navy/10">
+                                <i data-lucide="clock" class="w-3 h-3 text-funna-teal"></i>
+                                <?php echo esc_html($dur_fmt); ?>
                             </span>
-                        </div>
+                        <?php endif; ?>
+                        <span class="inline-flex items-center gap-1 bg-funna-cream text-funna-navy/80 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-funna-navy/10">
+                            <?php echo esc_html($inten); ?>
+                        </span>
+                    </div>
+                    <div class="mt-auto pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <?php echo funna_render_save_button($pid, 'inline'); ?>
                         <a href="<?php echo esc_url(get_permalink($pid)); ?>"
                            class="inline-flex items-center px-4 py-2 bg-funna-red text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-colors shrink-0">
                             View Guide <i data-lucide="arrow-right" class="w-3.5 h-3.5 ml-1"></i>

@@ -347,15 +347,16 @@
             book_url: h.book_url
         };
         return (
-            '<button type="button"' +
-            ' class="funna-save-btn w-8 h-8 rounded-full bg-white/95 hover:bg-white text-funna-navy border border-funna-navy/10 shadow-md flex items-center justify-center transition-all cursor-pointer"' +
+            '<button type="button" data-nosnippet' +
+            ' class="funna-save-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 shadow-md text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"' +
             ' data-trip-variant="card"' +
             ' data-trip-id="' + esc(h.id) + '"' +
             ' data-trip-item="' + esc(JSON.stringify(tripPayload)) + '"' +
             ' aria-pressed="false"' +
             ' aria-label="Save ' + esc(h.title) + ' to My Trip"' +
-            ' title="Save ' + esc(h.title) + ' to My Trip">' +
-                '<svg data-trip-heart class="w-4 h-4 shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+            ' title="Save ' + esc(h.title) + ' to My Trip for later">' +
+                '<svg data-trip-heart class="w-3.5 h-3.5 shrink-0 text-funna-red transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' +
+                '<span data-trip-btn-label>Save</span>' +
             '</button>'
         );
     }
