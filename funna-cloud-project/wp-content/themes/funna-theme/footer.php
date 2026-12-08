@@ -88,7 +88,7 @@
 
 <?php wp_footer(); ?>
 <script>
-    // Global capture-phase broken-image safety net so transient external image errors never leave broken boxes
+    // Global image safety & broken-image fallback net
     (function () {
         var FALLBACK_IMGS = [
             'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
@@ -96,15 +96,33 @@
             'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80',
             'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80'
         ];
+        var BLOCKED_RE = /nudist|nude|naked|terra_cotta|toilet|unisex|restroom|pool_time|nikcyclist|lighting_storm|indian_brunch|king_power_group|thumbnail\.jpg/i;
+        function applyFallback(el, src) {
+            el.setAttribute('data-fallback-applied', '1');
+            var seed = 0;
+            for (var i = 0; i < src.length; i++) seed = (seed + src.charCodeAt(i)) % FALLBACK_IMGS.length;
+            el.src = FALLBACK_IMGS[seed];
+        }
+        function scrubImages() {
+            var imgs = document.querySelectorAll('img[src]');
+            for (var j = 0; j < imgs.length; j++) {
+                var rawSrc = imgs[j].getAttribute('src') || '';
+                if (!rawSrc) continue;
+                var dec = rawSrc;
+                try { dec = decodeURIComponent(rawSrc); } catch (e) {}
+                if (BLOCKED_RE.test(dec)) {
+                    applyFallback(imgs[j], rawSrc);
+                }
+            }
+        }
+        scrubImages();
+        document.addEventListener('DOMContentLoaded', scrubImages);
         window.addEventListener('error', function (ev) {
             var el = ev && ev.target;
             if (!el || el.tagName !== 'IMG') return;
             var src = el.getAttribute('src') || '';
             if (!src || el.getAttribute('data-fallback-applied') === '1' || el.hasAttribute('onerror')) return;
-            el.setAttribute('data-fallback-applied', '1');
-            var seed = 0;
-            for (var i = 0; i < src.length; i++) seed = (seed + src.charCodeAt(i)) % FALLBACK_IMGS.length;
-            el.src = FALLBACK_IMGS[seed];
+            applyFallback(el, src);
         }, true);
     })();
 

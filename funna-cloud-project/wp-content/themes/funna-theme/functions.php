@@ -193,8 +193,29 @@ function funna_format_slug($slug) {
     return ucwords(str_replace(array('-', '_'), ' ', $slug));
 }
 
+function funna_is_blocked_image_url($url) {
+    if (empty($url) || !is_string($url)) {
+        return true;
+    }
+    $decoded = strtolower(rawurldecode($url));
+    $blocked = array(
+        'nudist', 'nude', 'naked', 'terra_cotta', 'toilet', 'unisex', 'restroom',
+        'pool_time', 'nikcyclist', 'lighting_storm', 'indian_brunch', 'king_power_group',
+        'thumbnail.jpg',
+    );
+    foreach ($blocked as $tok) {
+        if (strpos($decoded, $tok) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function funna_image_or_fallback($url, $fallback) {
-    return !empty($url) ? $url : $fallback;
+    if (empty($url) || funna_is_blocked_image_url($url)) {
+        return $fallback;
+    }
+    return $url;
 }
 
 function funna_format_verified_date($timestamp_str) {
@@ -1678,7 +1699,7 @@ function funna_send_edge_cache_headers() {
         }
     }
     if ( ! headers_sent() ) {
-        header( 'Cache-Control: public, max-age=300, s-maxage=1800, stale-while-revalidate=300' );
+        header( 'Cache-Control: public, max-age=60, s-maxage=900, stale-while-revalidate=120' );
     }
 }
 add_action( 'template_redirect', 'funna_send_edge_cache_headers', 11 );
