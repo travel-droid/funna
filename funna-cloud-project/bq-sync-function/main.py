@@ -101,10 +101,37 @@ def slugify_clean(text: str, max_len: int = 65) -> str:
     cleaned = norm.strip().lower().replace("&", " and ")
     cleaned = re.sub(r"['’ʻ`]", "", cleaned)
     cleaned = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+    cleaned = re.sub(r"-0\d+$", "", cleaned).strip("-")
     if len(cleaned) > max_len:
         trimmed = cleaned[:max_len].rsplit("-", 1)[0].strip("-")
         cleaned = trimmed or cleaned[:max_len].strip("-")
     return cleaned
+
+
+AIRLINE_TITLE_LABELS = {
+    "united": "United",
+    "delta": "Delta",
+    "american": "American",
+    "southwest": "Southwest",
+    "jetblue": "JetBlue",
+    "alaska": "Alaska (Atmos Rewards)",
+    "hawaiian": "Hawaiian (Atmos Rewards)",
+    "aircanada": "Air Canada",
+    "airfrance": "Air France",
+    "klm": "KLM",
+    "british": "British Airways",
+    "virgin": "Virgin Atlantic",
+    "iberia": "Iberia",
+    "ana": "ANA",
+    "jal": "Japan Airlines",
+    "cathay": "Cathay Pacific",
+    "singapore": "Singapore Airlines",
+    "qatar": "Qatar Airways",
+    "emirates": "Emirates",
+    "airnz": "Air New Zealand",
+    "qantas": "Qantas",
+    "airtahiti": "Air Tahiti Nui",
+}
 
 
 def build_seo_slug(data: dict, post_type: str, bq_id: str) -> str:
@@ -359,10 +386,13 @@ def sync_row_to_wp(
     if post_type == "flight_routes" and not post_title:
         orig_code = str(data.get("origin_airport_code") or "").strip().upper()
         dest_code = str(data.get("destination_airport_code") or "").strip().upper()
-        orig_city = str(data.get("origin_city_name") or orig_code).strip()
+        orig_city = re.split(r"\s*\(", str(data.get("origin_city_name") or orig_code))[0].strip()
         dest_city = re.split(r"\s*\(", str(data.get("destination_city_name") or dest_code))[0].strip()
+        air_key = re.sub(r"^airline_|_\d+$", "", str(data.get("airline_sync_id") or "")).strip().lower()
+        carrier_lbl = AIRLINE_TITLE_LABELS.get(air_key, air_key.title())
+        carrier_seg = f" {carrier_lbl}" if carrier_lbl else ""
         if orig_code and dest_code:
-            post_title = f"{orig_city} ({orig_code}) to {dest_city} ({dest_code}) Award Flight Guide"
+            post_title = f"{orig_city} ({orig_code}) to {dest_city} ({dest_code}){carrier_seg} Award Flight Guide"
     if not post_title:
         post_title = bq_id.replace('_', ' ').title()
     seo_slug = build_seo_slug(data, post_type, bq_id)
@@ -591,6 +621,37 @@ def sync_bq_to_wp(request):
         except Exception as e:
             has_errors = True
             summary[table_name] = f"Table Error: {str(e)}"
+
+    # Flush WordPress transient caches + rewrite rules via theme REST endpoint
+    try:
+        flush_res = request_with_retry(
+            init_session,
+            "POST",
+            f"{WP_BASE_URL}/wp-json/funna/v1/cache-flush",
+            headers=headers,
+            timeout=20,
+        )
+        summary["wp_cache_flush"] = flush_res.status_code
+    except Exception as e:
+        summary["wp_cache_flush"] = f"skipped ({e})"
+
+    # Optional Cloudflare edge cache purge when CF_ZONE_ID & CF_API_TOKEN are configured
+    cf_zone = os.environ.get("CF_ZONE_ID", "").strip()
+    cf_token = os.environ.get("CF_API_TOKEN", "").strip()
+    if cf_zone and cf_token:
+        try:
+            cf_res = init_session.post(
+                f"https://api.cloudflare.com/client/v4/zones/{cf_zone}/purge_cache",
+                headers={
+                    "Authorization": f"Bearer {cf_token}",
+                    "Content-Type": "application/json",
+                },
+                json={"purge_everything": True},
+                timeout=20,
+            )
+            summary["cloudflare_purge"] = cf_res.status_code
+        except Exception as e:
+            summary["cloudflare_purge"] = f"error ({e})"
 
     status_code = 500 if has_errors else 200
     return {"status": "Complete with errors" if has_errors else "Complete", "details": summary}, status_code

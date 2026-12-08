@@ -98,7 +98,7 @@
         },
         bilt: {
             label: 'Bilt Rewards',
-            loyaltySlugs: ['world-of-hyatt', 'marriott-bonvoy', 'hilton-honors', 'ihg-one-rewards', 'accor-live-limitless', 'wyndham-rewards'],
+            loyaltySlugs: ['world-of-hyatt', 'ihg-one-rewards', 'accor-live-limitless'],
             partnerTokens: ['bilt'],
             cardTokens: ['bilt', 'sapphire', 'world of hyatt']
         },
@@ -206,6 +206,10 @@
 
     function calcStayMetrics(stay, nights) {
         var ptsNight = Number(stay.points_low) || 0;
+        var slug = String(stay.loyalty_program || '').toLowerCase();
+        if (state.currency === 'bilt' && slug === 'world-of-hyatt' && Number(DATASET.bilt_hyatt_mult) > 1) {
+            ptsNight = Math.ceil(ptsNight * Number(DATASET.bilt_hyatt_mult));
+        }
         var cashNight = Number(stay.cash_low) || 0;
         var feeNight = stay.waives_resort_fee ? (Number(stay.resort_fee) || 0) : 0;
         var totalPts = ptsNight * nights;

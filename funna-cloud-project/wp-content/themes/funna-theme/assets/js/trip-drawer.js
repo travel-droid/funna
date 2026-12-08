@@ -392,6 +392,7 @@
                 '<div>' +
                     '<h4 class="text-lg font-black text-white font-heading leading-snug">' + esc(card.name) + '</h4>' +
                     (card.bonus ? '<p class="text-xs font-extrabold text-funna-teal mt-1">' + esc(card.bonus) + (card.fee ? ' &bull; ' + esc(card.fee) : '') + '</p>' : '') +
+                    (card.spend ? '<p class="text-[11px] font-bold text-white/75 mt-0.5">Spend req: ' + esc(card.spend) + '</p>' : '') +
                     (card.perk ? '<p class="text-[11px] text-white/80 leading-relaxed mt-1">' + esc(card.perk) + '</p>' : '') +
                 '</div>' +
                 '<div class="pt-1">' +

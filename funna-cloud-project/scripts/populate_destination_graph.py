@@ -78,6 +78,83 @@ ALLOWED_ECOSYSTEMS = {
     "Bilt Rewards",
 }
 
+# Deterministic 2026 Airline-to-Bank Transfer Rules (source of truth for airlines + flight_routes)
+AIRLINE_TRANSFER_RULES: Dict[str, List[str]] = {
+    "DL": ["Amex Membership Rewards"],
+    "AA": ["Citi ThankYou"],
+    "UA": ["Chase Ultimate Rewards", "Bilt Rewards"],
+    "WN": ["Chase Ultimate Rewards"],
+    "AS": ["Bilt Rewards"],
+    "HA": ["Bilt Rewards"],
+    "B6": ["Chase Ultimate Rewards", "Citi ThankYou", "Amex Membership Rewards"],
+    "AC": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles"],
+    "AF": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles", "Citi ThankYou"],
+    "KL": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles", "Citi ThankYou"],
+    "VS": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles", "Citi ThankYou"],
+    "BA": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles"],
+    "IB": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards"],
+    "NH": ["Amex Membership Rewards"],
+    "JL": ["Bilt Rewards", "Capital One Miles"],
+    "CX": ["Amex Membership Rewards", "Capital One Miles", "Citi ThankYou", "Bilt Rewards"],
+    "SQ": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Capital One Miles", "Citi ThankYou"],
+    "QR": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles", "Citi ThankYou"],
+    "EK": ["Amex Membership Rewards", "Capital One Miles", "Citi ThankYou", "Bilt Rewards"],
+    "QF": ["Amex Membership Rewards", "Citi ThankYou", "Capital One Miles"],
+    "NZ": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Bilt Rewards", "Capital One Miles"],
+    "TN": ["Bilt Rewards", "Citi ThankYou"],
+}
+
+AIRLINE_SHORT_LABELS: Dict[str, str] = {
+    "DL": "Delta",
+    "AA": "American",
+    "UA": "United",
+    "WN": "Southwest",
+    "AS": "Alaska (Atmos Rewards)",
+    "HA": "Hawaiian (Atmos Rewards)",
+    "B6": "JetBlue",
+    "AC": "Air Canada",
+    "AF": "Air France",
+    "KL": "KLM",
+    "VS": "Virgin Atlantic",
+    "BA": "British Airways",
+    "IB": "Iberia",
+    "NH": "ANA",
+    "JL": "Japan Airlines",
+    "CX": "Cathay Pacific",
+    "SQ": "Singapore Airlines",
+    "QR": "Qatar Airways",
+    "EK": "Emirates",
+    "QF": "Qantas",
+    "NZ": "Air New Zealand",
+    "TN": "Air Tahiti Nui",
+}
+
+
+def resolve_airline_transfer_partners(airline_code: str, fallback: Optional[List[str]] = None) -> List[str]:
+    """Deterministically return valid bank transfer ecosystems for an IATA carrier code."""
+    code = str(airline_code or "").upper().strip()
+    if code in AIRLINE_TRANSFER_RULES:
+        return list(AIRLINE_TRANSFER_RULES[code])
+    cleaned = [p for p in (fallback or []) if p in ALLOWED_ECOSYSTEMS]
+    return cleaned if cleaned else ["Chase Ultimate Rewards", "Amex Membership Rewards"]
+
+
+def build_route_editorial_title(
+    origin_city: str,
+    origin_code: str,
+    dest_city: str,
+    dest_code: str,
+    airline_code: str = "",
+    airline_name: str = "",
+) -> str:
+    """Build canonical editorial route title: '{Origin City} ({ORIGIN}) to {Destination City} ({DEST}) {Airline} Award Flight Guide'."""
+    orig_c = re.sub(r"\s*\(.*$", "", str(origin_city or origin_code or "")).strip() or str(origin_code).upper()
+    dest_c = re.sub(r"\s*\(.*$", "", str(dest_city or dest_code or "")).strip() or str(dest_code).upper()
+    code_up = str(airline_code or "").upper().strip()
+    carrier = AIRLINE_SHORT_LABELS.get(code_up) or re.sub(r"\s+(Airlines|Airways|Air Lines)$", "", str(airline_name or ""), flags=re.I).strip()
+    carrier_seg = f" {carrier}" if carrier else ""
+    return f"{orig_c} ({str(origin_code).upper()}) to {dest_c} ({str(dest_code).upper()}){carrier_seg} Award Flight Guide"
+
 ALLOWED_REGIONS = {
     "North America",
     "Europe",
@@ -1535,15 +1612,22 @@ def normalize_bundle(
         if air_id not in valid_airline_map:
             air_id = fallback_airline_id
         air_code = (valid_airline_map[air_id].get("airline_code") or "ua").lower()
+        air_name = str(valid_airline_map[air_id].get("airline_name") or "")
 
         rid = f"route_{origin.lower()}_{primary_iata.lower()}_{air_code}"
         if rid in seen_route_ids:
             rid = f"{rid}_{idx}"
         seen_route_ids.add(rid)
 
-        best_pts = [p for p in (rt.get("best_points_to_use") or []) if p in ALLOWED_ECOSYSTEMS]
-        if not best_pts:
-            best_pts = ["Chase Ultimate Rewards", "Amex Membership Rewards"]
+        best_pts = resolve_airline_transfer_partners(air_code.upper(), rt.get("best_points_to_use") or [])
+        route_title = build_route_editorial_title(
+            US_HUB_CITIES[origin],
+            origin,
+            clean_city,
+            primary_iata,
+            air_code.upper(),
+            air_name,
+        )
 
         route_rows.append({
             "route_id": rid,
@@ -1557,6 +1641,7 @@ def normalize_bundle(
             "seasonality": str(rt.get("seasonality") or "Year-Round"),
             "best_points_to_use": best_pts,
             "award_sweet_spot_notes": str(rt.get("award_sweet_spot_notes") or ""),
+            "post_title": route_title,
         })
 
     dest_row = {
@@ -2040,9 +2125,24 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
     """
     bq.query(act_sql).result()
 
-    # 5. MERGE flight_routes (keyed on route_id)
+    # 5. MERGE flight_routes (keyed on route_id, enforcing AIRLINE_TRANSFER_RULES + editorial post_title)
+    bq.query(f"ALTER TABLE `{PROJECT_ID}.{DATASET_ID}.flight_routes` ADD COLUMN IF NOT EXISTS post_title STRING").result()
+    air_code_by_id = {
+        str(r["bq_sync_id"]): (str(r["airline_code"] or ""), str(r["airline_name"] or ""))
+        for r in bq.query(f"SELECT bq_sync_id, airline_code, airline_name FROM `{PROJECT_ID}.{DATASET_ID}.airlines`").result()
+    }
     rt_selects = []
     for rt in bundle["flight_routes"]:
+        acode, aname = air_code_by_id.get(str(rt.get("airline_sync_id") or ""), ("", ""))
+        enforced_pts = resolve_airline_transfer_partners(acode, rt.get("best_points_to_use") or [])
+        r_title = str(rt.get("post_title") or "").strip() or build_route_editorial_title(
+            rt["origin_city_name"],
+            rt["origin_airport_code"],
+            rt["destination_city_name"],
+            rt["destination_airport_code"],
+            acode,
+            aname,
+        )
         rt_selects.append(f"""
         SELECT
           {sql_lit(rt['route_id'])} AS route_id,
@@ -2054,8 +2154,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
           {sql_lit(rt['is_direct_flight'])} AS is_direct_flight,
           CAST({sql_lit(rt['flight_duration_hours'])} AS FLOAT64) AS flight_duration_hours,
           {sql_lit(rt['seasonality'])} AS seasonality,
-          {sql_lit(rt['best_points_to_use'])} AS best_points_to_use,
-          {sql_lit(rt['award_sweet_spot_notes'])} AS award_sweet_spot_notes
+          {sql_lit(enforced_pts)} AS best_points_to_use,
+          {sql_lit(rt['award_sweet_spot_notes'])} AS award_sweet_spot_notes,
+          {sql_lit(r_title)} AS post_title
         """)
     rt_sql = f"""
     MERGE `{PROJECT_ID}.{DATASET_ID}.flight_routes` T
@@ -2071,15 +2172,16 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       flight_duration_hours = S.flight_duration_hours,
       seasonality = S.seasonality,
       best_points_to_use = S.best_points_to_use,
-      award_sweet_spot_notes = S.award_sweet_spot_notes
+      award_sweet_spot_notes = S.award_sweet_spot_notes,
+      post_title = S.post_title
     WHEN NOT MATCHED THEN INSERT (
       route_id, airline_sync_id, origin_airport_code, origin_city_name,
       destination_airport_code, destination_city_name, is_direct_flight,
-      flight_duration_hours, seasonality, best_points_to_use, award_sweet_spot_notes
+      flight_duration_hours, seasonality, best_points_to_use, award_sweet_spot_notes, post_title
     ) VALUES (
       S.route_id, S.airline_sync_id, S.origin_airport_code, S.origin_city_name,
       S.destination_airport_code, S.destination_city_name, S.is_direct_flight,
-      S.flight_duration_hours, S.seasonality, S.best_points_to_use, S.award_sweet_spot_notes
+      S.flight_duration_hours, S.seasonality, S.best_points_to_use, S.award_sweet_spot_notes, S.post_title
     )
     """
     bq.query(rt_sql).result()

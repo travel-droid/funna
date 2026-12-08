@@ -14,10 +14,15 @@ $routes_count   = isset($totals['bookable_routes']) ? (int) $totals['bookable_ro
 
 $hub_json = str_replace('</', '<\/', wp_json_encode($hub_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
+$hyatt_rules = function_exists('funna_get_hyatt_transfer_rules') ? funna_get_hyatt_transfer_rules() : array('is_post_2027' => false);
+$hyatt_faq_copy = !empty($hyatt_rules['is_post_2027'])
+    ? 'Transfers to World of Hyatt—1:1 from Chase Sapphire Reserve®, and 4:3 from Chase Sapphire Preferred® and Bilt Rewards—consistently deliver 2.0¢ to 4.0¢+ per point on luxury resorts and city hotels, with resort fees waived on standard award nights.'
+    : 'Transfers to World of Hyatt—1:1 from Chase Sapphire Reserve® (4:3 from Chase Sapphire Preferred®) and 1:1 from Bilt Rewards through Dec 31, 2026 (4:3 starting Jan 1, 2027)—consistently deliver 2.0¢ to 4.0¢+ per point on luxury resorts and city hotels, with resort fees waived on standard award nights.';
+
 $faq_items = array(
     array(
         'q' => 'Which credit card transfer partners give the highest cents-per-point value?',
-        'a' => '1:1 transfers from Chase Ultimate Rewards and Bilt Rewards to World of Hyatt consistently deliver 2.0¢ to 4.0¢+ per point on luxury resorts and city hotels, with resort fees waived on standard award nights. For international business class flights, Air Canada Aeroplan, Air France-KLM Flying Blue, ANA Mileage Club, and Virgin Atlantic Flying Club offer top sweet spots.',
+        'a' => $hyatt_faq_copy . ' For international business class flights, Air Canada Aeroplan, Air France-KLM Flying Blue, ANA Mileage Club, Atmos Rewards (Alaska & Hawaiian via Bilt), and Virgin Atlantic Flying Club offer top sweet spots.',
     ),
     array(
         'q' => 'Are credit card point transfers to airlines and hotels reversible?',

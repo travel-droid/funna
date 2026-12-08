@@ -63,7 +63,7 @@ AIRLINES: List[Dict[str, Any]] = [
         "airline_code": "AA",
         "points_program_name": "AAdvantage",
         "alliance": "Oneworld",
-        "transfer_partners": ["Citi ThankYou", "Bilt Rewards"],
+        "transfer_partners": ["Citi ThankYou"],
         "hub_airports": ["DFW", "MIA", "ORD", "JFK", "LAX", "CLT", "PHL", "PHX"],
     },
     {
@@ -81,25 +81,25 @@ AIRLINES: List[Dict[str, Any]] = [
         "airline_code": "B6",
         "points_program_name": "TrueBlue",
         "alliance": "Non-Alliance",
-        "transfer_partners": ["Chase Ultimate Rewards", "Amex Membership Rewards", "Citi ThankYou"],
+        "transfer_partners": ["Chase Ultimate Rewards", "Citi ThankYou", "Amex Membership Rewards"],
         "hub_airports": ["JFK", "BOS", "FLL", "MCO", "LAX", "SJU"],
     },
     {
         "bq_sync_id": "airline_alaska_01",
         "airline_name": "Alaska Airlines",
         "airline_code": "AS",
-        "points_program_name": "Mileage Plan",
+        "points_program_name": "Atmos Rewards (Alaska & Hawaiian)",
         "alliance": "Oneworld",
-        "transfer_partners": ["Bilt Rewards", "Amex Membership Rewards"],
+        "transfer_partners": ["Bilt Rewards"],
         "hub_airports": ["SEA", "SFO", "LAX", "SAN", "PDX"],
     },
     {
         "bq_sync_id": "airline_hawaiian_01",
         "airline_name": "Hawaiian Airlines",
         "airline_code": "HA",
-        "points_program_name": "HawaiianMiles",
+        "points_program_name": "Atmos Rewards (Alaska & Hawaiian)",
         "alliance": "Oneworld",
-        "transfer_partners": ["Amex Membership Rewards", "Bilt Rewards"],
+        "transfer_partners": ["Bilt Rewards"],
         "hub_airports": ["HNL", "OGG", "LAX", "SFO", "SEA", "JFK", "BOS"],
     },
     {
@@ -193,12 +193,21 @@ AIRLINES: List[Dict[str, Any]] = [
         "hub_airports": ["DXB"],
     },
     {
+        "bq_sync_id": "airline_jal_01",
+        "airline_name": "Japan Airlines",
+        "airline_code": "JL",
+        "points_program_name": "JAL Mileage Bank",
+        "alliance": "Oneworld",
+        "transfer_partners": ["Bilt Rewards", "Capital One Miles"],
+        "hub_airports": ["HND", "NRT", "KIX"],
+    },
+    {
         "bq_sync_id": "airline_airtahiti_01",
         "airline_name": "Air Tahiti Nui",
         "airline_code": "TN",
-        "points_program_name": "Book via Alaska / AAdvantage",
+        "points_program_name": "Book via Atmos Rewards / AAdvantage",
         "alliance": "Partner",
-        "transfer_partners": ["Bilt Rewards", "Amex Membership Rewards", "Citi ThankYou"],
+        "transfer_partners": ["Bilt Rewards", "Citi ThankYou"],
         "hub_airports": ["PPT", "LAX", "SEA"],
     },
 ]
@@ -216,20 +225,23 @@ def r_tuple(
     notes: str,
     season: str = "Year-Round",
 ) -> Dict[str, Any]:
+    from populate_destination_graph import build_route_editorial_title, resolve_airline_transfer_partners
     air = AIRLINE_BY_CODE[carrier_code]
     rid = f"route_{orig.lower()}_{dest.lower()}_{carrier_code.lower()}"
+    orig_city = HUB_CITIES.get(orig.upper(), orig.upper())
     return {
         "route_id": rid,
         "airline_sync_id": air["bq_sync_id"],
         "origin_airport_code": orig.upper(),
-        "origin_city_name": HUB_CITIES.get(orig.upper(), orig.upper()),
+        "origin_city_name": orig_city,
         "destination_airport_code": dest.upper(),
         "destination_city_name": dest_city,
         "is_direct_flight": bool(direct),
         "flight_duration_hours": float(hrs),
         "seasonality": season,
-        "best_points_to_use": list(air["transfer_partners"]),
+        "best_points_to_use": resolve_airline_transfer_partners(carrier_code, air["transfer_partners"]),
         "award_sweet_spot_notes": notes,
+        "post_title": build_route_editorial_title(orig_city, orig.upper(), dest_city, dest.upper(), carrier_code, air["airline_name"]),
     }
 
 

@@ -271,14 +271,18 @@ $schema = array(
                             </span>
                         </div>
 
+                        <?php
+                        $esp_hyatt = function_exists('funna_get_hyatt_transfer_rules') ? funna_get_hyatt_transfer_rules() : array('is_post_2027' => false);
+                        $esp_bilt_lbl = !empty($esp_hyatt['is_post_2027']) ? 'Bilt Rewards (4:3)' : 'Bilt Rewards (1:1 through Dec 31, 2026; 4:3 starting Jan 1, 2027)';
+                        ?>
                         <h3 class="text-xl md:text-2xl font-black text-funna-navy font-heading leading-snug">
-                            Waived Resort Fees &amp; 1:1 Sweet Spots via Chase &amp; Bilt
+                            Waived Resort Fees &amp; High-Value Transfers via Chase &amp; Bilt
                         </h3>
 
                         <ul class="space-y-2 text-xs md:text-sm text-gray-600">
                             <li class="flex items-start gap-2">
                                 <i data-lucide="check-circle-2" class="w-4 h-4 text-funna-teal shrink-0 mt-0.5"></i>
-                                <span><strong>Automatic Resort-Fee Waiver:</strong> Every traveler booking a World of Hyatt award night via <strong>1:1 Chase Ultimate Rewards</strong> or <strong>1:1 Bilt Rewards</strong> transfers pays <strong>$0 resort or destination fees</strong>—no elite tier required.</span>
+                                <span><strong>Automatic Resort-Fee Waiver:</strong> Every traveler booking a World of Hyatt award night via <strong>Chase Sapphire Reserve® (1:1)</strong>, <strong>Chase Sapphire Preferred® (4:3)</strong>, or <strong><?php echo esc_html($esp_bilt_lbl); ?></strong> pays <strong>$0 resort or destination fees</strong>—no elite tier required.</span>
                             </li>
                             <li class="flex items-start gap-2">
                                 <i data-lucide="check-circle-2" class="w-4 h-4 text-funna-teal shrink-0 mt-0.5"></i>

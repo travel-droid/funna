@@ -642,6 +642,7 @@
                         '</div>' +
                         '<div class="text-sm font-black font-heading leading-snug">' + esc(card.name) + '</div>' +
                         (card.bonus ? '<div class="text-[11px] font-extrabold text-funna-teal">' + esc(card.bonus) + '</div>' : '') +
+                        (card.spend ? '<div class="text-[10px] font-bold text-white/75 leading-snug">Spend req: ' + esc(card.spend) + '</div>' : '') +
                         '<a href="' + esc(card.url) + '"' +
                            ' target="_blank"' +
                            ' rel="nofollow sponsored noopener"' +

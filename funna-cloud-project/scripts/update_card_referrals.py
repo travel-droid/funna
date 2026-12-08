@@ -55,24 +55,23 @@ AMEX_TRANSFER_PARTNERS = [
     "KrisFlyer",
     "Skywards",
     "Asia Miles",
-    "HawaiianMiles",
 ]
 
 BILT_TRANSFER_PARTNERS = [
     "world-of-hyatt",
-    "marriott-bonvoy",
-    "hilton-honors",
     "ihg-one-rewards",
     "accor-live-limitless",
-    "wyndham-rewards",
+    "Atmos Rewards",
     "MileagePlus",
     "Aeroplan",
     "Flying Blue",
     "Executive Club",
     "Flying Club",
     "Asia Miles",
-    "Mileage Plan",
     "JAL Mileage Bank",
+    "Iberia Plus",
+    "Privilege Club",
+    "Skywards",
 ]
 
 
@@ -101,11 +100,11 @@ def build_referral_cards(all_dest_slugs: list[str], hilton_dest_slugs: list[str]
             "points_ecosystem": "Chase Ultimate Rewards",
             "referral_url": "https://www.referyourchasecard.com/19y/6EMW0R8ADH",
             "current_bonus": "75,000 bonus points",
-            "spend_requirement": "$4,000 in first 3 months",
+            "spend_requirement": "$5,000 in first 3 months",
             "annual_fee": 95,
             "transfer_partners": CHASE_TRANSFER_PARTNERS,
             "associated_destination_slugs": all_dest_slugs,
-            "highlight_perk": "Unlocks 1:1 point transfers to World of Hyatt, United, Aeroplan, and Flying Blue, plus $50 annual hotel credit, 3x dining, and primary rental car coverage.",
+            "highlight_perk": "Earn 3x on dining, $100 Annual Chase Travel Hotel Credit, primary rental car coverage, 1:1 point transfers to United, Aeroplan & Flying Blue, and 4:3 transfers to World of Hyatt.",
             "best_for_tag": "Best Overall Starter Travel Card",
             "is_active": True,
         },
@@ -145,8 +144,8 @@ def build_referral_cards(all_dest_slugs: list[str], hilton_dest_slugs: list[str]
             "issuer": "American Express",
             "points_ecosystem": "Amex Membership Rewards",
             "referral_url": "https://americanexpress.com/en-us/referral/platinum-card?ref=WILLIBNN4j&XL=MNINS",
-            "current_bonus": "As high as 175,000 points",
-            "spend_requirement": "Welcome offers vary and you may not be eligible for an offer.",
+            "current_bonus": "As high as 175,000 Membership Rewards® points",
+            "spend_requirement": "$8,000 in first 6 months (Welcome offers vary and you may not be eligible for an offer)",
             "annual_fee": 895,
             "transfer_partners": AMEX_TRANSFER_PARTNERS,
             "associated_destination_slugs": all_dest_slugs,
@@ -160,8 +159,8 @@ def build_referral_cards(all_dest_slugs: list[str], hilton_dest_slugs: list[str]
             "issuer": "American Express",
             "points_ecosystem": "Amex Membership Rewards",
             "referral_url": "https://americanexpress.com/en-us/referral/gold-card?ref=JENNIBke9c&XLINK=MYCP",
-            "current_bonus": "As high as 100,000 points",
-            "spend_requirement": "Welcome offers vary and you may not be eligible for an offer.",
+            "current_bonus": "As high as 100,000 Membership Rewards® points",
+            "spend_requirement": "$8,000 in first 6 months (Welcome offers vary and you may not be eligible for an offer)",
             "annual_fee": 325,
             "transfer_partners": AMEX_TRANSFER_PARTNERS,
             "associated_destination_slugs": all_dest_slugs,
@@ -191,7 +190,7 @@ def build_referral_cards(all_dest_slugs: list[str], hilton_dest_slugs: list[str]
             "points_ecosystem": "Hilton Honors",
             "referral_url": "https://americanexpress.com/en-us/referral/hilton-honors?ref=WILLIB5oZe&XL=MNINS",
             "current_bonus": "70,000 bonus points + Free Night Reward",
-            "spend_requirement": "$2,000 in first 6 months",
+            "spend_requirement": "$2,000 in first 6 months (Welcome offers vary)",
             "annual_fee": 0,
             "transfer_partners": ["hilton-honors"],
             "associated_destination_slugs": hilton_slugs,
@@ -206,12 +205,12 @@ def build_referral_cards(all_dest_slugs: list[str], hilton_dest_slugs: list[str]
             "points_ecosystem": "Bilt Rewards",
             "referral_url": "https://www.bilt.com/card?invite=UDVHSWSM",
             "current_bonus": "Earn points on rent & mortgage + $100 Bilt Cash",
-            "spend_requirement": "Upon approval",
+            "spend_requirement": "Upon approval ($0 annual fee)",
             "annual_fee": 0,
             "transfer_partners": BILT_TRANSFER_PARTNERS,
             "associated_destination_slugs": all_dest_slugs,
-            "highlight_perk": "$0 annual fee with 1:1 transfers to World of Hyatt, Marriott, Hilton, IHG, Alaska, United, JAL, and Flying Blue.",
-            "best_for_tag": "Best for Renters & 1:1 Hyatt/Airline Transfers",
+            "highlight_perk": "$0 annual fee with points on rent & housing plus 1:1 transfers to World of Hyatt through Dec 31, 2026 (4:3 starting Jan 1, 2027), Atmos Rewards (Alaska & Hawaiian), United, Aeroplan, JAL, IHG, and Flying Blue.",
+            "best_for_tag": "Best for Renters & Hyatt / Atmos Transfers",
             "is_active": True,
         },
     ]
@@ -241,7 +240,14 @@ WHEN MATCHED THEN
     card_name = S.card_name,
     issuer = S.issuer,
     points_ecosystem = S.points_ecosystem,
-    referral_url = S.referral_url,
+    referral_url = CASE
+      WHEN T.referral_url IS NOT NULL
+        AND STARTS_WITH(LOWER(TRIM(T.referral_url)), 'https://')
+        AND LOWER(T.referral_url) NOT LIKE '%fun-na.com%'
+        AND LOWER(T.referral_url) NOT LIKE '%/contact%'
+      THEN T.referral_url
+      ELSE S.referral_url
+    END,
     current_bonus = S.current_bonus,
     spend_requirement = S.spend_requirement,
     annual_fee = S.annual_fee,

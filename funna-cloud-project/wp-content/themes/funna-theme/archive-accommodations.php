@@ -110,9 +110,9 @@
                 get_post_meta($pid, 'hero_image_url', true),
                 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80'
             );
-            $loyalty = $is_independent ? 'Cash / Portal Stay' : (funna_format_slug($loyalty_slug) ?: 'Points Partner');
+            $loyalty = $is_independent ? 'Boutique / Cash & Portal Stay' : (funna_format_slug($loyalty_slug) ?: 'Points Partner');
             if ($is_independent) {
-                $pts_text = (is_numeric($cash_low) && (float) $cash_low > 0) ? 'From $' . number_format((float) $cash_low) . '/nt' : 'Cash / Portal Stay';
+                $pts_text = (is_numeric($cash_low) && (float) $cash_low > 0) ? 'From $' . number_format((float) $cash_low) . '/nt' : 'Boutique / Cash & Portal Stay';
             } else {
                 $pts_text = 'From ' . number_format((float) $points_low) . ' pts/nt';
             }
