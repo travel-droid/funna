@@ -20,7 +20,7 @@
     var zeroTermEl = document.getElementById('funna-search-zero-term');
     var countEl = document.getElementById('funna-search-count');
 
-    var STORAGE_KEY = 'funna_search_idx_v3';
+    var STORAGE_KEY = 'funna_search_idx_v4';
     var STORAGE_TTL_MS = 30 * 60 * 1000;
 
     var indexItems = null;

@@ -142,33 +142,8 @@ VERIFIED_CHAIN_RESTORES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# Verified non-active secondary card cleanup (kept is_active = FALSE because no personal referral URL)
-INACTIVE_CARD_FIXES: Dict[str, Dict[str, Any]] = {
-    "card_world_of_hyatt": {
-        "current_bonus": "Up to 60,000 World of Hyatt bonus points",
-        "spend_requirement": "$3,000 in first 3 months + up to 30,000 more points on up to $15,000 total spend in 6 months",
-        "annual_fee": 95,
-        "highlight_perk": "Annual Category 1–4 Free Night Award every cardmember anniversary, automatic Discoverist status, and 5 qualifying night credits each year.",
-    },
-    "card_capital_one_venture_x": {
-        "current_bonus": "75,000 bonus miles",
-        "spend_requirement": "$4,000 in first 3 months",
-        "annual_fee": 395,
-        "highlight_perk": "$300 annual Capital One Travel credit, 10,000 anniversary bonus miles, Capital One Lounge access, and 1:1 transfers to Aeroplan, Flying Blue, British Airways, Virgin Atlantic, and JAL.",
-    },
-    "card_citi_strata_premier": {
-        "current_bonus": "75,000 ThankYou® bonus points",
-        "spend_requirement": "$4,000 in first 3 months",
-        "annual_fee": 95,
-        "highlight_perk": "$100 annual hotel savings benefit on $500+ stays, 3x on air travel, hotels, restaurants, supermarkets & gas, plus 1:1 transfers to American Airlines AAdvantage, Flying Blue & Virgin Atlantic.",
-    },
-    "card_marriott_bonvoy_boundless": {
-        "current_bonus": "3 Free Night Awards (up to 50,000 points each)",
-        "spend_requirement": "$3,000 in first 3 months",
-        "annual_fee": 95,
-        "highlight_perk": "Annual Free Night Award (up to 35,000 points) every account anniversary, automatic Silver Elite status, and 15 Elite Night Credits each calendar year.",
-    },
-}
+# All 19 flagship cards now carry verified external personal-referral or direct-issuer URLs via build_referral_cards()
+INACTIVE_CARD_FIXES: Dict[str, Dict[str, Any]] = {}
 
 # Clean destination flight & hotel sweet spot copy fixes
 DESTINATION_TEXT_OVERRIDES: Dict[str, Dict[str, str]] = {

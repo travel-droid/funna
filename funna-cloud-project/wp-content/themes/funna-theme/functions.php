@@ -120,7 +120,7 @@ function funna_scripts() {
 			'funna-global-search',
 			get_template_directory_uri() . '/assets/js/global-search.js',
 			array(),
-			'1.3.0',
+			'1.3.1',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -263,6 +263,18 @@ function funna_is_external_referral_url($url) {
         return false;
     }
     return (bool) filter_var($u, FILTER_VALIDATE_URL);
+}
+
+function funna_is_personal_referral_url($url) {
+    $low = strtolower(trim((string) $url));
+    if ($low === '') {
+        return false;
+    }
+    return (
+        strpos($low, 'referyourchasecard.com') !== false ||
+        strpos($low, '/referral/') !== false ||
+        strpos($low, 'invite=') !== false
+    );
 }
 
 function funna_is_amex_card($issuer, $card_name = '') {
@@ -481,21 +493,31 @@ function funna_get_matching_credit_cards($post_id, $context = 'destination', $ma
             }
         }
 
-        // Flagship tie-breaker among live referral cards
+        // Flagship tie-breaker & personal referral boost
+        $ref_check = (string) get_post_meta($cid, 'referral_url', true);
+        if ($score > 0 && funna_is_personal_referral_url($ref_check)) {
+            $score += 20;
+        }
         $tie = 0;
         if (strpos($sync_id, 'sapphire_preferred') !== false) {
-            $tie = 9;
+            $tie = 12;
         } elseif (strpos($sync_id, 'sapphire_reserve') !== false) {
-            $tie = 8;
+            $tie = 11;
+        } elseif (strpos($sync_id, 'bilt_palladium') !== false) {
+            $tie = 10;
+        } elseif (strpos($sync_id, 'bilt_obsidian') !== false) {
+            $tie = 9;
         } elseif (strpos($sync_id, 'amex_platinum') !== false) {
-            $tie = 7;
+            $tie = 8;
         } elseif (strpos($sync_id, 'amex_gold') !== false) {
-            $tie = 6;
+            $tie = 7;
         } elseif (strpos($sync_id, 'bilt_blue') !== false) {
-            $tie = 5;
+            $tie = 6;
         } elseif (strpos($sync_id, 'hilton_honors_aspire') !== false) {
-            $tie = 4;
+            $tie = 5;
         } elseif (strpos($sync_id, 'hilton_honors_amex') !== false) {
+            $tie = 4;
+        } elseif (strpos($sync_id, 'marriott_bonvoy_boundless') !== false || strpos($sync_id, 'marriott_bonvoy_brilliant') !== false) {
             $tie = 3;
         } elseif (strpos($sync_id, 'freedom_unlimited') !== false) {
             $tie = 2;
@@ -2423,10 +2445,34 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'pf_points'       => 100000,
             'eco_slug'        => 'chase',
         ),
-        'card_hilton_honors_amex' => array(
+        'card_bilt_palladium' => array(
             'rank'            => 3,
             'podium_slot'     => 3,
-            'podium_eyebrow'  => 'Best $0-Fee Welcome Offer',
+            'podium_eyebrow'  => 'Best Rent & Mortgage Flagship',
+            'podium_headline' => '50k Pts + 2x Catch-All + Mortgage Pts',
+            'tier_badge'      => '50k Bonus + Rent & Mortgage Pts',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1740,
+            'est_value_label' => '~$1,740+ Yr-1',
+            'valuation_basis' => '50k Bilt pts (~$900) + $300 Bilt Cash + ~30k housing pts/yr (~$540+ on $2.5k/mo rent/mortgage)',
+            'credits_num'     => 600,
+            'credits_label'   => 'Up to $600/yr Bilt Cash & Bilt Travel hotel credits + Priority Pass',
+            'net_fee_num'     => -105,
+            'net_fee_label'   => '-$105/yr net if annual credits used',
+            'min_spend_num'   => 4000,
+            'multipliers'     => 'Up to 1.25x Rent & Mortgage ($0 fees) • Flat 2x All Everyday Spend • Priority Pass Lounges • Bilt Gold Status',
+            'sweet_spot'      => '1:1 Atmos Rewards (Alaska & Hawaiian), JAL, United & Aeroplan • ' . $bilt_hyatt_short,
+            'value_verdict'   => 'Bilt’s top-tier powerhouse for homeowners and renters: combines a 50,000-point + $300 Bilt Cash welcome offer, flat 2x everyday earning (making the 1.0x–1.25x mortgage/rent bracket easy to hit), Priority Pass lounges, and up to $600 in annual credits.',
+            'tradeoff'        => 'Unlocking the full 1.0x–1.25x housing multiplier requires matching 75%–100%+ of your monthly rent or mortgage in everyday card spend.',
+            'categories'      => array( 'best-value', 'rent-mortgage', 'transferable', 'lounges-status' ),
+            'pf_currency'     => 'bilt',
+            'pf_points'       => 80000,
+            'eco_slug'        => 'bilt',
+        ),
+        'card_hilton_honors_amex' => array(
+            'rank'            => 4,
+            'podium_slot'     => 4,
+            'podium_eyebrow'  => 'Best $0-Fee Hotel Offer',
             'podium_headline' => '70k Pts + Free Night for $0/yr',
             'tier_badge'      => 'Best $0-Fee Hotel Offer',
             'tier_tone'       => 'winner',
@@ -2440,16 +2486,64 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'min_spend_num'   => 2000,
             'multipliers'     => '7x Hilton Hotels • 5x U.S. Restaurants, U.S. Supermarkets & U.S. Gas',
             'sweet_spot'      => 'Redeem the Free Night Reward at flagship Waldorf Astoria, Conrad, or LXR resorts ($700–$1,100+/nt)',
-            'value_verdict'   => 'Arguably the highest Year-1 return of any $0-annual-fee travel card on just $2,000 in 6-month spend—the included Free Night Reward alone can cover an aspirational luxury resort night.',
+            'value_verdict'   => 'Arguably the highest Year-1 return of any $0-annual-fee hotel card on just $2,000 in 6-month spend—the included Free Night Reward alone can cover an aspirational luxury resort night.',
             'tradeoff'        => 'Points only redeem within Hilton Honors (~0.5¢/pt baseline), so pair with a transferable bank card for flights.',
-            'categories'      => array( 'best-value', 'no-fee', 'lounges-status' ),
+            'categories'      => array( 'best-value', 'hotel-cards', 'no-fee', 'lounges-status' ),
             'pf_currency'     => 'hilton',
             'pf_points'       => 70000,
             'eco_slug'        => 'hilton',
         ),
+        'card_bilt_obsidian' => array(
+            'rank'            => 5,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Best $95 Rent, Mortgage & 3x Food Card',
+            'podium_headline' => '$100 Annual Credit Offsets $95 Fee',
+            'tier_badge'      => 'Best $95 Rent & Mortgage Sweet Spot',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 740,
+            'est_value_label' => '~$740+/yr (w/ housing)',
+            'valuation_basis' => '$200 welcome Bilt Cash + ~30k annual rent/mortgage pts (~$540+ via Atmos/Hyatt/JAL)',
+            'credits_num'     => 100,
+            'credits_label'   => '$100 annual Bilt Cash credit (offsets $95 fee)',
+            'net_fee_num'     => -5,
+            'net_fee_label'   => '-$5/yr net after $100 annual Bilt Cash',
+            'min_spend_num'   => 0,
+            'multipliers'     => 'Up to 1.25x Rent & Mortgage ($0 fees) • 3x Choice of Dining or Groceries • Up to 6x Bilt Partner Dining • 2x Travel',
+            'sweet_spot'      => '1:1 Atmos Rewards (Alaska & Hawaiian), JAL, United & Aeroplan • ' . $bilt_hyatt_short,
+            'value_verdict'   => 'The mid-tier sweet spot in Bilt’s 3-card lineup: $200 Bilt Cash upfront, a $100 annual Bilt Cash credit that offsets the $95 fee, and 3x on dining or groceries alongside fee-free rent & mortgage points.',
+            'tradeoff'        => 'Grocery 3x option caps at $25,000/yr, and housing multiplier scales from 0.5x to 1.25x with monthly everyday spend.',
+            'categories'      => array( 'best-value', 'rent-mortgage', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'bilt',
+            'pf_points'       => 60000,
+            'eco_slug'        => 'bilt',
+        ),
+        'card_bilt_blue' => array(
+            'rank'            => 6,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Best $0-Fee Rent & Mortgage Card',
+            'podium_headline' => 'Points on Rent & Mortgage for $0/yr',
+            'tier_badge'      => 'Best $0-Fee Rent & Mortgage',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 640,
+            'est_value_label' => '~$640+/yr (w/ housing)',
+            'valuation_basis' => '$100 Bilt Cash + ~30k annual rent/mortgage pts (~$540+ via Atmos/Hyatt/JAL on $2.5k/mo housing)',
+            'credits_num'     => 100,
+            'credits_label'   => '$100 Bilt Cash upon approval ($0 annual fee)',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 0,
+            'multipliers'     => 'Up to 1.25x Rent & Mortgage ($0 fees) • Up to 4x Bilt Partner Restaurants • Up to 3x Bilt Travel & Lyft',
+            'sweet_spot'      => '1:1 Atmos Rewards (Alaska & Hawaiian), JAL, United & Aeroplan • ' . $bilt_hyatt_short,
+            'value_verdict'   => 'Zero annual fee to unlock transferable points on your biggest monthly bill—whether you pay rent OR a home mortgage—with $0 transaction fees and $100 Bilt Cash upon approval.',
+            'tradeoff'        => 'Earns 1x on non-bonus everyday spend (consider Bilt Obsidian for 3x dining/grocery or Palladium for 2x everywhere).',
+            'categories'      => array( 'best-value', 'rent-mortgage', 'no-fee', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'bilt',
+            'pf_points'       => 60000,
+            'eco_slug'        => 'bilt',
+        ),
         'card_hilton_honors_aspire' => array(
-            'rank'            => 4,
-            'podium_slot'     => 4,
+            'rank'            => 7,
+            'podium_slot'     => 0,
             'podium_eyebrow'  => 'Best Positive-Carry Luxury Perks',
             'podium_headline' => '$600 Credits + Annual Free Night',
             'tier_badge'      => 'Credits Beat the $550 Fee',
@@ -2466,37 +2560,109 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'sweet_spot'      => 'Waldorf Astoria & Conrad resorts with Diamond daily breakfast/credits + 5th Night Free on points',
             'value_verdict'   => 'A rare luxury card that pays you to keep it: $600 in annual Hilton resort and flight credits plus an uncapped annual Free Night Reward and top-tier Diamond status beat the $550 fee every year.',
             'tradeoff'        => 'Credits split across semi-annual Hilton resort ($200 x 2) and quarterly flight ($50 x 4) windows.',
-            'categories'      => array( 'best-value', 'lounges-status' ),
+            'categories'      => array( 'best-value', 'hotel-cards', 'lounges-status' ),
             'pf_currency'     => 'hilton',
             'pf_points'       => 150000,
             'eco_slug'        => 'hilton',
         ),
-        'card_bilt_blue' => array(
-            'rank'            => 5,
+        'card_marriott_bonvoy_boundless' => array(
+            'rank'            => 8,
             'podium_slot'     => 0,
-            'podium_eyebrow'  => 'Best $0-Fee Transferable Points',
-            'podium_headline' => 'Points on Rent + Atmos & Hyatt',
-            'tier_badge'      => 'Best $0-Fee Rent & Transfers',
+            'podium_eyebrow'  => 'Best $95 Marriott Keeper Card',
+            'podium_headline' => '3 Free Nights (Up to 50k Pts Each)',
+            'tier_badge'      => 'Best $95 Marriott Value',
             'tier_tone'       => 'winner',
-            'est_value_num'   => 540,
-            'est_value_label' => '~$540+/yr (w/ rent)',
-            'valuation_basis' => '$100 Bilt Cash + ~24,000 annual rent pts (~$440+ via Atmos/Hyatt/JAL on $2k/mo rent)',
-            'credits_num'     => 100,
-            'credits_label'   => '$100 Bilt Cash upon approval ($0 annual fee)',
-            'net_fee_num'     => 0,
-            'net_fee_label'   => '$0/yr forever',
-            'min_spend_num'   => 0,
-            'multipliers'     => 'Points on Rent & Housing • 14+ Airline & Hotel Transfer Partners',
-            'sweet_spot'      => '1:1 Atmos Rewards (Alaska & Hawaiian), JAL, United & Aeroplan • ' . $bilt_hyatt_short,
-            'value_verdict'   => 'An automatic no-brainer for renters: $0 annual fee, $100 Bilt Cash upfront, and exclusive access to Atmos Rewards (Alaska + Hawaiian) alongside JAL and World of Hyatt transfers.',
-            'tradeoff'        => 'No lump-sum 75k–100k signup bonus—value builds steadily every month from housing spend.',
-            'categories'      => array( 'best-value', 'no-fee', 'transferable', 'dining-everyday' ),
-            'pf_currency'     => 'bilt',
+            'est_value_num'   => 1050,
+            'est_value_label' => '~$1,050+ (3 Nights)',
+            'valuation_basis' => '3 Free Night Awards up to 50,000 pts each (~$350+/night at Autograph, Westin & JW Marriott)',
+            'credits_num'     => 225,
+            'credits_label'   => 'Annual 35,000-pt Anniversary Free Night (~$225+ value)',
+            'net_fee_num'     => -130,
+            'net_fee_label'   => '$95 Yr-1 • -$130/yr net Yr-2+ w/ Free Night',
+            'min_spend_num'   => 3000,
+            'multipliers'     => 'Up to 17x Total at Marriott Bonvoy • 3x Grocery, Gas & Dining (first $6k/yr) • 15 Elite Night Credits',
+            'sweet_spot'      => 'Top off each 50k Free Night Award with up to 15,000 Bonvoy pts to book 65,000-pt luxury resorts',
+            'value_verdict'   => 'The highest-value $95 entry into Marriott Bonvoy: 3 Free Nights worth ~$1,050+ on just $3,000 spend in Year 1, followed by an annual 35,000-pt anniversary night that easily outvalues the $95 fee every renewal year.',
+            'tradeoff'        => 'Marriott collects resort fees even on award nights, and Silver status does not include free breakfast.',
+            'categories'      => array( 'best-value', 'hotel-cards', 'lounges-status' ),
+            'pf_currency'     => 'marriott',
+            'pf_points'       => 150000,
+            'eco_slug'        => 'marriott',
+        ),
+        'card_marriott_bonvoy_brilliant' => array(
+            'rank'            => 9,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Instant Marriott Platinum & 85k Night',
+            'podium_headline' => 'Platinum Breakfast + $300 Dining Credit',
+            'tier_badge'      => 'Best Luxury Marriott & Status',
+            'tier_tone'       => 'premium',
+            'est_value_num'   => 1450,
+            'est_value_label' => '~$1,450+ Yr-1',
+            'valuation_basis' => '100k Bonvoy pts (~$800) + $300 dining credits + Platinum breakfast/4pm checkout (~$350+)',
+            'credits_num'     => 950,
+            'credits_label'   => '$300/yr Dining ($25/mo) + Annual 85,000-pt Free Night (~$650+)',
+            'net_fee_num'     => -300,
+            'net_fee_label'   => '$350 after dining credit (beats fee w/ 85k Night)',
+            'min_spend_num'   => 6000,
+            'multipliers'     => 'Up to 21x Total at Marriott • Automatic Platinum Elite • Priority Pass Lounges • 25 Elite Night Credits',
+            'sweet_spot'      => 'Redeem the 85k Free Night (top-off up to 100k pts) at St. Regis, Ritz-Carlton, or EDITION flagships',
+            'value_verdict'   => 'The only card granting automatic Marriott Platinum Elite status (unlocking complimentary daily breakfast, club lounges, and 4pm late checkout) plus $300 in global restaurant credits and a massive 85k annual Free Night.',
+            'tradeoff'        => '$300 dining credit distributes monthly ($25/mo), and the 85k Free Night arrives upon renewal after Year 1.',
+            'categories'      => array( 'best-value', 'hotel-cards', 'lounges-status' ),
+            'pf_currency'     => 'marriott',
+            'pf_points'       => 100000,
+            'eco_slug'        => 'marriott',
+        ),
+        'card_world_of_hyatt' => array(
+            'rank'            => 10,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => '4 Hyatt Free Nights + Annual Keeper',
+            'podium_headline' => '4 Cat 1–4 Free Nights ($0 Award Fees)',
+            'tier_badge'      => 'Best $95 Hyatt Keeper Card',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1000,
+            'est_value_label' => '~$1,000+ (4 Nights)',
+            'valuation_basis' => '4 Category 1–4 Hyatt Free Nights (~$250+/night with $0 resort fees on award stays)',
+            'credits_num'     => 250,
+            'credits_label'   => 'Annual Category 1–4 Anniversary Free Night (~$250+ value)',
+            'net_fee_num'     => -155,
+            'net_fee_label'   => '$95 Yr-1 • -$155/yr net Yr-2+ w/ Free Night',
+            'min_spend_num'   => 5000,
+            'multipliers'     => 'Up to 9x Total at Hyatt • 2x Dining, Flights, Transit & Gym • Automatic Discoverist • 5 Elite Night Credits/yr',
+            'sweet_spot'      => 'Redeem Category 1–4 certificates at peak $300–$400/nt Hyatt Regency, Thompson & Centric hotels',
+            'value_verdict'   => 'An effortless long-term keeper alongside Chase Sapphire: 4 Category 1–4 Hyatt nights in Year 1 plus an automatic Category 1–4 Free Night every anniversary that easily covers the $95 fee.',
+            'tradeoff'        => 'Certificates cap at Category 4 (15k–18k/nt peak) and cannot be topped off with points for Category 5–8 resorts.',
+            'categories'      => array( 'best-value', 'hotel-cards', 'lounges-status' ),
+            'pf_currency'     => 'hyatt',
             'pf_points'       => 60000,
-            'eco_slug'        => 'bilt',
+            'eco_slug'        => 'hyatt',
+        ),
+        'card_capital_one_venture_x' => array(
+            'rank'            => 11,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Positive-Carry 2x Lounge Card',
+            'podium_headline' => '$300 Credit + 10k Miles Beat $395 Fee',
+            'tier_badge'      => 'Best Simple 2x + Lounges',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1350,
+            'est_value_label' => '~$1,350+',
+            'valuation_basis' => '75,000 Capital One miles valued at ~1.8¢/pt via Aeroplan, Flying Blue, Virgin & JAL',
+            'credits_num'     => 400,
+            'credits_label'   => '$300 Capital One Travel credit + 10,000 anniversary miles (~$100+)',
+            'net_fee_num'     => -5,
+            'net_fee_label'   => '-$5/yr net w/ $300 credit + 10k miles',
+            'min_spend_num'   => 4000,
+            'multipliers'     => 'Flat 2x Miles on Everything • 10x Portal Hotels/Cars • 5x Portal Flights • Capital One & Priority Pass Lounges',
+            'sweet_spot'      => '1:1 Air Canada Aeroplan, Flying Blue, British Airways, Virgin Atlantic & JAL Mileage Bank (2:1.5)',
+            'value_verdict'   => 'The easiest premium lounge card to justify on math alone: one $300 portal booking plus 10,000 annual anniversary miles completely neutralize the $395 fee while earning 2x everywhere.',
+            'tradeoff'        => 'No domestic U.S. mainline airline or World of Hyatt/Marriott 1:1 transfer partner—pair with Chase or Bilt for Hyatt.',
+            'categories'      => array( 'best-value', 'transferable', 'lounges-status' ),
+            'pf_currency'     => 'capital_one',
+            'pf_points'       => 75000,
+            'eco_slug'        => 'capital_one',
         ),
         'card_amex_gold' => array(
-            'rank'            => 6,
+            'rank'            => 12,
             'podium_slot'     => 0,
             'podium_eyebrow'  => 'Best Food & Grocery Earner',
             'podium_headline' => '4x Dining & U.S. Supermarkets',
@@ -2520,7 +2686,7 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'eco_slug'        => 'amex',
         ),
         'card_amex_platinum' => array(
-            'rank'            => 7,
+            'rank'            => 13,
             'podium_slot'     => 0,
             'podium_eyebrow'  => 'Biggest Bonus Ceiling & Lounges',
             'podium_headline' => 'Up to 175k Pts + Centurion Lounges',
@@ -2543,8 +2709,104 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'pf_points'       => 175000,
             'eco_slug'        => 'amex',
         ),
+        'card_ihg_one_rewards_premier' => array(
+            'rank'            => 14,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'IHG 4th Night Free + 50k Night',
+            'podium_headline' => '140k Bonus + 4th Award Night Free',
+            'tier_badge'      => 'Best IHG 4th-Night-Free Card',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 840,
+            'est_value_label' => '~$840+',
+            'valuation_basis' => '140,000 IHG pts valued at ~0.6¢/pt when stacked with cardmember 4th-Night-Free awards',
+            'credits_num'     => 250,
+            'credits_label'   => 'Annual 50,000-pt Anniversary Free Night (~$250+ value)',
+            'net_fee_num'     => -100,
+            'net_fee_label'   => '$150 Yr-1 • -$100/yr net Yr-2+ w/ 50k Night',
+            'min_spend_num'   => 3000,
+            'multipliers'     => 'Up to 24x Total at IHG • 4th Night Free on Award Stays • Automatic Platinum Elite • Global Entry/PreCheck',
+            'sweet_spot'      => 'Book 4-night InterContinental, Kimpton & Regent stays on points and pay 0 points for every 4th night',
+            'value_verdict'   => 'Essential for IHG redemptions: getting every 4th award night free automatically boosts your points value by 25%, while the annual 50k Anniversary Free Night easily outweighs the $150 fee.',
+            'tradeoff'        => 'IHG points rarely make sense to transfer from Chase (buy or earn directly on IHG stays/bonuses instead).',
+            'categories'      => array( 'best-value', 'hotel-cards', 'lounges-status' ),
+            'pf_currency'     => 'ihg',
+            'pf_points'       => 140000,
+            'eco_slug'        => 'ihg',
+        ),
+        'card_citi_strata_premier' => array(
+            'rank'            => 15,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'AAdvantage Transfers + Broad 3x',
+            'podium_headline' => '1:1 AAdvantage & 3x Five Categories',
+            'tier_badge'      => 'Best $95 AAdvantage & 3x Card',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 1080,
+            'est_value_label' => '~$1,080+',
+            'valuation_basis' => '60,000 ThankYou® pts valued at ~1.8¢/pt via American Airlines AAdvantage, Flying Blue & Virgin',
+            'credits_num'     => 100,
+            'credits_label'   => '$100 off a $500+ Citi Travel hotel stay annually',
+            'net_fee_num'     => -5,
+            'net_fee_label'   => '-$5/yr net if $100 hotel benefit used',
+            'min_spend_num'   => 4000,
+            'multipliers'     => '3x Flights, Hotels, Restaurants, Supermarkets & Gas/EV • 10x Citi Travel Portal',
+            'sweet_spot'      => '1:1 American Airlines AAdvantage, Virgin Atlantic & Flying Blue • 1:2 Choice Privileges',
+            'value_verdict'   => 'Standout $95 workhorse covering five major everyday 3x categories (including supermarkets and gas) plus rare 1:1 bank-point transfers into American Airlines AAdvantage.',
+            'tradeoff'        => '$100 hotel savings benefit requires a single $500+ portal stay (less flexible than Chase’s $100 hotel credit).',
+            'categories'      => array( 'best-value', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'citi',
+            'pf_points'       => 60000,
+            'eco_slug'        => 'citi',
+        ),
+        'card_marriott_bonvoy_bevy' => array(
+            'rank'            => 16,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => '150k Marriott Bonus + Gold Status',
+            'podium_headline' => 'Big 150k Welcome Bonus + 4x Dining',
+            'tier_badge'      => '150k Marriott Bonus + Gold',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 1200,
+            'est_value_label' => '~$1,200+ Yr-1',
+            'valuation_basis' => '150,000 Marriott Bonvoy® pts valued at ~0.8¢/pt across 5th-Night-Free resort awards',
+            'credits_num'     => 0,
+            'credits_label'   => '50,000-pt Free Night Award unlocked at $15k/yr spend',
+            'net_fee_num'     => 250,
+            'net_fee_label'   => '$250/yr (no automatic statement credit)',
+            'min_spend_num'   => 5000,
+            'multipliers'     => 'Up to 18.5x Total at Marriott • 4x Worldwide Restaurants & U.S. Supermarkets (to $15k/yr) • Automatic Gold Elite',
+            'sweet_spot'      => 'Combine 150k bonus points with Marriott’s 5th-Night-Free benefit on 5-night resort redemptions',
+            'value_verdict'   => 'Strong Year-1 point-accumulation play when targeting a specific 5-night Marriott resort redemption, pairing a 150,000-point bonus with automatic Gold Elite status.',
+            'tradeoff'        => 'Unlike Boundless ($95) and Brilliant ($650), Bevy includes no automatic anniversary Free Night unless you spend $15,000/yr.',
+            'categories'      => array( 'hotel-cards', 'lounges-status', 'dining-everyday' ),
+            'pf_currency'     => 'marriott',
+            'pf_points'       => 150000,
+            'eco_slug'        => 'marriott',
+        ),
+        'card_marriott_bonvoy_bold' => array(
+            'rank'            => 17,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => '$0-Fee Marriott Starter',
+            'podium_headline' => '45k Marriott Bonus on $1,000 Spend',
+            'tier_badge'      => '$0-Fee Marriott Starter',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 360,
+            'est_value_label' => '~$360+',
+            'valuation_basis' => '45,000 Marriott Bonvoy® pts valued at ~0.8¢/pt with $0 annual fee',
+            'credits_num'     => 0,
+            'credits_label'   => '$0 annual fee + $0 foreign transaction fees',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 1000,
+            'multipliers'     => 'Up to 14x Total at Marriott • Automatic Silver Elite • 5 Elite Night Credits/yr • $0 Foreign Fees',
+            'sweet_spot'      => 'Top up your Marriott Bonvoy balance for 5th-Night-Free stays with zero annual holding cost',
+            'value_verdict'   => 'Clean $0-fee entry into Marriott Bonvoy requiring just $1,000 in 3-month spend—great if you want extra Bonvoy points and 5 elite night credits without committing to an annual fee.',
+            'tradeoff'        => 'If you stay at Marriott even once a year, Boundless ($95) delivers nearly 3x the Year-1 value plus an annual 35k Free Night.',
+            'categories'      => array( 'hotel-cards', 'no-fee' ),
+            'pf_currency'     => 'marriott',
+            'pf_points'       => 45000,
+            'eco_slug'        => 'marriott',
+        ),
         'card_chase_freedom_unlimited' => array(
-            'rank'            => 8,
+            'rank'            => 18,
             'podium_slot'     => 0,
             'podium_eyebrow'  => '40% Return on $500 Spend',
             'podium_headline' => '$0-Fee 1.5x Catch-All Companion',
@@ -2568,7 +2830,7 @@ function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
             'eco_slug'        => 'chase',
         ),
         'card_chase_freedom_flex' => array(
-            'rank'            => 9,
+            'rank'            => 19,
             'podium_slot'     => 0,
             'podium_eyebrow'  => '5x Quarterly Multiplier',
             'podium_headline' => '$0-Fee 5% Category Booster',
@@ -3152,7 +3414,7 @@ add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
 
 function funna_build_global_search_index() {
-    $cache_key = 'funna_global_search_index_v6';
+    $cache_key = 'funna_global_search_index_v7';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;

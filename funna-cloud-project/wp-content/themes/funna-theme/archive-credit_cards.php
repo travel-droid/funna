@@ -121,12 +121,21 @@ usort($podium_cards, function ($a, $b) {
     return $a['vprof']['podium_slot'] <=> $b['vprof']['podium_slot'];
 });
 
-$total_count        = count($active_cards);
-$zero_fee_count     = count(array_filter($active_cards, function ($c) { return $c['fee_num'] === 0; }));
-$best_value_count   = count(array_filter($active_cards, function ($c) { return in_array('best-value', $c['vprof']['categories'], true); }));
-$transferable_count = count(array_filter($active_cards, function ($c) { return in_array('transferable', $c['vprof']['categories'], true); }));
-$lounge_count       = count(array_filter($active_cards, function ($c) { return in_array('lounges-status', $c['vprof']['categories'], true); }));
-$dining_count       = count(array_filter($active_cards, function ($c) { return in_array('dining-everyday', $c['vprof']['categories'], true); }));
+$total_count         = count($active_cards);
+$zero_fee_count      = count(array_filter($active_cards, function ($c) { return $c['fee_num'] === 0; }));
+$best_value_count    = count(array_filter($active_cards, function ($c) { return in_array('best-value', $c['vprof']['categories'], true); }));
+$rent_mortgage_count = count(array_filter($active_cards, function ($c) { return in_array('rent-mortgage', $c['vprof']['categories'], true); }));
+$hotel_cards_count   = count(array_filter($active_cards, function ($c) { return in_array('hotel-cards', $c['vprof']['categories'], true); }));
+$transferable_count  = count(array_filter($active_cards, function ($c) { return in_array('transferable', $c['vprof']['categories'], true); }));
+$lounge_count        = count(array_filter($active_cards, function ($c) { return in_array('lounges-status', $c['vprof']['categories'], true); }));
+$dining_count        = count(array_filter($active_cards, function ($c) { return in_array('dining-everyday', $c['vprof']['categories'], true); }));
+
+$bilt_tiers = array();
+foreach (array('card_bilt_blue', 'card_bilt_obsidian', 'card_bilt_palladium') as $bsid) {
+    if (isset($cards_by_sid[$bsid])) {
+        $bilt_tiers[$bsid] = $cards_by_sid[$bsid];
+    }
+}
 
 $hyatt_rules = function_exists('funna_get_hyatt_transfer_rules')
     ? funna_get_hyatt_transfer_rules()
@@ -142,16 +151,20 @@ $cc_faqs = array(
         'a' => 'For most travelers starting out, Chase Sapphire Preferred® ($95/yr) delivers the strongest pound-for-pound value: its $100 Annual Chase Travel℠ Hotel Credit offsets the $95 annual fee when used, while its 75,000-point welcome offer unlocks ~$1,350+ in travel across 1:1 airline partners (United, Aeroplan, Flying Blue) and World of Hyatt.',
     ),
     array(
+        'q' => 'How do Bilt’s 3 card tiers (Blue, Obsidian, and Palladium) earn points on both rent and mortgage payments?',
+        'a' => 'All three Bilt cards—Bilt Blue ($0/yr), Bilt Obsidian ($95/yr with a $100 annual Bilt Cash credit), and Bilt Palladium ($495/yr with 50,000 bonus points, Gold Status, Priority Pass, and flat 2x everyday earning)—let both renters and homeowners earn up to 1.25x transferable points on monthly rent and mortgage payments with $0 transaction fees. Housing payments auto-draft from your linked bank account within 24 hours so they do not tie up your credit line, scaling from 0.5x (at 25% everyday card spend relative to housing) to 0.75x (50%), 1.0x (75%), and 1.25x (100%+).',
+    ),
+    array(
+        'q' => 'Which Marriott Bonvoy credit card offers the best value?',
+        'a' => 'For most travelers, Marriott Bonvoy Boundless® ($95/yr) is the clear value sweet spot: 3 Free Night Awards (up to 50,000 points each) on $3,000 spend in Year 1 plus an automatic 35,000-point Anniversary Free Night every year that outvalues the $95 fee. Frequent luxury travelers who want complimentary daily breakfast, lounge access, and guaranteed 4pm late checkout step up to Marriott Bonvoy Brilliant® ($650/yr), which offsets its fee with $300 in annual dining credits ($25/mo), instant Platinum Elite status, and an 85,000-point Annual Free Night Award.',
+    ),
+    array(
         'q' => 'Why is a 75,000-point bank bonus often worth more than a 150,000-point hotel bonus?',
-        'a' => 'Not all points currencies carry the same purchasing power. Transferable bank currencies—Chase Ultimate Rewards, Amex Membership Rewards, and Bilt Rewards—routinely redeem for 1.8¢ to 2.5¢+ per point via airline and World of Hyatt partners, whereas dynamic hotel currencies like Hilton Honors average ~0.5¢ per point (though Hilton cards compensate with uncapped Free Night Rewards and 5th-Night-Free stays).',
+        'a' => 'Not all points currencies carry the same purchasing power. Transferable bank currencies—Chase Ultimate Rewards, Amex Membership Rewards, Bilt Rewards, Capital One Miles, and Citi ThankYou—routinely redeem for 1.8¢ to 2.5¢+ per point via airline and World of Hyatt partners, whereas dynamic hotel currencies like Marriott Bonvoy (~0.8¢/pt), IHG One Rewards (~0.6¢/pt), and Hilton Honors (~0.5¢/pt) require more points per night (compensating instead with annual Free Night certificates and 4th- or 5th-Night-Free award perks).',
     ),
     array(
-        'q' => 'When is a high-annual-fee luxury card ($550–$895/yr) actually better value than a $95 card?',
-        'a' => 'A premium card wins when built-in credits and perks naturally replace cash you already spend. For example, Hilton Honors American Express Aspire ($550/yr) includes $400 in Hilton Resort credits, $200 in flight credits, Diamond status, and an annual Free Night Reward, while Chase Sapphire Reserve® ($795/yr) pairs an automatic $300 travel credit and Sapphire Lounge access with full 1:1 World of Hyatt transfers. ' . $hyatt_faq_note,
-    ),
-    array(
-        'q' => 'What are the best $0-annual-fee cards for travel rewards?',
-        'a' => 'Three standout $0-fee plays serve different roles: Hilton Honors American Express Card offers 70,000 bonus points plus a Free Night Reward on $2,000 spend; Bilt Blue Card turns monthly rent into transferable airline and hotel points (including Atmos Rewards and World of Hyatt); and Chase Freedom Unlimited® / Freedom Flex® deliver a $200 bonus on $500 spend (40% return) that converts into 20,000 transferable Ultimate Rewards points when paired with a Chase Sapphire card.',
+        'q' => 'When is a high-annual-fee luxury card ($395–$895/yr) actually better value than a $95 card?',
+        'a' => 'A premium card wins when built-in credits naturally replace cash you already spend: Capital One Venture X ($395/yr) offsets its fee via a $300 travel credit + 10,000 anniversary miles; Bilt Palladium ($495/yr) pairs mortgage/rent rewards and 2x catch-all spend with up to $600 in annual credits and Priority Pass; Hilton Honors Aspire ($550/yr) provides $600 in resort + flight credits plus an uncapped Free Night; and Chase Sapphire Reserve® ($795/yr) pairs a $300 travel credit and Sapphire Lounges with full 1:1 World of Hyatt transfers. ' . $hyatt_faq_note,
     ),
 );
 
@@ -204,15 +217,21 @@ $faq_schema = array(
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                         Explore All <?php echo esc_html($total_count); ?> Verified Offers
                     </a>
+                    <a href="#bilt-housing-spotlight"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/15 border border-funna-teal/50 text-white hover:bg-funna-teal hover:text-funna-navy transition-colors">
+                        <i data-lucide="home" class="w-3.5 h-3.5 text-funna-teal"></i>
+                        Rent &amp; Mortgage Points (Bilt 3 Tiers)
+                    </a>
+                    <a href="#card-offers-explorer"
+                       data-cc-jump-goal="hotel-cards"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors">
+                        <i data-lucide="bed-double" class="w-3.5 h-3.5 text-funna-teal"></i>
+                        Marriott, Hyatt, Hilton &amp; IHG Cards
+                    </a>
                     <a href="#value-comparison-table"
                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors">
                         <i data-lucide="table-2" class="w-3.5 h-3.5 text-funna-teal"></i>
                         Side-by-Side Value Matrix
-                    </a>
-                    <a href="#smart-card-pairings"
-                       class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors">
-                        <i data-lucide="layers" class="w-3.5 h-3.5 text-funna-teal"></i>
-                        2- &amp; 3-Card Combos
                     </a>
                     <a href="<?php echo esc_url(home_url('/transfer-partners/')); ?>"
                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-funna-teal/20 border border-funna-teal/40 text-funna-teal hover:bg-funna-teal hover:text-funna-navy transition-colors">
@@ -318,6 +337,162 @@ $faq_schema = array(
         </section>
         <?php endif; ?>
 
+        <?php if (count($bilt_tiers) === 3) :
+            $bilt_hyatt_pill = !empty($hyatt_rules['is_post_2027'])
+                ? 'World of Hyatt (4:3)'
+                : 'World of Hyatt (1:1 through Dec 31, 2026; 4:3 Jan 1, 2027)';
+            $bilt_level_meta = array(
+                'card_bilt_blue' => array(
+                    'level'    => 'Level 1 • $0 Starter Tier',
+                    'headline' => 'Zero-Fee Entry to Rent & Mortgage Points',
+                    'everyday' => '1x everyday • Up to 4x Bilt partner dining • Up to 3x Bilt Travel & Lyft',
+                    'best_fit' => 'Best if you want $0 annual fee forever while turning monthly rent or mortgage into transferable points.',
+                    'accent'   => 'border-funna-navy/12 bg-funna-cream/55',
+                    'pill_cls' => 'bg-funna-navy text-white',
+                ),
+                'card_bilt_obsidian' => array(
+                    'level'    => 'Level 2 • $95 Sweet-Spot Tier',
+                    'headline' => '$100 Annual Credit Offsets the $95 Fee (-$5 Net)',
+                    'everyday' => '3x choice of Dining OR Groceries (to $25k/yr) • Up to 6x Bilt dining • 2x travel',
+                    'best_fit' => 'Best for food & grocery spenders hitting the 75%–100% housing multiplier with -$5 net annual cost.',
+                    'accent'   => 'border-funna-teal/45 bg-funna-teal/[0.06] ring-1 ring-funna-teal/20',
+                    'pill_cls' => 'bg-funna-teal text-funna-navy',
+                ),
+                'card_bilt_palladium' => array(
+                    'level'    => 'Level 3 • $495 Luxury & 2x Flagship',
+                    'headline' => '50k Bonus + Gold Status + Flat 2x Everywhere',
+                    'everyday' => 'Flat 2x on ALL everyday spend • Priority Pass lounges • Up to $600/yr credits',
+                    'best_fit' => 'Best for homeowners & higher spenders who want a 50k signup bonus, lounges, and effortless 2x catch-all spend to unlock 1.0x–1.25x mortgage points.',
+                    'accent'   => 'border-funna-red/35 bg-white ring-1 ring-funna-red/15',
+                    'pill_cls' => 'bg-funna-red text-white',
+                ),
+            );
+        ?>
+        <!-- Section 1B: Unique Advantage — Bilt 3-Tier Rent & Mortgage Rewards Spotlight -->
+        <section id="bilt-housing-spotlight" class="scroll-mt-24 bg-white rounded-2xl border border-funna-navy/12 shadow-sm overflow-hidden" aria-labelledby="bilt-spotlight-heading">
+            <div class="bg-funna-navy text-white p-5 md:p-7">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="max-w-3xl">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-funna-teal/20 border border-funna-teal/40 text-funna-teal text-[10px] font-black uppercase tracking-wider mb-2">
+                            <i data-lucide="home" class="w-3 h-3"></i>
+                            Unique Industry Advantage &bull; Renters &amp; Homeowners
+                        </span>
+                        <h2 id="bilt-spotlight-heading" class="text-2xl md:text-3xl font-black font-heading leading-tight text-white">
+                            Earn Transferable Points on Rent &amp; Mortgage Payments: Bilt&rsquo;s 3 Card Levels
+                        </h2>
+                        <p class="text-xs sm:text-sm text-white/85 leading-relaxed mt-1.5">
+                            No other major travel rewards program lets you earn transferable airline and hotel points on <strong>both monthly rent and home mortgage payments with $0 transaction fees</strong>. Housing payments auto-draft from your linked bank account within 24 hours—so they <strong>never tie up your credit limit</strong>—and transfer to <strong>Atmos Rewards (Alaska &amp; Hawaiian 1:1)</strong>, <strong><?php echo esc_html($bilt_hyatt_pill); ?></strong>, <strong>JAL</strong>, <strong>United</strong>, <strong>Aeroplan</strong>, and <strong>Flying Blue</strong>.
+                        </p>
+                    </div>
+
+                    <div class="bg-white/10 border border-white/15 rounded-2xl p-4 shrink-0 lg:w-72">
+                        <span class="block text-[10px] font-black uppercase tracking-wider text-funna-teal mb-1">Example Housing Math</span>
+                        <p class="text-lg font-black text-white leading-snug">$2,500/mo Rent or Mortgage</p>
+                        <p class="text-xs text-white/85 mt-1 leading-snug">
+                            = <strong class="text-funna-teal">30,000–37,500 Bilt Points / yr</strong> at 1.0x–1.25x (<strong class="text-white">~$540–$675+/yr</strong> in partner travel for $0 processing fees).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 4-Bracket Housing Multiplier Bar -->
+                <div class="mt-5 pt-4 border-t border-white/15">
+                    <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">
+                        How Your Monthly Everyday Card Spend Unlocks Rent &amp; Mortgage Multipliers (Identical Across All 3 Tiers)
+                    </span>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+                        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+                            <span class="block text-[10px] font-bold text-white/70">25% of Housing in Spend</span>
+                            <span class="font-black text-funna-teal text-sm">0.5x Points</span>
+                            <span class="text-[10px] text-white/65 block">on rent &amp; mortgage</span>
+                        </div>
+                        <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">
+                            <span class="block text-[10px] font-bold text-white/70">50% of Housing in Spend</span>
+                            <span class="font-black text-funna-teal text-sm">0.75x Points</span>
+                            <span class="text-[10px] text-white/65 block">on rent &amp; mortgage</span>
+                        </div>
+                        <div class="rounded-xl bg-white/10 border border-funna-teal/35 px-3 py-2">
+                            <span class="block text-[10px] font-bold text-white/80">75% of Housing in Spend</span>
+                            <span class="font-black text-funna-teal text-sm">1.0x Points</span>
+                            <span class="text-[10px] text-white/75 block">full 1pt/$1 on housing</span>
+                        </div>
+                        <div class="rounded-xl bg-funna-teal/20 border border-funna-teal/50 px-3 py-2">
+                            <span class="block text-[10px] font-black text-funna-teal">100%+ of Housing in Spend</span>
+                            <span class="font-black text-white text-sm">1.25x Max Points</span>
+                            <span class="text-[10px] text-white/85 block">25% bonus on housing</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Bilt Card Levels Comparison -->
+            <div class="p-5 md:p-7 grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <?php foreach ($bilt_level_meta as $bsid => $bmeta) :
+                    $bc = $bilt_tiers[$bsid];
+                    $bv = $bc['vprof'];
+                ?>
+                    <div class="rounded-2xl border p-5 flex flex-col justify-between gap-4 <?php echo esc_attr($bmeta['accent']); ?>">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider <?php echo esc_attr($bmeta['pill_cls']); ?>">
+                                    <?php echo esc_html($bmeta['level']); ?>
+                                </span>
+                                <span class="text-sm font-black text-funna-navy"><?php echo esc_html($bc['fee_label']); ?></span>
+                            </div>
+
+                            <div>
+                                <h3 class="text-xl font-black text-funna-navy font-heading leading-snug">
+                                    <a href="#<?php echo esc_attr($bc['anchor_id']); ?>" class="hover:text-funna-red transition-colors">
+                                        <?php echo esc_html($bc['card_name']); ?>
+                                    </a>
+                                </h3>
+                                <p class="text-xs font-extrabold text-funna-teal mt-0.5"><?php echo esc_html($bmeta['headline']); ?></p>
+                            </div>
+
+                            <div class="rounded-xl bg-white border border-funna-navy/10 p-3 space-y-1.5 text-xs">
+                                <div>
+                                    <span class="text-[9px] font-black uppercase tracking-wider text-gray-400 block">Welcome Offer</span>
+                                    <span class="font-black text-funna-navy block leading-snug"><?php echo esc_html($bc['bonus']); ?></span>
+                                    <span class="text-[10px] text-gray-500 block"><?php echo esc_html($bc['spend']); ?></span>
+                                </div>
+                                <div class="pt-1.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-bold text-gray-400">Net Fee Math</span>
+                                    <span class="text-[11px] font-extrabold text-funna-teal"><?php echo esc_html($bv['net_fee_label']); ?></span>
+                                </div>
+                            </div>
+
+                            <p class="text-xs text-funna-navy font-bold leading-snug">
+                                <?php echo esc_html($bmeta['everyday']); ?>
+                            </p>
+                            <p class="text-xs text-gray-600 leading-relaxed">
+                                <?php echo esc_html($bmeta['best_fit']); ?>
+                            </p>
+                        </div>
+
+                        <div data-nosnippet class="pt-3 border-t border-funna-navy/10 space-y-1.5">
+                            <div class="flex items-center gap-2">
+                                <a href="<?php echo esc_url($bc['referral_url']); ?>"
+                                   target="_blank"
+                                   rel="nofollow sponsored noopener"
+                                   data-ga-event="credit_card_cta_click"
+                                   data-card-name="<?php echo esc_attr($bc['card_name']); ?>"
+                                   data-page-type="credit_cards_bilt_tiers"
+                                   class="flex-1 inline-flex items-center justify-center gap-1 py-2.5 px-3 rounded-full bg-funna-red text-white text-[10px] font-black uppercase tracking-wider hover:bg-funna-navy transition-colors">
+                                    Compare &amp; Apply on Bilt
+                                    <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+                                </a>
+                                <a href="#<?php echo esc_attr($bc['anchor_id']); ?>"
+                                   class="py-2.5 px-3 rounded-full bg-white border border-funna-navy/15 text-funna-navy text-[10px] font-black uppercase tracking-wider hover:border-funna-teal hover:text-funna-teal transition-colors shrink-0">
+                                    Details &darr;
+                                </a>
+                            </div>
+                            <p class="text-[9px] text-gray-400 text-center">Rates &amp; Fees &bull; Terms Apply</p>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+        <?php endif; ?>
+
         <!-- Section 2: Interactive Offer Finder & Value Sorter -->
         <section id="card-offers-explorer" class="scroll-mt-24 space-y-6" aria-labelledby="explorer-heading">
             <div class="bg-white rounded-2xl border border-funna-navy/10 shadow-sm p-5 md:p-6 space-y-4">
@@ -349,12 +524,14 @@ $faq_schema = array(
                     <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="group" aria-label="Filter credit cards by goal">
                         <?php
                         $goal_tabs = array(
-                            array('id' => 'all',             'label' => 'All Verified Offers',       'count' => $total_count),
-                            array('id' => 'best-value',      'label' => 'Best Value-to-Fee Ratio',   'count' => $best_value_count),
-                            array('id' => 'no-fee',          'label' => '$0 Annual Fee',             'count' => $zero_fee_count),
-                            array('id' => 'transferable',    'label' => 'Transferable Bank Points',  'count' => $transferable_count),
-                            array('id' => 'lounges-status',  'label' => 'Lounges & Hotel Status',    'count' => $lounge_count),
-                            array('id' => 'dining-everyday', 'label' => 'Dining & Everyday Spend',   'count' => $dining_count),
+                            array('id' => 'all',             'label' => 'All Verified Offers',        'count' => $total_count),
+                            array('id' => 'best-value',      'label' => 'Best Value-to-Fee Ratio',    'count' => $best_value_count),
+                            array('id' => 'rent-mortgage',   'label' => 'Rent & Mortgage Points',     'count' => $rent_mortgage_count),
+                            array('id' => 'hotel-cards',     'label' => 'Marriott & Hotel Cards',     'count' => $hotel_cards_count),
+                            array('id' => 'no-fee',          'label' => '$0 Annual Fee',              'count' => $zero_fee_count),
+                            array('id' => 'transferable',    'label' => 'Transferable Bank Points',   'count' => $transferable_count),
+                            array('id' => 'lounges-status',  'label' => 'Lounges & Elite Status',     'count' => $lounge_count),
+                            array('id' => 'dining-everyday', 'label' => 'Dining & Everyday Spend',    'count' => $dining_count),
                         );
                         foreach ($goal_tabs as $gt) :
                             $is_act = ($gt['id'] === 'all');
@@ -376,11 +553,16 @@ $faq_schema = array(
                         <label for="cc-eco-select" class="sr-only">Points Ecosystem</label>
                         <select id="cc-eco-select"
                                 class="px-3 py-1.5 text-xs font-extrabold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer">
-                            <option value="all">All Points Ecosystems</option>
-                            <option value="chase">Chase Ultimate Rewards</option>
-                            <option value="amex">Amex Membership Rewards</option>
-                            <option value="bilt">Bilt Rewards</option>
-                            <option value="hilton">Hilton Honors</option>
+                            <option value="all">All Points &amp; Hotel Ecosystems</option>
+                            <option value="chase">Chase Ultimate Rewards (4)</option>
+                            <option value="bilt">Bilt Rewards • Rent &amp; Mortgage (3)</option>
+                            <option value="amex">Amex Membership Rewards (2)</option>
+                            <option value="marriott">Marriott Bonvoy (4)</option>
+                            <option value="hilton">Hilton Honors (2)</option>
+                            <option value="hyatt">World of Hyatt (1)</option>
+                            <option value="ihg">IHG One Rewards (1)</option>
+                            <option value="capital_one">Capital One Miles (1)</option>
+                            <option value="citi">Citi ThankYou (1)</option>
                         </select>
 
                         <label for="cc-fee-select" class="sr-only">Annual Fee Tier</label>
@@ -388,8 +570,8 @@ $faq_schema = array(
                                 class="px-3 py-1.5 text-xs font-extrabold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy hover:border-funna-teal focus:outline-none focus:border-funna-teal cursor-pointer">
                             <option value="all">Any Annual Fee</option>
                             <option value="zero">$0 Annual Fee Only</option>
-                            <option value="under-100">$95 or Less / yr</option>
-                            <option value="premium">Premium Perks ($325+)</option>
+                            <option value="under-100">$150 or Less / yr</option>
+                            <option value="premium">Premium Perks ($250+)</option>
                         </select>
 
                         <div class="relative inline-flex items-center">
@@ -398,8 +580,8 @@ $faq_schema = array(
                             <input id="cc-query-input"
                                    type="search"
                                    autocomplete="off"
-                                   placeholder="Search Hyatt, lounge, Free Night..."
-                                   class="pl-8 pr-3 py-1.5 text-xs font-bold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy placeholder:text-funna-navy/45 hover:border-funna-teal focus:outline-none focus:border-funna-teal focus:bg-white w-52 sm:w-60 transition-colors">
+                                   placeholder="Search Marriott, mortgage, Hyatt, lounge..."
+                                   class="pl-8 pr-3 py-1.5 text-xs font-bold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy placeholder:text-funna-navy/45 hover:border-funna-teal focus:outline-none focus:border-funna-teal focus:bg-white w-52 sm:w-64 transition-colors">
                         </div>
                     </div>
 
@@ -738,24 +920,24 @@ $faq_schema = array(
                     </div>
                 </div>
 
-                <!-- Combo 2: The $0-Fee Rent & Resort Duo -->
+                <!-- Combo 2: Rent/Mortgage + Annual Hotel Free-Night Keeper Duo -->
                 <div class="bg-white rounded-2xl border border-funna-navy/10 p-5 md:p-6 shadow-sm flex flex-col justify-between gap-4">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <span class="px-3 py-1 rounded-full bg-funna-teal text-funna-navy text-[10px] font-black uppercase tracking-wider">
-                                $0 Annual Fees Forever
+                                Renters &amp; Homeowners
                             </span>
-                            <span class="text-xs font-black text-funna-teal">$0 Combined Fee</span>
+                            <span class="text-xs font-black text-funna-teal">Housing Pts + Annual Free Nights</span>
                         </div>
                         <h3 class="text-xl font-black text-funna-navy font-heading leading-snug">
-                            The $0-Fee Rent &amp; Resort Duo
+                            Bilt Rent/Mortgage + Hotel Free-Night Stack
                         </h3>
                         <p class="text-xs md:text-sm text-gray-600 leading-relaxed">
-                            Pair <strong>Bilt Blue Card</strong> ($0/yr) to earn transferable airline &amp; hotel points on monthly rent (unlocking Atmos Rewards, JAL, and World of Hyatt) with the $0-fee <strong>Hilton Honors American Express Card</strong> for an immediate <strong>70,000 Hilton points + Free Night Reward</strong> and 5th-Night-Free resort stays.
+                            Use <strong>Bilt Blue ($0)</strong>, <strong>Obsidian ($95)</strong>, or <strong>Palladium ($495)</strong> to earn fee-free points on monthly rent or mortgage payments (unlocking Atmos, Hyatt &amp; JAL), then stack an annual Free-Night keeper like <strong>Marriott Bonvoy Boundless®</strong> ($95), <strong>World of Hyatt</strong> ($95), or <strong>Hilton Honors Amex</strong> ($0) for guaranteed resort nights every year.
                         </p>
                     </div>
                     <div class="pt-3 border-t border-gray-100 flex flex-wrap gap-1.5">
-                        <?php foreach (array('card_bilt_blue' => 'Bilt Blue ($0)', 'card_hilton_honors_amex' => 'Hilton Amex ($0)') as $psid => $plbl) :
+                        <?php foreach (array('card_bilt_obsidian' => 'Bilt Obsidian', 'card_marriott_bonvoy_boundless' => 'Marriott Boundless', 'card_world_of_hyatt' => 'World of Hyatt', 'card_hilton_honors_amex' => 'Hilton ($0)') as $psid => $plbl) :
                             if (isset($cards_by_sid[$psid])) : ?>
                                 <a href="#<?php echo esc_attr($psid); ?>"
                                    class="px-2.5 py-1 rounded-full bg-funna-cream border border-funna-navy/15 text-[10px] font-black text-funna-navy hover:border-funna-red hover:text-funna-red transition-colors">
@@ -819,16 +1001,24 @@ $faq_schema = array(
                             <span class="font-black text-funna-teal">~1.8&cent; / pt</span>
                         </li>
                         <li class="flex items-center justify-between py-1.5 border-b border-white/10">
-                            <span class="font-bold">Bilt Rewards Points</span>
+                            <span class="font-bold">Bilt / Capital One / Citi Transferable Points</span>
                             <span class="font-black text-funna-teal">~1.8&cent; / pt</span>
+                        </li>
+                        <li class="flex items-center justify-between py-1.5 border-b border-white/10">
+                            <span class="font-bold">Marriott Bonvoy® Points</span>
+                            <span class="font-black text-funna-teal">~0.8&cent; / pt</span>
+                        </li>
+                        <li class="flex items-center justify-between py-1.5 border-b border-white/10">
+                            <span class="font-bold">IHG One Rewards (w/ 4th Night Free)</span>
+                            <span class="font-black text-funna-teal">~0.6&cent; / pt</span>
                         </li>
                         <li class="flex items-center justify-between py-1.5 border-b border-white/10">
                             <span class="font-bold">Hilton Honors Points</span>
                             <span class="font-black text-funna-teal">~0.5&cent; / pt</span>
                         </li>
                         <li class="flex items-center justify-between py-1.5">
-                            <span class="font-bold">Hilton Uncapped Standard Free Night</span>
-                            <span class="font-black text-funna-teal">~$700–$850+</span>
+                            <span class="font-bold">Uncapped / 85k Luxury Free Night Awards</span>
+                            <span class="font-black text-funna-teal">~$650–$850+</span>
                         </li>
                     </ul>
                 </div>
@@ -889,8 +1079,8 @@ $faq_schema = array(
     var emptyEl = document.getElementById('cc-empty-state');
     var emptyResetBtn = document.getElementById('cc-empty-reset');
 
-    var VALID_GOALS = ['all', 'best-value', 'no-fee', 'transferable', 'lounges-status', 'dining-everyday'];
-    var VALID_ECOS = ['all', 'chase', 'amex', 'bilt', 'hilton'];
+    var VALID_GOALS = ['all', 'best-value', 'rent-mortgage', 'hotel-cards', 'no-fee', 'transferable', 'lounges-status', 'dining-everyday'];
+    var VALID_ECOS = ['all', 'chase', 'amex', 'bilt', 'marriott', 'hilton', 'hyatt', 'ihg', 'capital_one', 'citi'];
     var VALID_FEES = ['all', 'zero', 'under-100', 'premium'];
     var VALID_SORTS = ['rank', 'value-desc', 'net-asc', 'fee-asc', 'spend-asc'];
 
@@ -980,8 +1170,8 @@ $faq_schema = array(
             var ecoOk = (state.eco === 'all') || (eco === state.eco);
             var feeOk = true;
             if (state.fee === 'zero') feeOk = (feeNum === 0);
-            else if (state.fee === 'under-100') feeOk = (feeNum <= 100);
-            else if (state.fee === 'premium') feeOk = (feeNum >= 300);
+            else if (state.fee === 'under-100') feeOk = (feeNum <= 150);
+            else if (state.fee === 'premium') feeOk = (feeNum >= 250);
 
             var qOk = true;
             for (var i = 0; i < qTokens.length; i++) {
@@ -1024,6 +1214,21 @@ $faq_schema = array(
         btn.addEventListener('click', function () {
             state.goal = btn.getAttribute('data-cc-goal') || 'all';
             apply(true);
+        });
+    });
+    Array.prototype.slice.call(document.querySelectorAll('[data-cc-jump-goal]')).forEach(function (el) {
+        el.addEventListener('click', function () {
+            var g = el.getAttribute('data-cc-jump-goal') || 'all';
+            if (VALID_GOALS.indexOf(g) !== -1) {
+                state.goal = g;
+                state.eco = 'all';
+                state.fee = 'all';
+                state.q = '';
+                if (ecoSelect) ecoSelect.value = 'all';
+                if (feeSelect) feeSelect.value = 'all';
+                if (queryInput) queryInput.value = '';
+                apply(true);
+            }
         });
     });
     if (ecoSelect) ecoSelect.addEventListener('change', function () { state.eco = ecoSelect.value || 'all'; apply(true); });
