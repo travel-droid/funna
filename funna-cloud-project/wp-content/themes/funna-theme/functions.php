@@ -120,7 +120,7 @@ function funna_scripts() {
 			'funna-global-search',
 			get_template_directory_uri() . '/assets/js/global-search.js',
 			array(),
-			'1.2.2',
+			'1.3.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -2320,9 +2320,9 @@ function funna_primary_nav_links() {
     return array(
         array('label' => 'Destinations',  'path' => '/destinations/'),
         array('label' => 'Stays',         'path' => '/accommodations/'),
-        array('label' => 'Points Finder', 'path' => '/points-finder/'),
         array('label' => 'Dining',        'path' => '/dining/'),
         array('label' => 'Activities',    'path' => '/activities/'),
+        array('label' => 'Credit Cards',  'path' => '/credit-cards/'),
         array('label' => 'About',         'path' => '/about/'),
     );
 }
@@ -2334,6 +2334,293 @@ function funna_primary_menu_fallback($args = array()) {
         echo '<li><a href="' . esc_url(home_url($link['path'])) . '" class="hover:text-funna-teal transition-colors">' . esc_html($link['label']) . '</a></li>';
     }
     echo '</ul>';
+}
+
+function funna_inject_credit_cards_nav_item( $items, $args ) {
+    if ( empty( $args->theme_location ) || $args->theme_location !== 'menu-1' ) {
+        return $items;
+    }
+    if ( stripos( $items, '/credit-cards' ) !== false ) {
+        return $items;
+    }
+    $cc_url  = esc_url( home_url( '/credit-cards/' ) );
+    $cc_item = '<li class="menu-item menu-item-credit-cards"><a href="' . $cc_url . '">Credit Cards</a></li>';
+    // Insert right after Activities if present; otherwise append
+    if ( preg_match( '#(<li[^>]*>\s*<a[^>]+/activities/?["\'][^>]*>.*?</a>\s*</li>)#is', $items ) ) {
+        return preg_replace(
+            '#(<li[^>]*>\s*<a[^>]+/activities/?["\'][^>]*>.*?</a>\s*</li>)#is',
+            '$1' . $cc_item,
+            $items,
+            1
+        );
+    }
+    return $items . $cc_item;
+}
+add_filter( 'wp_nav_menu_items', 'funna_inject_credit_cards_nav_item', 10, 2 );
+
+/**
+ * Verified Editorial Value & Net-Fee Profiles for Active Credit Cards (/credit-cards/).
+ * All official offer terms (bonus, spend, annual_fee, highlight_perk, referral_url) remain
+ * hydrated strictly from live synced WordPress/BigQuery post meta.
+ */
+function funna_get_credit_card_value_profile( $sync_id, $annual_fee_num = 0 ) {
+    $sid   = strtolower( trim( (string) $sync_id ) );
+    $fee_n = is_numeric( $annual_fee_num ) ? (int) $annual_fee_num : 0;
+    $hyatt = function_exists( 'funna_get_hyatt_transfer_rules' )
+        ? funna_get_hyatt_transfer_rules()
+        : array( 'is_post_2027' => false, 'bilt_ratio' => '1:1 through Dec 31, 2026 (4:3 Jan 1, 2027)' );
+
+    $bilt_hyatt_short = ! empty( $hyatt['is_post_2027'] )
+        ? 'World of Hyatt (4:3)'
+        : 'World of Hyatt (1:1 through Dec 31, 2026; 4:3 starting Jan 1, 2027)';
+
+    $profiles = array(
+        'card_chase_sapphire_preferred' => array(
+            'rank'            => 1,
+            'podium_slot'     => 1,
+            'podium_eyebrow'  => '#1 Best Overall Starter Value',
+            'podium_headline' => '$100 Hotel Credit Beats the $95 Fee',
+            'tier_badge'      => '#1 Best Overall Value',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1350,
+            'est_value_label' => '~$1,350+',
+            'valuation_basis' => '75,000 pts valued at ~1.8¢/pt via 1:1 airline & 4:3 Hyatt partners',
+            'credits_num'     => 100,
+            'credits_label'   => '$100 Annual Chase Travel℠ Hotel Credit',
+            'net_fee_num'     => -5,
+            'net_fee_label'   => '-$5/yr net after $100 hotel credit',
+            'min_spend_num'   => 5000,
+            'multipliers'     => '5x Chase Travel • 3x Dining, Online Grocery & Streaming • 2x Travel',
+            'sweet_spot'      => '1:1 United, Air Canada Aeroplan & Flying Blue • 4:3 World of Hyatt ($0 award resort fees)',
+            'value_verdict'   => 'Our #1 pound-for-pound starter card: one $100 Chase Travel hotel booking more than covers the $95 annual fee while unlocking ~75,000 transferable Ultimate Rewards points.',
+            'tradeoff'        => 'No airport lounge access, and Hyatt transfers are 4:3 (step up to Sapphire Reserve if you want lounges and full 1:1 Hyatt transfers).',
+            'categories'      => array( 'best-value', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'chase',
+            'pf_points'       => 75000,
+            'eco_slug'        => 'chase',
+        ),
+        'card_chase_sapphire_reserve' => array(
+            'rank'            => 2,
+            'podium_slot'     => 2,
+            'podium_eyebrow'  => 'Best 1:1 Hyatt & Lounge Flagship',
+            'podium_headline' => '~$2,000+ Bonus Value via 1:1 Hyatt',
+            'tier_badge'      => 'Best 1:1 Hyatt & Lounges',
+            'tier_tone'       => 'premium',
+            'est_value_num'   => 2000,
+            'est_value_label' => '~$2,000+',
+            'valuation_basis' => '100,000 pts valued at ~2.0¢/pt via full 1:1 World of Hyatt & airline transfers',
+            'credits_num'     => 300,
+            'credits_label'   => '$300 Automatic Flexible Travel Credit',
+            'net_fee_num'     => 495,
+            'net_fee_label'   => '$495/yr net after $300 travel credit',
+            'min_spend_num'   => 6000,
+            'multipliers'     => 'Full 1:1 World of Hyatt Transfers • Sapphire Lounges & Priority Pass • Primary Car Rental Coverage',
+            'sweet_spot'      => '1:1 World of Hyatt luxury resorts (2.2¢–3.5¢+/pt + $0 resort fees) & Aeroplan business class',
+            'value_verdict'   => 'The premier card for Hyatt loyalists and frequent flyers—preserving full 1:1 transfers to World of Hyatt alongside an effortless $300 travel credit and Sapphire Lounge access.',
+            'tradeoff'        => '$495 net cost after the $300 travel credit; best if you redeem with World of Hyatt or use airport lounges several times a year.',
+            'categories'      => array( 'best-value', 'transferable', 'lounges-status' ),
+            'pf_currency'     => 'chase',
+            'pf_points'       => 100000,
+            'eco_slug'        => 'chase',
+        ),
+        'card_hilton_honors_amex' => array(
+            'rank'            => 3,
+            'podium_slot'     => 3,
+            'podium_eyebrow'  => 'Best $0-Fee Welcome Offer',
+            'podium_headline' => '70k Pts + Free Night for $0/yr',
+            'tier_badge'      => 'Best $0-Fee Hotel Offer',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1050,
+            'est_value_label' => '~$1,050+',
+            'valuation_basis' => '70k Hilton pts (~$350) + Standard Free Night Reward (~$700+ at Conrad/Waldorf)',
+            'credits_num'     => 0,
+            'credits_label'   => '$0 annual fee + 5th Night Free on award stays',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 2000,
+            'multipliers'     => '7x Hilton Hotels • 5x U.S. Restaurants, U.S. Supermarkets & U.S. Gas',
+            'sweet_spot'      => 'Redeem the Free Night Reward at flagship Waldorf Astoria, Conrad, or LXR resorts ($700–$1,100+/nt)',
+            'value_verdict'   => 'Arguably the highest Year-1 return of any $0-annual-fee travel card on just $2,000 in 6-month spend—the included Free Night Reward alone can cover an aspirational luxury resort night.',
+            'tradeoff'        => 'Points only redeem within Hilton Honors (~0.5¢/pt baseline), so pair with a transferable bank card for flights.',
+            'categories'      => array( 'best-value', 'no-fee', 'lounges-status' ),
+            'pf_currency'     => 'hilton',
+            'pf_points'       => 70000,
+            'eco_slug'        => 'hilton',
+        ),
+        'card_hilton_honors_aspire' => array(
+            'rank'            => 4,
+            'podium_slot'     => 4,
+            'podium_eyebrow'  => 'Best Positive-Carry Luxury Perks',
+            'podium_headline' => '$600 Credits + Annual Free Night',
+            'tier_badge'      => 'Credits Beat the $550 Fee',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 1600,
+            'est_value_label' => '~$1,600+ Yr-1',
+            'valuation_basis' => '150k Hilton pts (~$750) + Annual Free Night Reward (~$850+ at Waldorf/Conrad)',
+            'credits_num'     => 600,
+            'credits_label'   => '$400 Hilton Resort + $200 Flight Credits ($600 total)',
+            'net_fee_num'     => -50,
+            'net_fee_label'   => '-$50/yr if credits used (+ Free Night)',
+            'min_spend_num'   => 6000,
+            'multipliers'     => '14x Hilton • 7x Flights, Car Rentals & U.S. Dining • Automatic Hilton Diamond Status',
+            'sweet_spot'      => 'Waldorf Astoria & Conrad resorts with Diamond daily breakfast/credits + 5th Night Free on points',
+            'value_verdict'   => 'A rare luxury card that pays you to keep it: $600 in annual Hilton resort and flight credits plus an uncapped annual Free Night Reward and top-tier Diamond status beat the $550 fee every year.',
+            'tradeoff'        => 'Credits split across semi-annual Hilton resort ($200 x 2) and quarterly flight ($50 x 4) windows.',
+            'categories'      => array( 'best-value', 'lounges-status' ),
+            'pf_currency'     => 'hilton',
+            'pf_points'       => 150000,
+            'eco_slug'        => 'hilton',
+        ),
+        'card_bilt_blue' => array(
+            'rank'            => 5,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Best $0-Fee Transferable Points',
+            'podium_headline' => 'Points on Rent + Atmos & Hyatt',
+            'tier_badge'      => 'Best $0-Fee Rent & Transfers',
+            'tier_tone'       => 'winner',
+            'est_value_num'   => 540,
+            'est_value_label' => '~$540+/yr (w/ rent)',
+            'valuation_basis' => '$100 Bilt Cash + ~24,000 annual rent pts (~$440+ via Atmos/Hyatt/JAL on $2k/mo rent)',
+            'credits_num'     => 100,
+            'credits_label'   => '$100 Bilt Cash upon approval ($0 annual fee)',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 0,
+            'multipliers'     => 'Points on Rent & Housing • 14+ Airline & Hotel Transfer Partners',
+            'sweet_spot'      => '1:1 Atmos Rewards (Alaska & Hawaiian), JAL, United & Aeroplan • ' . $bilt_hyatt_short,
+            'value_verdict'   => 'An automatic no-brainer for renters: $0 annual fee, $100 Bilt Cash upfront, and exclusive access to Atmos Rewards (Alaska + Hawaiian) alongside JAL and World of Hyatt transfers.',
+            'tradeoff'        => 'No lump-sum 75k–100k signup bonus—value builds steadily every month from housing spend.',
+            'categories'      => array( 'best-value', 'no-fee', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'bilt',
+            'pf_points'       => 60000,
+            'eco_slug'        => 'bilt',
+        ),
+        'card_amex_gold' => array(
+            'rank'            => 6,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Best Food & Grocery Earner',
+            'podium_headline' => '4x Dining & U.S. Supermarkets',
+            'tier_badge'      => 'Best 4x Dining & Groceries',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 1800,
+            'est_value_label' => 'Up to ~$1,800',
+            'valuation_basis' => 'Up to 100k MR pts at ~1.8¢/pt via Aeroplan, Flying Blue, ANA & Virgin (offers vary)',
+            'credits_num'     => 325,
+            'credits_label'   => 'Annual Dining, Resy & Uber Cash Credits (enrollment req.)',
+            'net_fee_num'     => 85,
+            'net_fee_label'   => '~$0–$105/yr if food credits used',
+            'min_spend_num'   => 8000,
+            'multipliers'     => '4x Worldwide Restaurants • 4x U.S. Supermarkets (to annual cap) • 3x Direct Flights',
+            'sweet_spot'      => '1:1 Air Canada Aeroplan, Air France-KLM Flying Blue, ANA Mileage Club & Virgin Atlantic',
+            'value_verdict'   => 'The highest-earning everyday card for foodies and families—4x points on both restaurants worldwide and U.S. supermarkets piles up transferable Amex points fast.',
+            'tradeoff'        => 'Requires utilizing monthly/semi-annual Uber, Resy, and dining credits to offset the $325 annual fee.',
+            'categories'      => array( 'best-value', 'transferable', 'dining-everyday' ),
+            'pf_currency'     => 'amex',
+            'pf_points'       => 100000,
+            'eco_slug'        => 'amex',
+        ),
+        'card_amex_platinum' => array(
+            'rank'            => 7,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => 'Biggest Bonus Ceiling & Lounges',
+            'podium_headline' => 'Up to 175k Pts + Centurion Lounges',
+            'tier_badge'      => 'Largest Bonus & Lounge Network',
+            'tier_tone'       => 'premium',
+            'est_value_num'   => 3150,
+            'est_value_label' => 'Up to ~$3,150',
+            'valuation_basis' => 'Up to 175k MR pts at ~1.8¢/pt via international airline partners (offers vary)',
+            'credits_num'     => 600,
+            'credits_label'   => 'Hotel, Airline Fee & Uber Cash Statement Credits',
+            'net_fee_num'     => 295,
+            'net_fee_label'   => '~$295/yr after core travel credits',
+            'min_spend_num'   => 8000,
+            'multipliers'     => '5x Direct Flights • Centurion & Delta Sky Club Lounges • Fine Hotels + Resorts® • Dual Gold Status',
+            'sweet_spot'      => 'FHR guaranteed 4pm checkout + daily breakfast + $100 credit & 1:1 ANA/Aeroplan/Flying Blue flights',
+            'value_verdict'   => 'Unlocks the highest welcome-offer ceiling in travel rewards alongside Centurion Lounges, Fine Hotels + Resorts® VIP perks, and instant Marriott + Hilton Gold status.',
+            'tradeoff'        => 'High $895 upfront fee and 1x earning on everyday purchases—pair with Amex Gold for daily spend.',
+            'categories'      => array( 'transferable', 'lounges-status' ),
+            'pf_currency'     => 'amex',
+            'pf_points'       => 175000,
+            'eco_slug'        => 'amex',
+        ),
+        'card_chase_freedom_unlimited' => array(
+            'rank'            => 8,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => '40% Return on $500 Spend',
+            'podium_headline' => '$0-Fee 1.5x Catch-All Companion',
+            'tier_badge'      => '40% Return on $500 Spend',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 360,
+            'est_value_label' => '$200 (~$360 w/ Sapphire)',
+            'valuation_basis' => '$200 cash back alone, or 20,000 Ultimate Rewards pts (~$360) when pooled with Sapphire',
+            'credits_num'     => 0,
+            'credits_label'   => '$0 annual fee forever',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 500,
+            'multipliers'     => '3% Dining & Drugstores • 1.5% Catch-All on Every Non-Bonus Purchase',
+            'sweet_spot'      => 'Combine points instantly into Chase Sapphire Preferred® or Reserve® for airline & Hyatt transfers',
+            'value_verdict'   => 'Effortless $200 bonus on just $500 spend (a 40% return) and upgrades all your 1x everyday bills to 1.5x Ultimate Rewards when paired with a Sapphire card.',
+            'tradeoff'        => 'Earns cash back standalone—requires a Chase Sapphire card to transfer points to airlines or Hyatt.',
+            'categories'      => array( 'no-fee', 'dining-everyday' ),
+            'pf_currency'     => 'chase',
+            'pf_points'       => 50000,
+            'eco_slug'        => 'chase',
+        ),
+        'card_chase_freedom_flex' => array(
+            'rank'            => 9,
+            'podium_slot'     => 0,
+            'podium_eyebrow'  => '5x Quarterly Multiplier',
+            'podium_headline' => '$0-Fee 5% Category Booster',
+            'tier_badge'      => 'Best $0-Fee 5x Booster',
+            'tier_tone'       => 'strong',
+            'est_value_num'   => 360,
+            'est_value_label' => '$200 (~$360 w/ Sapphire)',
+            'valuation_basis' => '$200 cash back alone, or 20,000 Ultimate Rewards pts (~$360) when pooled with Sapphire',
+            'credits_num'     => 0,
+            'credits_label'   => '$0 annual fee forever',
+            'net_fee_num'     => 0,
+            'net_fee_label'   => '$0/yr forever',
+            'min_spend_num'   => 500,
+            'multipliers'     => '5% Rotating Quarterly Categories (to $1,500/qtr) • 3% Dining & Drugstores',
+            'sweet_spot'      => 'Earn up to 7,500 bonus pts/quarter on 5x categories and pool into Sapphire for Hyatt & flight awards',
+            'value_verdict'   => 'Zero annual fee, $200 back on $500 spend, and 5x rotating bonus categories—the ideal third card to complete a high-earning $95 Chase Trifecta.',
+            'tradeoff'        => 'Requires 1-click quarterly category activation and a Sapphire card to unlock travel partner transfers.',
+            'categories'      => array( 'no-fee', 'dining-everyday' ),
+            'pf_currency'     => 'chase',
+            'pf_points'       => 50000,
+            'eco_slug'        => 'chase',
+        ),
+    );
+
+    if ( isset( $profiles[ $sid ] ) ) {
+        return $profiles[ $sid ];
+    }
+
+    return array(
+        'rank'            => 99,
+        'podium_slot'     => 0,
+        'podium_eyebrow'  => 'Verified Travel Card',
+        'podium_headline' => 'Curated Points Pick',
+        'tier_badge'      => $fee_n === 0 ? '$0-Fee Pick' : 'Verified Offer',
+        'tier_tone'       => 'strong',
+        'est_value_num'   => 500,
+        'est_value_label' => 'See Offer',
+        'valuation_basis' => 'Evaluated using Fun-na conservative transfer-partner cents-per-point baselines',
+        'credits_num'     => 0,
+        'credits_label'   => $fee_n === 0 ? '$0 annual fee' : 'See issuer perks & credits',
+        'net_fee_num'     => $fee_n,
+        'net_fee_label'   => '$' . number_format( $fee_n ) . '/yr',
+        'min_spend_num'   => 3000,
+        'multipliers'     => 'Bonus travel & dining rewards',
+        'sweet_spot'      => 'High-value hotel & airline award redemptions',
+        'value_verdict'   => 'Curated by the Fun-na editorial desk for strong points-earning potential and redemption flexibility.',
+        'tradeoff'        => 'Compare annual fee against your annual travel and dining spend.',
+        'categories'      => $fee_n === 0 ? array( 'no-fee' ) : array( 'transferable' ),
+        'pf_currency'     => 'chase',
+        'pf_points'       => 75000,
+        'eco_slug'        => 'other',
+    );
 }
 
 /**
@@ -2687,7 +2974,7 @@ function funna_output_seo_and_schema() {
         'accommodations' => 'Compare points-bookable luxury resorts, family suites, and boutique stays with nightly points ranges, cash rates, and real cents-per-point value.',
         'dining'         => 'Discover Michelin-starred restaurants, Bib Gourmand gems, and local favorites with must-order dishes, neighborhoods, and reservation tips.',
         'activities'     => 'Plan smarter trip days with curated tours, museums, and outdoor experiences featuring duration, family readiness, cost estimates, and nearby dining.',
-        'credit_cards'   => 'Compare top travel and hotel rewards credit cards by welcome bonus, transfer partners, annual fee, and real-world points value.',
+        'credit_cards'   => 'Compare verified travel and hotel credit card offers ranked by real Year-1 points value, net effective annual fees after credits, $0-fee picks, and airline & Hyatt sweet spots.',
     );
 
     $title = wp_get_document_title();
@@ -2740,6 +3027,9 @@ function funna_output_seo_and_schema() {
     } elseif (is_post_type_archive()) {
         $pt = get_query_var('post_type');
         $pt = is_array($pt) ? reset($pt) : $pt;
+        if ($pt === 'credit_cards') {
+            $title = 'Best Travel & Hotel Credit Card Offers: Real Points Value & Net-Fee Math – ' . $site_name;
+        }
         if (isset($archive_copy[$pt])) {
             $desc = $archive_copy[$pt];
         }
@@ -2862,7 +3152,7 @@ add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
 
 function funna_build_global_search_index() {
-    $cache_key = 'funna_global_search_index_v5';
+    $cache_key = 'funna_global_search_index_v6';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;
@@ -2892,6 +3182,14 @@ function funna_build_global_search_index() {
     ) );
 
     $items = array(
+        array(
+            't'   => 'Best Travel & Hotel Credit Card Offers (Value Rankings)',
+            'u'   => '/credit-cards/',
+            's'   => 'card',
+            'loc' => 'Verified Welcome Offers • Net-Fee & Year-1 Value Math',
+            'b'   => 'Best Value Guide',
+            'k'   => 'credit cards offers best value welcome bonus $0 annual fee no annual fee chase sapphire preferred reserve freedom amex gold platinum hilton aspire bilt',
+        ),
         array(
             't'   => 'Points Finder: Where Can My Points Take Me?',
             'u'   => '/points-finder/',
@@ -3043,6 +3341,64 @@ function funna_build_global_search_index() {
             'k'    => $kw_clean,
             'img'  => $hero_img,
             'dest' => isset( $geo['dest_slug'] ) ? (string) $geo['dest_slug'] : '',
+        );
+    }
+
+    // Index all active, external-referral credit cards for instant Cmd+K offer discovery
+    $cc_q = new WP_Query( array(
+        'post_type'      => 'credit_cards',
+        'post_status'    => 'publish',
+        'posts_per_page' => 50,
+        'no_found_rows'  => true,
+    ) );
+    foreach ( $cc_q->posts as $cp ) {
+        $cid = (int) $cp->ID;
+        if ( ! funna_meta_bool( $cid, 'is_active' ) ) {
+            continue;
+        }
+        $ref_url = trim( (string) get_post_meta( $cid, 'referral_url', true ) );
+        if ( ! funna_is_external_referral_url( $ref_url ) ) {
+            continue;
+        }
+        $sid      = strtolower( trim( (string) get_post_meta( $cid, 'bq_sync_id', true ) ) );
+        $cname    = html_entity_decode( wp_strip_all_tags( get_post_meta( $cid, 'card_name', true ) ?: get_the_title( $cid ) ), ENT_QUOTES, 'UTF-8' );
+        $issuer   = trim( (string) get_post_meta( $cid, 'issuer', true ) );
+        $eco      = trim( (string) get_post_meta( $cid, 'points_ecosystem', true ) );
+        $bonus    = trim( (string) get_post_meta( $cid, 'current_bonus', true ) );
+        $best_for = trim( (string) get_post_meta( $cid, 'best_for_tag', true ) );
+        $perk     = trim( (string) get_post_meta( $cid, 'highlight_perk', true ) );
+        $fee_raw  = get_post_meta( $cid, 'annual_fee', true );
+        $fee_num  = is_numeric( $fee_raw ) ? (int) $fee_raw : 0;
+        $fee_lbl  = is_numeric( $fee_raw ) ? ( $fee_num === 0 ? '$0 Annual Fee' : '$' . number_format( $fee_num ) . '/yr' ) : 'See Terms';
+        $partners = get_post_meta( $cid, 'transfer_partners', true );
+        $vprof    = funna_get_credit_card_value_profile( $sid, $fee_num );
+
+        $cc_kw = array(
+            'credit card offer',
+            $cname,
+            $issuer,
+            $eco,
+            $bonus,
+            $best_for,
+            $perk,
+            $fee_lbl,
+            $vprof['tier_badge'],
+            $vprof['sweet_spot'],
+            $fee_num === 0 ? '$0 annual fee no annual fee free card' : '',
+            in_array( 'best-value', $vprof['categories'], true ) ? 'best value top pick' : '',
+        );
+        if ( is_array( $partners ) ) {
+            $cc_kw = array_merge( $cc_kw, $partners );
+        }
+        $anchor = $sid !== '' ? '/credit-cards/#' . rawurlencode( $sid ) : '/credit-cards/';
+
+        $items[] = array(
+            't'   => $cname,
+            'u'   => $anchor,
+            's'   => 'card',
+            'loc' => implode( ' • ', array_filter( array( $fee_lbl, $bonus ) ) ),
+            'b'   => $vprof['tier_badge'],
+            'k'   => strtolower( trim( preg_replace( '/\s+/', ' ', implode( ' ', array_filter( array_map( 'strval', $cc_kw ) ) ) ) ) ),
         );
     }
 

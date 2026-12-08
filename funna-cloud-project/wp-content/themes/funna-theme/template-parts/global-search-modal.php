@@ -47,12 +47,12 @@ foreach ($popular_dests_q->posts as $dp) {
         <!-- Top Input Bar -->
         <div class="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-funna-navy/10 bg-white">
             <i data-lucide="search" class="w-5 h-5 text-funna-teal shrink-0"></i>
-            <label for="funna-search-input" class="sr-only">Search cities, hotels, dining, and activities</label>
+            <label for="funna-search-input" class="sr-only">Search cities, hotels, credit cards, dining, and activities</label>
             <input id="funna-search-input"
                    type="search"
                    autocomplete="off"
                    spellcheck="false"
-                   placeholder="Search cities, hotels, Michelin dining, activities..."
+                   placeholder="Search cities, hotels, credit cards, Michelin dining..."
                    class="w-full bg-transparent text-sm sm:text-base font-bold text-funna-navy placeholder:text-gray-400 placeholder:font-semibold focus:outline-none">
 
             <button type="button"
@@ -97,7 +97,7 @@ foreach ($popular_dests_q->posts as $dp) {
                         Try Instant Searches
                     </span>
                     <div class="flex flex-wrap gap-1.5">
-                        <?php foreach (array('Bangkok', 'Tokyo', 'World of Hyatt', 'Michelin', 'Free') as $chip) : ?>
+                        <?php foreach (array('Chase Sapphire', '$0 Annual Fee', 'Bangkok', 'World of Hyatt', 'Michelin', 'Free') as $chip) : ?>
                             <button type="button"
                                     data-search-suggest="<?php echo esc_attr($chip); ?>"
                                     class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-funna-navy/15 text-funna-navy/80 hover:border-funna-teal hover:text-funna-teal transition-colors cursor-pointer">
@@ -107,24 +107,42 @@ foreach ($popular_dests_q->posts as $dp) {
                     </div>
                 </div>
 
-                <!-- Highlighted Points Finder Shortcut Card -->
-                <a href="<?php echo esc_url(home_url('/points-finder/')); ?>"
-                   class="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-funna-navy text-white hover:bg-funna-navy/95 transition-all shadow-sm">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-funna-teal shrink-0">
-                            <i data-lucide="compass" class="w-5 h-5"></i>
+                <!-- Highlighted Points Finder & Credit Card Value Shortcuts -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>"
+                       class="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-funna-navy text-white hover:bg-funna-navy/95 transition-all shadow-sm">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-funna-teal shrink-0">
+                                <i data-lucide="compass" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-black font-heading leading-snug text-white">
+                                    Points Finder Tool &rarr;
+                                </p>
+                                <p class="text-[11px] text-white/75 truncate">
+                                    Reverse-search 350+ stays by balance
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <p class="text-sm font-black font-heading leading-snug text-white">
-                                Not sure where to go? Try the Points Finder &rarr;
-                            </p>
-                            <p class="text-xs text-white/75">
-                                Enter your points balance &amp; currency to reverse-search 350+ bookable luxury stays.
-                            </p>
+                    </a>
+
+                    <a href="<?php echo esc_url(home_url('/credit-cards/')); ?>"
+                       class="group flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-funna-cream border border-funna-navy/15 text-funna-navy hover:border-funna-red transition-all shadow-sm">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-9 h-9 rounded-xl bg-funna-red/10 flex items-center justify-center text-funna-red shrink-0">
+                                <i data-lucide="credit-card" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs sm:text-sm font-black font-heading leading-snug text-funna-navy group-hover:text-funna-red transition-colors">
+                                    Best Credit Card Offers &rarr;
+                                </p>
+                                <p class="text-[11px] text-gray-500 truncate">
+                                    Ranked by Year-1 value &amp; net fee
+                                </p>
+                            </div>
                         </div>
-                    </div>
-                    <i data-lucide="arrow-right" class="w-4 h-4 text-funna-teal group-hover:translate-x-0.5 transition-transform shrink-0"></i>
-                </a>
+                    </a>
+                </div>
             </div>
 
             <!-- Loading Indicator (only shown briefly if index hasn't arrived yet) -->

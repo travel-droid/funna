@@ -60,6 +60,7 @@
     </div>
     <?php 
         $has_hero = is_front_page()
+            || is_post_type_archive('credit_cards')
             || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
             || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks', 'compare'))
             || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php', 'page-compare.php'))
@@ -77,7 +78,7 @@
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex gap-4 xl:gap-6 text-[10px] font-black uppercase tracking-[0.18em]',
+                    'menu_class'     => 'flex gap-3.5 xl:gap-5 text-[10px] font-black uppercase tracking-[0.16em] whitespace-nowrap',
                     'fallback_cb'    => 'funna_primary_menu_fallback',
                 ) );
                 ?>

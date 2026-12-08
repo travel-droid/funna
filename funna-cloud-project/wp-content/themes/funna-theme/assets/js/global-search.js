@@ -20,7 +20,7 @@
     var zeroTermEl = document.getElementById('funna-search-zero-term');
     var countEl = document.getElementById('funna-search-count');
 
-    var STORAGE_KEY = 'funna_search_idx_v2';
+    var STORAGE_KEY = 'funna_search_idx_v3';
     var STORAGE_TTL_MS = 30 * 60 * 1000;
 
     var indexItems = null;
@@ -32,10 +32,11 @@
     var noResultsTimer = null;
 
     var SILO_CONFIG = [
-        { key: 'destination', label: 'Destinations',   icon: 'compass',    archive: '/destinations/' },
-        { key: 'stay',        label: 'Luxury Stays',   icon: 'bed-double', archive: '/accommodations/' },
-        { key: 'dining',      label: 'Curated Dining', icon: 'utensils',   archive: '/dining/' },
-        { key: 'activity',    label: 'Activities',     icon: 'sparkles',   archive: '/activities/' }
+        { key: 'destination', label: 'Destinations',       icon: 'compass',     archive: '/destinations/' },
+        { key: 'stay',        label: 'Luxury Stays',       icon: 'bed-double',  archive: '/accommodations/' },
+        { key: 'card',        label: 'Credit Card Offers', icon: 'credit-card', archive: '/credit-cards/' },
+        { key: 'dining',      label: 'Curated Dining',     icon: 'utensils',    archive: '/dining/' },
+        { key: 'activity',    label: 'Activities',         icon: 'sparkles',    archive: '/activities/' }
     ];
 
     var isMac = /Mac|iPhone|iPad|iPod/i.test((navigator && navigator.platform) || '');
@@ -314,6 +315,9 @@
 
     function badgeClasses(badge, silo) {
         var low = String(badge || '').toLowerCase();
+        if (silo === 'card') {
+            return 'bg-funna-red/10 text-funna-red border-funna-red/25';
+        }
         if (low.indexOf('michelin') !== -1 || low.indexOf('bib gourmand') !== -1) {
             return 'bg-amber-100 text-funna-navy border-amber-300';
         }
@@ -418,7 +422,7 @@
         var fullFolded = foldAccents(rawQuery);
         var tokens = fullFolded.split(/\s+/).filter(Boolean);
 
-        var buckets = { destination: [], stay: [], dining: [], activity: [] };
+        var buckets = { destination: [], stay: [], card: [], dining: [], activity: [] };
         var totalMatches = 0;
 
         for (var i = 0; i < indexItems.length; i++) {
