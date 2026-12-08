@@ -21,7 +21,9 @@
         $dts = get_post_meta($p->ID, 'destination_types', true);
         if (is_array($dts)) {
             foreach ($dts as $dt) {
-                $dt = trim((string) $dt);
+                $dt = function_exists('funna_normalize_destination_type_label')
+                    ? funna_normalize_destination_type_label($dt)
+                    : trim((string) $dt);
                 if ($dt !== '') {
                     $type_options[sanitize_title($dt)] = $dt;
                 }
@@ -93,10 +95,15 @@
             $type_labels = array();
             if (is_array($dest_types)) {
                 foreach ($dest_types as $dt) {
-                    $dt = trim((string) $dt);
+                    $dt = function_exists('funna_normalize_destination_type_label')
+                        ? funna_normalize_destination_type_label($dt)
+                        : trim((string) $dt);
                     if ($dt !== '') {
-                        $type_slugs[]  = sanitize_title($dt);
-                        $type_labels[] = $dt;
+                        $ts = sanitize_title($dt);
+                        if (!in_array($ts, $type_slugs, true)) {
+                            $type_slugs[]  = $ts;
+                            $type_labels[] = $dt;
+                        }
                     }
                 }
             }

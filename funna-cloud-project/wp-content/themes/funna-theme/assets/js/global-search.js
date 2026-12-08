@@ -1,5 +1,5 @@
 /**
- * Fun-na Travel — Instant Typeahead Global Search Engine
+ * Fun-na Travel — Instant Typeahead Global Search Engine (v1.2)
  * Lazy-loads /wp-json/funna/v1/search-index on first open/hover and caches in sessionStorage (30m TTL).
  */
 (function () {
@@ -20,8 +20,8 @@
     var zeroTermEl = document.getElementById('funna-search-zero-term');
     var countEl = document.getElementById('funna-search-count');
 
-    var STORAGE_KEY = 'funna_search_idx_v1';
-    var STORAGE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+    var STORAGE_KEY = 'funna_search_idx_v2';
+    var STORAGE_TTL_MS = 30 * 60 * 1000;
 
     var indexItems = null;
     var fetchPromise = null;
@@ -32,17 +32,24 @@
     var noResultsTimer = null;
 
     var SILO_CONFIG = [
-        { key: 'destination', label: 'Destinations', icon: 'compass', archive: '/destinations/' },
-        { key: 'stay',        label: 'Luxury Stays', icon: 'bed-double', archive: '/accommodations/' },
-        { key: 'dining',      label: 'Curated Dining', icon: 'utensils', archive: '/dining/' },
-        { key: 'activity',    label: 'Activities', icon: 'sparkles', archive: '/activities/' }
+        { key: 'destination', label: 'Destinations',   icon: 'compass',    archive: '/destinations/' },
+        { key: 'stay',        label: 'Luxury Stays',   icon: 'bed-double', archive: '/accommodations/' },
+        { key: 'dining',      label: 'Curated Dining', icon: 'utensils',   archive: '/dining/' },
+        { key: 'activity',    label: 'Activities',     icon: 'sparkles',   archive: '/activities/' }
     ];
 
-    // Adapt shortcut hint on Windows/Linux
     var isMac = /Mac|iPhone|iPad|iPod/i.test((navigator && navigator.platform) || '');
     document.querySelectorAll('[data-search-kbd]').forEach(function (el) {
         el.textContent = isMac ? '⌘K' : 'Ctrl K';
     });
+
+    function foldChar(ch) {
+        var s = String(ch || '').toLowerCase();
+        if (typeof s.normalize === 'function') {
+            s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+        return s;
+    }
 
     function foldAccents(str) {
         var s = String(str || '').toLowerCase();
@@ -61,6 +68,38 @@
             .replace(/'/g, '&#39;');
     }
 
+    function isWordSep(ch) {
+        return !ch || /[^a-z0-9]/.test(ch);
+    }
+
+    // Returns best match tier for token inside folded haystack:
+    // 3 = exact whole-word match, 2 = word-prefix match, 1 = mid-word match (only allowed when token length >= 4), 0 = no match
+    function findBestTokenTier(hay, tok) {
+        if (!hay || !tok) return { tier: 0, pos: -1 };
+        var bestTier = 0;
+        var bestPos = -1;
+        var idx = hay.indexOf(tok);
+        while (idx !== -1) {
+            var beforeOk = (idx === 0) || isWordSep(hay.charAt(idx - 1));
+            var afterOk = (idx + tok.length >= hay.length) || isWordSep(hay.charAt(idx + tok.length));
+            var tier = 0;
+            if (beforeOk && afterOk) {
+                tier = 3;
+            } else if (beforeOk) {
+                tier = 2;
+            } else if (tok.length >= 4) {
+                tier = 1;
+            }
+            if (tier > bestTier) {
+                bestTier = tier;
+                bestPos = idx;
+                if (bestTier === 3 && idx === 0) break;
+            }
+            idx = hay.indexOf(tok, idx + 1);
+        }
+        return { tier: bestTier, pos: bestPos };
+    }
+
     function prepareItems(rawList) {
         if (!Array.isArray(rawList)) return [];
         return rawList.map(function (it) {
@@ -74,6 +113,8 @@
                 s: String(it.s || 'page'),
                 loc: loc,
                 b: badge,
+                img: String(it.img || ''),
+                dest: String(it.dest || ''),
                 _tf: foldAccents(title),
                 _lf: foldAccents(loc),
                 _bf: foldAccents(badge),
@@ -130,65 +171,87 @@
         var score = 0;
         for (var i = 0; i < tokens.length; i++) {
             var tok = tokens[i];
-            var inT = item._tf.indexOf(tok);
-            var inL = item._lf.indexOf(tok);
-            var inB = item._bf.indexOf(tok);
-            var inK = item._kf.indexOf(tok);
+            var mT = findBestTokenTier(item._tf, tok);
+            var mL = findBestTokenTier(item._lf, tok);
+            var mB = findBestTokenTier(item._bf, tok);
+            var mK = findBestTokenTier(item._kf, tok);
 
-            if (inT === -1 && inL === -1 && inB === -1 && inK === -1) {
-                return 0; // Every token must match somewhere
+            var minTier = tok.length <= 3 ? 2 : 1;
+            if (mT.tier < minTier && mL.tier < minTier && mB.tier < minTier && mK.tier < minTier) {
+                return 0;
             }
 
             if (item._tf === tok) {
-                score += 150;
-            } else if (inT === 0) {
-                score += 110;
-            } else if (inT > 0 && /[\s\-(\/]/.test(item._tf.charAt(inT - 1))) {
-                score += 85;
-            } else if (inT > 0) {
-                score += 60;
+                score += 210;
+            } else if (mT.tier === 3) {
+                score += (mT.pos === 0 ? 155 : 120);
+            } else if (mT.tier === 2) {
+                score += (mT.pos === 0 ? 85 : 65);
+            } else if (mT.tier === 1 && tok.length > 3) {
+                score += 22;
             }
 
-            if (inL !== -1) {
-                score += (inL === 0 ? 50 : 38);
+            if (mL.tier >= 2) {
+                score += (mL.tier === 3 ? 58 : 42);
+            } else if (mL.tier === 1 && tok.length > 3) {
+                score += 15;
             }
-            if (inB !== -1) {
-                score += 42;
+
+            if (mB.tier >= 2) {
+                score += (mB.tier === 3 ? 95 : 68);
             }
-            if (inK !== -1 && inT === -1 && inL === -1) {
-                score += 26;
+
+            if (mK.tier >= 2 && mT.tier === 0 && mL.tier === 0) {
+                score += (mK.tier === 3 ? 30 : 20);
             }
         }
 
         if (item._tf === fullQuery) {
-            score += 90;
+            score += 120;
         } else if (item._tf.indexOf(fullQuery) === 0) {
-            score += 45;
+            score += 65;
         }
-        if (item.s === 'destination' && item._tf.indexOf(tokens[0]) !== -1) {
-            score += 55;
+        if (item.s === 'destination' && findBestTokenTier(item._tf, tokens[0]).tier >= 2) {
+            score += 65;
         }
         return score;
     }
 
-    function highlightText(text, tokens) {
-        if (!tokens.length || !text) {
-            return esc(text);
+    function highlightText(text, tokens, markCls) {
+        var raw = String(text || '');
+        if (!tokens.length || !raw) {
+            return esc(raw);
         }
-        var folded = foldAccents(text);
-        if (folded.length !== text.length) {
-            return esc(text);
+        // Build folded string alongside original char index mapping so accented strings highlight accurately
+        var foldedChars = [];
+        var origMap = [];
+        for (var c = 0; c < raw.length; c++) {
+            var fc = foldChar(raw.charAt(c));
+            for (var k = 0; k < fc.length; k++) {
+                foldedChars.push(fc.charAt(k));
+                origMap.push(c);
+            }
         }
+        var folded = foldedChars.join('');
         var ranges = [];
+
         tokens.forEach(function (tok) {
             if (!tok) return;
-            var pos = folded.indexOf(tok);
-            if (pos !== -1) {
-                ranges.push([pos, pos + tok.length]);
+            var idx = folded.indexOf(tok);
+            while (idx !== -1) {
+                var beforeOk = (idx === 0) || isWordSep(folded.charAt(idx - 1));
+                if (beforeOk || tok.length >= 4) {
+                    var startOrig = origMap[idx];
+                    var endOrig = origMap[idx + tok.length - 1] + 1;
+                    ranges.push([startOrig, endOrig]);
+                    break;
+                }
+                idx = folded.indexOf(tok, idx + 1);
             }
         });
+
         if (!ranges.length) {
-            return esc(text);
+            return esc(raw);
         }
         ranges.sort(function (a, b) { return a[0] - b[0]; });
         var merged = [ranges[0]];
@@ -200,15 +263,53 @@
                 merged.push(ranges[i]);
             }
         }
+        var cls = markCls || 'bg-funna-teal/25 text-funna-navy font-black rounded px-0.5';
         var out = '';
         var cursor = 0;
         merged.forEach(function (rg) {
-            out += esc(text.slice(cursor, rg[0]));
-            out += '<mark class="bg-funna-teal/20 text-funna-navy font-black rounded px-0.5">' + esc(text.slice(rg[0], rg[1])) + '</mark>';
+            out += esc(raw.slice(cursor, rg[0]));
+            out += '<mark class="' + cls + '">' + esc(raw.slice(rg[0], rg[1])) + '</mark>';
             cursor = rg[1];
         });
-        out += esc(text.slice(cursor));
+        out += esc(raw.slice(cursor));
         return out;
+    }
+
+    function buildBrowseAllUrl(cfg, entries, rawQuery) {
+        var base = cfg.archive;
+        var qClean = String(rawQuery || '').trim();
+        if (!qClean) return base;
+
+        // Check if all matched entries in this silo belong to a single destination slug
+        var sharedDest = '';
+        var sameDest = true;
+        for (var i = 0; i < entries.length; i++) {
+            var d = entries[i].item.dest;
+            if (!d) {
+                sameDest = false;
+                break;
+            }
+            if (!sharedDest) {
+                sharedDest = d;
+            } else if (sharedDest !== d) {
+                sameDest = false;
+                break;
+            }
+        }
+
+        var params = [];
+        if (sameDest && sharedDest && cfg.key !== 'destination') {
+            params.push('dest=' + encodeURIComponent(sharedDest));
+            // Only add ?q= if user typed extra words beyond the destination name itself
+            var destFold = sharedDest.replace(/-/g, ' ');
+            var qFold = foldAccents(qClean).replace(/-/g, ' ').trim();
+            if (qFold !== destFold && destFold.indexOf(qFold) === -1) {
+                params.push('q=' + encodeURIComponent(qClean));
+            }
+        } else {
+            params.push('q=' + encodeURIComponent(qClean));
+        }
+        return base + (params.length ? '?' + params.join('&') : '');
     }
 
     function badgeClasses(badge, silo) {
@@ -348,19 +449,31 @@
         flatRendered = [];
         var htmlParts = [];
 
-        SILO_CONFIG.forEach(function (cfg) {
+        var orderedSilos = SILO_CONFIG.filter(function (cfg) {
             var arr = buckets[cfg.key];
-            if (!arr || !arr.length) return;
+            if (!arr || !arr.length) return false;
             arr.sort(function (a, b) {
                 return b.score - a.score || a.item.t.localeCompare(b.item.t);
             });
+            return true;
+        });
+        orderedSilos.sort(function (a, b) {
+            var topA = buckets[a.key][0].score;
+            var topB = buckets[b.key][0].score;
+            if (topB !== topA) return topB - topA;
+            return SILO_CONFIG.indexOf(a) - SILO_CONFIG.indexOf(b);
+        });
+
+        orderedSilos.forEach(function (cfg) {
+            var arr = buckets[cfg.key];
             var topSlice = arr.slice(0, 4);
+            var browseUrl = buildBrowseAllUrl(cfg, arr, rawQuery);
 
             var groupHtml =
                 '<div>' +
                     '<div class="flex items-center justify-between px-2 mb-1.5">' +
                         '<span class="text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/55">' + esc(cfg.label) + ' (' + arr.length + ')</span>' +
-                        (arr.length > 4 ? '<a href="' + esc(cfg.archive) + '" class="text-[10px] font-black text-funna-teal hover:text-funna-red transition-colors">Browse all ' + arr.length + ' &rarr;</a>' : '') +
+                        (arr.length > 4 ? '<a href="' + esc(browseUrl) + '" class="text-[10px] font-black text-funna-teal hover:text-funna-red transition-colors">Browse all ' + arr.length + ' &rarr;</a>' : '') +
                     '</div>' +
                     '<div class="space-y-1">';
 
@@ -368,18 +481,26 @@
                 var item = entry.item;
                 var idx = flatRendered.length;
                 flatRendered.push(item);
+
+                var thumbHtml = item.img
+                    ? '<div class="w-10 h-10 rounded-xl overflow-hidden bg-funna-navy/10 border border-funna-navy/10 shrink-0 relative">' +
+                          '<img src="' + esc(item.img) + '" alt="' + esc(item.t) + '" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.classList.remove(\'hidden\');">' +
+                          '<div class="hidden w-full h-full flex items-center justify-center bg-funna-cream text-funna-navy"><i data-lucide="' + cfg.icon + '" class="w-4 h-4"></i></div>' +
+                      '</div>'
+                    : '<div class="w-10 h-10 rounded-xl bg-funna-cream border border-funna-navy/10 flex items-center justify-center text-funna-navy group-hover:border-funna-teal group-hover:text-funna-teal transition-colors shrink-0">' +
+                          '<i data-lucide="' + cfg.icon + '" class="w-4 h-4"></i>' +
+                      '</div>';
+
                 groupHtml +=
-                    '<a href="' + esc(item.u) + '" role="option" aria-selected="false" data-search-idx="' + idx + '" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:bg-funna-cream transition-colors group">' +
-                        '<div class="flex items-center gap-3 min-w-0">' +
-                            '<div class="w-8 h-8 rounded-lg bg-funna-cream border border-funna-navy/10 flex items-center justify-center text-funna-navy group-hover:border-funna-teal group-hover:text-funna-teal transition-colors shrink-0">' +
-                                '<i data-lucide="' + cfg.icon + '" class="w-4 h-4"></i>' +
-                            '</div>' +
-                            '<div class="min-w-0">' +
-                                '<p class="text-sm font-black text-funna-navy truncate leading-snug">' + highlightText(item.t, tokens) + '</p>' +
-                                (item.loc ? '<p class="text-[11px] font-semibold text-gray-500 truncate">' + esc(item.loc) + '</p>' : '') +
+                    '<a href="' + esc(item.u) + '" role="option" aria-selected="false" data-search-idx="' + idx + '" class="flex items-center justify-between gap-3 px-2.5 sm:px-3 py-2 rounded-xl border border-transparent hover:bg-funna-cream transition-colors group">' +
+                        '<div class="flex items-center gap-3 min-w-0 flex-1">' +
+                            thumbHtml +
+                            '<div class="min-w-0 flex-1">' +
+                                '<p class="text-xs sm:text-sm font-black text-funna-navy line-clamp-1 leading-snug">' + highlightText(item.t, tokens) + '</p>' +
+                                (item.loc ? '<p class="text-[11px] font-semibold text-gray-500 truncate">' + highlightText(item.loc, tokens) + '</p>' : '') +
                             '</div>' +
                         '</div>' +
-                        (item.b ? '<span class="shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black border ' + badgeClasses(item.b, item.s) + '">' + esc(item.b) + '</span>' : '') +
+                        (item.b ? '<span class="shrink-0 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-black border max-w-[130px] truncate ' + badgeClasses(item.b, item.s) + '">' + highlightText(item.b, tokens, 'bg-funna-teal/30 text-funna-navy font-black rounded px-0.5') + '</span>' : '') +
                     '</a>';
             });
 
@@ -428,7 +549,6 @@
         }
     }
 
-    // Trigger bindings + polite hover/focus prefetch
     document.querySelectorAll('[data-search-open]').forEach(function (btn) {
         btn.addEventListener('mouseenter', loadIndex, { once: true });
         btn.addEventListener('focus', loadIndex, { once: true });
@@ -473,7 +593,6 @@
         }
     });
 
-    // Global keyboard shortcuts (Cmd/Ctrl+K, '/', ArrowDown/Up, Enter, Escape)
     document.addEventListener('keydown', function (e) {
         var key = e.key;
         if ((e.metaKey || e.ctrlKey) && key && key.toLowerCase() === 'k') {

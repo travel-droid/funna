@@ -24,6 +24,14 @@ foreach ($popular_dests_q->posts as $dp) {
     );
 }
 ?>
+<style>
+#funna-search-input::-webkit-search-cancel-button,
+#funna-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+}
+</style>
 <div id="funna-search-modal"
      data-nosnippet
      data-index-url="<?php echo esc_url(rest_url('funna/v1/search-index')); ?>"
@@ -89,7 +97,7 @@ foreach ($popular_dests_q->posts as $dp) {
                         Try Instant Searches
                     </span>
                     <div class="flex flex-wrap gap-1.5">
-                        <?php foreach (array('Tokyo', 'World of Hyatt', 'Michelin', 'Free', 'Paris') as $chip) : ?>
+                        <?php foreach (array('Bangkok', 'Tokyo', 'World of Hyatt', 'Michelin', 'Free') as $chip) : ?>
                             <button type="button"
                                     data-search-suggest="<?php echo esc_attr($chip); ?>"
                                     class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-funna-navy/15 text-funna-navy/80 hover:border-funna-teal hover:text-funna-teal transition-colors cursor-pointer">
@@ -154,10 +162,11 @@ foreach ($popular_dests_q->posts as $dp) {
 
         </div>
 
-        <!-- Subtle Keyboard Hint Footer -->
-        <div class="hidden sm:flex items-center justify-between px-5 py-2.5 bg-funna-cream/70 border-t border-funna-navy/10 text-[10px] font-bold text-funna-navy/60">
-            <span><kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">&uarr;&darr;</kbd> Navigate &nbsp;&bull;&nbsp; <kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">&crarr;</kbd> Open &nbsp;&bull;&nbsp; <kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">ESC</kbd> Close</span>
-            <span id="funna-search-count" class="text-funna-navy/70 font-black"></span>
+        <!-- Subtle Keyboard Hint & Live Match Count Footer -->
+        <div class="flex items-center justify-between px-4 sm:px-5 py-2.5 bg-funna-cream/70 border-t border-funna-navy/10 text-[10px] font-bold text-funna-navy/60">
+            <span class="hidden sm:inline"><kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">&uarr;&darr;</kbd> Navigate &nbsp;&bull;&nbsp; <kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">&crarr;</kbd> Open &nbsp;&bull;&nbsp; <kbd class="px-1.5 py-0.5 bg-white border border-funna-navy/15 rounded font-black">ESC</kbd> Close</span>
+            <span class="sm:hidden text-funna-navy/55 uppercase tracking-wider font-black">Instant Search</span>
+            <span id="funna-search-count" class="text-funna-navy/75 font-black"></span>
         </div>
     </div>
 </div>

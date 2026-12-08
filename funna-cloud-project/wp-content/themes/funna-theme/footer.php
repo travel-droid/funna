@@ -88,6 +88,26 @@
 
 <?php wp_footer(); ?>
 <script>
+    // Global capture-phase broken-image safety net so transient external image errors never leave broken boxes
+    (function () {
+        var FALLBACK_IMGS = [
+            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80',
+            'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80'
+        ];
+        window.addEventListener('error', function (ev) {
+            var el = ev && ev.target;
+            if (!el || el.tagName !== 'IMG') return;
+            var src = el.getAttribute('src') || '';
+            if (!src || el.getAttribute('data-fallback-applied') === '1' || el.hasAttribute('onerror')) return;
+            el.setAttribute('data-fallback-applied', '1');
+            var seed = 0;
+            for (var i = 0; i < src.length; i++) seed = (seed + src.charCodeAt(i)) % FALLBACK_IMGS.length;
+            el.src = FALLBACK_IMGS[seed];
+        }, true);
+    })();
+
     if (window.lucide) {
         lucide.createIcons();
     }
@@ -112,6 +132,7 @@
         const regionSelect = bar.querySelector('[data-geo-select="region"]');
         const countrySelect = bar.querySelector('[data-geo-select="country"]');
         const destSelect = bar.querySelector('[data-geo-select="dest"]');
+        const queryInput = bar.querySelector('[data-filter-query]');
         const viewButtons = Array.from(bar.querySelectorAll('[data-view-toggle]'));
         const groupedContainer = document.querySelector('[data-grouped-container]');
 
@@ -124,6 +145,22 @@
         const toggleState = {};
         const selectState = {};
         const geoState = { region: 'all', country: 'all', dest: 'all' };
+        let queryText = '';
+
+        function foldSearchText(s) {
+            let out = String(s || '').toLowerCase();
+            if (typeof out.normalize === 'function') {
+                out = out.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            }
+            return out;
+        }
+
+        cards.forEach((card) => {
+            if (!card.dataset.searchBlob) {
+                const dsVals = Object.keys(card.dataset).map((k) => card.dataset[k]).join(' ');
+                card.dataset.searchBlob = foldSearchText((card.textContent || '') + ' ' + dsVals);
+            }
+        });
         let viewMode = (groupedContainer && bar.dataset.defaultView === 'region') ? 'region' : 'grid';
 
         bar.querySelectorAll('[data-filter-group]').forEach((group) => {
@@ -235,6 +272,11 @@
                     url.searchParams.delete(k);
                 }
             });
+            if (queryText && queryText.trim()) {
+                url.searchParams.set('q', queryText.trim());
+            } else {
+                url.searchParams.delete('q');
+            }
             window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
         }
 
@@ -244,6 +286,16 @@
             const c = (params.get('country') || '').trim().toLowerCase();
             const d = (params.get('dest') || '').trim().toLowerCase();
             const t = (params.get('type') || '').trim().toLowerCase();
+            const qParam = (params.get('q') || '').trim();
+
+            if (qParam) {
+                queryText = qParam;
+                if (queryInput) queryInput.value = qParam;
+                if (groupedContainer) {
+                    viewMode = 'grid';
+                    setViewVisual();
+                }
+            }
 
             if (r && regionSelect && Array.from(regionSelect.options).some((o) => o.value === r)) {
                 geoState.region = r;
@@ -285,6 +337,13 @@
             if (geoState.region !== 'all' && (card.dataset.region || '') !== geoState.region) return false;
             if (geoState.country !== 'all' && (card.dataset.country || '') !== geoState.country) return false;
             if (geoState.dest !== 'all' && (card.dataset.dest || '') !== geoState.dest) return false;
+            if (queryText && queryText.trim()) {
+                const qTokens = foldSearchText(queryText.trim()).split(/\s+/).filter(Boolean);
+                const blob = card.dataset.searchBlob || '';
+                for (let qi = 0; qi < qTokens.length; qi++) {
+                    if (!blob.includes(qTokens[qi])) return false;
+                }
+            }
 
             if (groupState.type && groupState.type !== 'all') {
                 const cardTypes = (card.dataset.types || '').split('|').filter(Boolean);
@@ -503,6 +562,16 @@
                 applyFilters(true);
             });
         }
+        if (queryInput) {
+            queryInput.addEventListener('input', () => {
+                queryText = queryInput.value || '';
+                if (queryText.trim() && groupedContainer && viewMode === 'region') {
+                    viewMode = 'grid';
+                    setViewVisual();
+                }
+                applyFilters(true);
+            });
+        }
 
         viewButtons.forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -552,6 +621,8 @@
                 geoState.region = 'all';
                 geoState.country = 'all';
                 geoState.dest = 'all';
+                queryText = '';
+                if (queryInput) queryInput.value = '';
                 if (regionSelect) regionSelect.value = 'all';
                 updateGeoDropdowns();
 

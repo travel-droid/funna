@@ -120,7 +120,7 @@ function funna_scripts() {
 			'funna-global-search',
 			get_template_directory_uri() . '/assets/js/global-search.js',
 			array(),
-			'1.0.0',
+			'1.2.2',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -1678,7 +1678,7 @@ function funna_send_edge_cache_headers() {
         }
     }
     if ( ! headers_sent() ) {
-        header( 'Cache-Control: public, max-age=3600, s-maxage=86400, stale-while-revalidate=600' );
+        header( 'Cache-Control: public, max-age=300, s-maxage=1800, stale-while-revalidate=300' );
     }
 }
 add_action( 'template_redirect', 'funna_send_edge_cache_headers', 11 );
@@ -2728,10 +2728,25 @@ function funna_get_hyatt_transfer_rules() {
     );
 }
 
+function funna_normalize_destination_type_label( $raw_label ) {
+    $lbl = trim( (string) $raw_label );
+    $low = strtolower( $lbl );
+    if ( $low === 'family & theme park' || $low === 'family-theme-park' || $low === 'family & kids' ) {
+        return 'Family Favorite';
+    }
+    if ( $low === 'national park & nature' || $low === 'national-park-nature' || $low === 'outdoor & nature' ) {
+        return 'Nature & Parks';
+    }
+    if ( $low === 'city & urban' || $low === 'urban & city' ) {
+        return 'Major City';
+    }
+    return $lbl;
+}
+
 function funna_flush_all_funna_caches() {
     global $wpdb;
     $known_keys = array(
-        'funna_global_search_index_v1', 'funna_global_search_index_v2', 'funna_global_search_index_v3', 'funna_global_search_index_v4',
+        'funna_global_search_index_v1', 'funna_global_search_index_v2', 'funna_global_search_index_v3', 'funna_global_search_index_v4', 'funna_global_search_index_v5',
         'funna_global_top10_v1', 'funna_global_top10_v2', 'funna_global_top10_v3_pre2027', 'funna_global_top10_v3_post2027',
         'funna_pf_dataset_v2', 'funna_pf_dataset_v3', 'funna_pf_dataset_v4', 'funna_pf_dataset_v5', 'funna_pf_dataset_v6_pre2027', 'funna_pf_dataset_v6_post2027',
         'funna_transfer_hub_v1', 'funna_transfer_hub_v2', 'funna_transfer_hub_v3_pre2027', 'funna_transfer_hub_v3_post2027',
@@ -2777,7 +2792,7 @@ add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
 
 function funna_build_global_search_index() {
-    $cache_key = 'funna_global_search_index_v4';
+    $cache_key = 'funna_global_search_index_v5';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;
@@ -2788,6 +2803,13 @@ function funna_build_global_search_index() {
         'accommodations' => 'stay',
         'dining'         => 'dining',
         'activities'     => 'activity',
+    );
+
+    $silo_fallbacks = array(
+        'destination' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=75',
+        'stay'        => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=400&q=75',
+        'dining'      => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=75',
+        'activity'    => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=400&q=75',
     );
 
     $q = new WP_Query( array(
@@ -2937,20 +2959,69 @@ function funna_build_global_search_index() {
 
         $kw_clean = strtolower( trim( preg_replace( '/\s+/', ' ', implode( ' ', array_filter( array_map( 'strval', $kw_parts ) ) ) ) ) );
         $rel_url  = wp_make_link_relative( get_permalink( $pid ) );
+        $hero_img = funna_image_or_fallback(
+            get_post_meta( $pid, 'hero_image_url', true ),
+            isset( $silo_fallbacks[ $silo ] ) ? $silo_fallbacks[ $silo ] : $silo_fallbacks['destination']
+        );
 
         $items[] = array(
-            't'   => $title,
-            'u'   => $rel_url ?: get_permalink( $pid ),
-            's'   => $silo,
-            'loc' => $loc,
-            'b'   => $badge,
-            'k'   => $kw_clean,
+            't'    => $title,
+            'u'    => $rel_url ?: get_permalink( $pid ),
+            's'    => $silo,
+            'loc'  => $loc,
+            'b'    => $badge,
+            'k'    => $kw_clean,
+            'img'  => $hero_img,
+            'dest' => isset( $geo['dest_slug'] ) ? (string) $geo['dest_slug'] : '',
         );
     }
 
     set_transient( $cache_key, $items, 4 * HOUR_IN_SECONDS );
     return $items;
 }
+
+/**
+ * Expand WordPress Native Search (/?s=...) to include all Fun-na CPTs and custom post meta fields.
+ */
+function funna_enhance_native_wp_search( $query ) {
+    if ( is_admin() || ! $query->is_main_query() || ! $query->is_search() ) {
+        return;
+    }
+    $query->set( 'post_type', array( 'destinations', 'accommodations', 'dining', 'activities', 'flight_routes' ) );
+    $query->set( 'posts_per_page', 24 );
+}
+add_action( 'pre_get_posts', 'funna_enhance_native_wp_search' );
+
+function funna_native_search_meta_sql( $clauses, $query ) {
+    global $wpdb;
+    if ( is_admin() || ! $query->is_main_query() || ! $query->is_search() ) {
+        return $clauses;
+    }
+    $term = trim( (string) $query->get( 's' ) );
+    if ( $term === '' ) {
+        return $clauses;
+    }
+    $like      = '%' . $wpdb->esc_like( $term ) . '%';
+    $meta_keys = "'destination_name','location_slug','country','region','loyalty_program_slug','accolade_badge','neighborhood','neighborhood_vibe','content_intro_vibe','content_review','award_sweet_spot_notes'";
+    $sub_sql   = $wpdb->prepare(
+        "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ({$meta_keys}) AND meta_value LIKE %s",
+        $like
+    );
+    $title_sql = $wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like );
+    $clauses['where'] = preg_replace(
+        '/\(\(\(' . preg_quote( $wpdb->posts, '/' ) . '\.post_title LIKE[^)]+\)\)\)/',
+        "(( {$title_sql} OR {$wpdb->posts}.ID IN ({$sub_sql}) ))",
+        $clauses['where'],
+        1,
+        $replaced
+    );
+    if ( empty( $replaced ) ) {
+        $clauses['where'] .= " OR ( {$wpdb->posts}.post_status = 'publish' AND {$wpdb->posts}.post_type IN ('destinations','accommodations','dining','activities','flight_routes') AND {$wpdb->posts}.ID IN ({$sub_sql}) )";
+    }
+    $clauses['distinct'] = 'DISTINCT';
+    return $clauses;
+}
+add_filter( 'posts_clauses', 'funna_native_search_meta_sql', 10, 2 );
 
 function funna_rest_get_search_index() {
     $items = funna_build_global_search_index();

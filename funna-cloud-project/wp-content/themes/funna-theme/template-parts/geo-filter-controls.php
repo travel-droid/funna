@@ -60,5 +60,17 @@ $select_cls = 'px-2.5 py-1 text-[11px] font-semibold rounded-full border border-
             <option value="<?php echo esc_attr($slug); ?>"><?php echo esc_html($label); ?></option>
         <?php endforeach; ?>
     </select>
+
+    <div class="relative inline-flex items-center">
+        <i data-lucide="search" class="w-3 h-3 text-funna-teal absolute left-2.5 pointer-events-none"></i>
+        <label class="sr-only" for="archive-filter-query">Filter by keyword</label>
+        <input id="archive-filter-query"
+               type="text"
+               inputmode="search"
+               autocomplete="off"
+               data-filter-query
+               placeholder="Filter keyword..."
+               class="pl-7 pr-2.5 py-1 text-[11px] font-semibold rounded-full border border-funna-navy/15 bg-funna-cream text-funna-navy placeholder:text-funna-navy/45 hover:border-funna-teal focus:outline-none focus:border-funna-teal focus:bg-white w-36 sm:w-44 transition-colors">
+    </div>
 </div>
 <?php endif; ?>
