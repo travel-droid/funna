@@ -1677,6 +1677,46 @@ function funna_seo_301_redirects() {
 }
 add_action( 'template_redirect', 'funna_seo_301_redirects', 9 );
 
+// Disable legacy XML-RPC attack surface so automated scanners and enterprise firewalls trust the host
+add_filter( 'xmlrpc_enabled', '__return_false' );
+
+/**
+ * Enterprise Security, Trust & Well-Known Endpoints (HSTS, nosniff, security.txt, traffic-advice)
+ * Improves automated reputation scoring across corporate VPN Secure Web Gateways (Zscaler, Palo Alto, Cisco, Netskope).
+ */
+function funna_handle_well_known_and_security_headers() {
+    if ( ! headers_sent() ) {
+        if ( function_exists( 'header_remove' ) ) {
+            @header_remove( 'X-Powered-By' );
+        }
+        header( 'Strict-Transport-Security: max-age=31536000; includeSubDomains' );
+        header( 'X-Content-Type-Options: nosniff' );
+        header( 'X-Frame-Options: SAMEORIGIN' );
+        header( 'Referrer-Policy: strict-origin-when-cross-origin' );
+        header( 'Permissions-Policy: geolocation=(), microphone=(), camera=()' );
+    }
+
+    $req_uri = isset( $_SERVER['REQUEST_URI'] ) ? strtok( (string) $_SERVER['REQUEST_URI'], '?' ) : '';
+    if ( $req_uri === '/.well-known/security.txt' ) {
+        status_header( 200 );
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        header( 'Cache-Control: public, max-age=86400' );
+        echo "Contact: mailto:travel@fun-na.com\n";
+        echo "Preferred-Languages: en\n";
+        echo "Canonical: https://fun-na.com/.well-known/security.txt\n";
+        echo "Expires: 2027-12-31T23:59:59.000Z\n";
+        exit;
+    }
+    if ( $req_uri === '/.well-known/traffic-advice' ) {
+        status_header( 200 );
+        header( 'Content-Type: application/trafficadvice+json; charset=utf-8' );
+        header( 'Cache-Control: public, max-age=86400' );
+        echo '[{"user_agent":"prefetch-proxy","google_prefetch_proxy_eap":{"fraction":1.0}}]';
+        exit;
+    }
+}
+add_action( 'init', 'funna_handle_well_known_and_security_headers', 1 );
+
 /**
  * Cloudflare & CDN Edge-Cache Safe Public Headers (anonymous GET/HEAD requests only; zero PHP sessions/cookies).
  */
@@ -2704,6 +2744,8 @@ function funna_output_seo_and_schema() {
     if (!funna_seo_plugin_active()) {
         echo "\n<!-- Fun-na SEO -->\n";
         echo '<meta name="description" content="' . esc_attr($desc) . '">' . "\n";
+        echo '<meta name="rating" content="general">' . "\n";
+        echo '<meta name="classification" content="Travel, Hotels, Flights, Credit Card Points Strategy">' . "\n";
         echo '<link rel="canonical" href="' . esc_url($url) . '">' . "\n";
         echo '<meta property="og:site_name" content="' . esc_attr($site_name) . '">' . "\n";
         echo '<meta property="og:title" content="' . esc_attr($title) . '">' . "\n";
