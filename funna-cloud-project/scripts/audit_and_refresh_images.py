@@ -228,8 +228,17 @@ class ModelPool:
 def normalize_image_key(url: str) -> str:
     if not url:
         return ""
-    parsed = urllib.parse.urlparse(url.strip())
-    return f"{parsed.netloc.lower()}{parsed.path}".rstrip("/")
+    u = urllib.parse.unquote(url.strip())
+    parsed = urllib.parse.urlparse(u)
+    host = parsed.netloc.lower()
+    path = parsed.path.rstrip("/")
+    if "wikimedia.org" in host:
+        fname = path.split("/")[-1]
+        fname = re.sub(r"^\d+px-", "", fname)
+        return f"wiki:{fname.lower()}"
+    if "unsplash.com" in host:
+        return f"unsplash:{path.lstrip('/').lower()}"
+    return f"{host}{path.lower()}"
 
 
 def merge_url_params(base_url: str, params: Dict[str, str]) -> str:
@@ -506,10 +515,90 @@ def print_audit_summary(rows: List[Dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def clean_html_text(raw: str) -> str:
-    txt = re.sub(r"<[^>]+>", "", raw or "")
+    # Remove hidden display:none spans MediaWiki embeds in Artist metadata before stripping tags
+    cleaned = re.sub(r'<[^>]+display\s*:\s*none[^>]*>.*?</[a-z0-9]+>', ' ', raw or '', flags=re.I | re.S)
+    txt = re.sub(r"<[^>]+>", " ", cleaned)
     txt = html_lib.unescape(txt)
     txt = re.sub(r"\s+", " ", txt).strip()
+    # Collapse exact duplicated halves like "CMASSIE CMASSIE" or "Unknown author Unknown author"
+    words = txt.split(" ")
+    if len(words) >= 2 and len(words) % 2 == 0:
+        half = len(words) // 2
+        if words[:half] == words[half:]:
+            txt = " ".join(words[:half])
+    if len(txt) >= 6 and len(txt) % 2 == 0 and txt[: len(txt) // 2] == txt[len(txt) // 2 :]:
+        txt = txt[: len(txt) // 2]
     return txt
+
+
+def sanitize_photo_attribution(
+    raw_credit: str,
+    credit_url: str = "",
+    hero_url: str = "",
+    license_hint: str = "",
+) -> str:
+    """Shared sanitizer formatting Wikimedia credits as '{Author} ({License}) via Wikimedia Commons'
+    and Unsplash credits as '{Clean Author}' (rendered as 'Photo by {Author} on Unsplash' in PHP).
+    Strips 'Original uploader was X at en.wikipedia', 'User:', HTML tags, GPS/EXIF strings,
+    timestamps, 'Own work', and duplicate '(Wikimedia Commons)' suffixes.
+    """
+    txt = clean_html_text(raw_credit or "")
+    if not txt and not license_hint:
+        return ""
+
+    is_wiki = (
+        "wikimedia.org" in (credit_url or "").lower()
+        or "wikimedia.org" in (hero_url or "").lower()
+        or "wikimedia" in txt.lower()
+        or "wikipedia" in txt.lower()
+        or "wikivoyage" in txt.lower()
+    )
+
+    lic = clean_html_text(license_hint or "")
+    lic_match = re.search(
+        r"\(((?:CC\s*BY(?:-SA)?(?:\s*[0-9.]+)?(?:\s+[a-z]{2,3})?|CC0(?:\s*1\.0)?|Public\s+domain|PD-[A-Za-z0-9-]+|CC))\)",
+        txt,
+        flags=re.I,
+    )
+    if lic_match:
+        if not lic:
+            lic = re.sub(r"\s+", " ", lic_match.group(1)).strip()
+        txt = txt.replace(lic_match.group(0), " ")
+    if lic and (lic.lower() == "public domain" or lic.lower().startswith("pd-")):
+        lic = "Public Domain"
+
+    txt = re.sub(r"^Photo\s+by\s+", "", txt, flags=re.I)
+    m_up = re.search(r"Original\s+uploader\s+was\s+(.+?)\s+at\s+[a-z0-9._-]+", txt, flags=re.I)
+    if m_up:
+        txt = m_up.group(1)
+
+    txt = re.sub(r"^\(WT-[a-z-]+\)\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\s+at\s+(?:[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\s+at\s+English\s+(?:Wikipedia|Wikivoyage)\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\b(?:Camera|Object)\s+location.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\bTransferred\s+from\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\(\s*user:[^)]+\)", "", txt, flags=re.I)
+    txt = re.sub(r",?\s*\bUser:\s*[A-Za-z0-9._-]+", "", txt, flags=re.I)
+    txt = re.sub(r"\(\s*(?:talk|contribs|unsigned|Flickr|Own\s+work)\s*\)", "", txt, flags=re.I)
+    txt = re.sub(r"\b(?:Own\s+work(?:\s+by)?|Self-photographed)\b", "", txt, flags=re.I)
+    txt = re.sub(r"\b\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?\b", "", txt)
+    txt = re.sub(r"\b\d{1,2}:\d{2}(?:,\s*\d{1,2}\s+[A-Za-z]+\s+\d{4})?\b", "", txt)
+    txt = re.sub(r"(?:\s*(?:/|\||-|–|—)?\s*(?:via\s+)?\(?\s*Wikimedia\s+Commons\s*\)?)+", "", txt, flags=re.I)
+    txt = re.sub(r"\s+on\s+Unsplash\s*$", "", txt, flags=re.I)
+    txt = re.sub(r"^User:\s*", "", txt.strip(), flags=re.I)
+    txt = re.sub(r"^User\s+(?=[A-Z0-9_])", "", txt.strip())
+    txt = re.sub(r"\s+from\s+[A-Z][A-Za-z .,-]{3,35}$", "", txt.strip())
+    txt = re.sub(r"\s+", " ", txt).strip(" \t\n\r,;:/|-–—()")
+
+    if is_wiki:
+        if not txt or txt.lower() in ("wikimedia", "commons", "wikimedia commons", "unknown", "unknown author"):
+            txt = "Wikimedia Contributor"
+        if len(txt) > 42:
+            txt = txt[:40].rstrip() + "…"
+        clean_lic = lic or "CC BY-SA"
+        return f"{txt} ({clean_lic}) via Wikimedia Commons"
+
+    return txt or "Unsplash Photographer"
 
 
 def search_wikimedia_candidates(query: str, used_keys: Set[str]) -> List[Dict[str, Any]]:
@@ -571,18 +660,21 @@ def search_wikimedia_candidates(query: str, used_keys: Set[str]) -> List[Dict[st
             continue
 
         thumb_640 = full_url.replace("/1600px-", "/640px-") if "/1600px-" in full_url else full_url
-        artist = clean_html_text((ext.get("Artist") or {}).get("value") or "")
-        artist = re.sub(r"^User:", "", artist, flags=re.I).strip() or "Wikimedia Commons"
-        if len(artist) > 42:
-            artist = artist[:40].rstrip() + "…"
+        raw_artist = clean_html_text((ext.get("Artist") or {}).get("value") or "")
         desc_snip = clean_html_text((ext.get("ImageDescription") or {}).get("value") or "")[:180]
         desc_url = str(ii.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}")
+        clean_credit = sanitize_photo_attribution(
+            raw_artist,
+            credit_url=desc_url,
+            hero_url=full_url,
+            license_hint=lic_short or "CC BY-SA",
+        )
 
         candidates.append({
             "title": title,
             "hero_url": full_url,
             "thumb_url": thumb_640,
-            "credit_name": f"{artist} ({lic_short or 'CC'}) via Wikimedia Commons",
+            "credit_name": clean_credit,
             "credit_url": desc_url,
             "description": desc_snip,
         })

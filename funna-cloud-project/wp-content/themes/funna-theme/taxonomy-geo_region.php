@@ -57,22 +57,22 @@ $sections_cfg = array(
         'fallback' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
     ),
     'accommodations' => array(
-        'label'    => 'Points & Luxury Stays',
+        'label'    => 'Stays',
         'tab'      => 'Stays',
         'icon'     => 'bed-double',
         'cta'      => 'View Stay',
         'fallback' => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80',
     ),
     'dining' => array(
-        'label'    => 'Curated Dining',
+        'label'    => 'Dining',
         'tab'      => 'Dining',
         'icon'     => 'utensils',
         'cta'      => 'View Table',
         'fallback' => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80',
     ),
     'activities' => array(
-        'label'    => 'Activities & Experiences',
-        'tab'      => 'Things to Do',
+        'label'    => 'Activities',
+        'tab'      => 'Activities',
         'icon'     => 'sparkles',
         'cta'      => 'View Activity',
         'fallback' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80',
@@ -204,7 +204,7 @@ foreach ($child_terms as $child) {
         if ($d_match) {
             $c_url   = $d_match['url'];
             $c_img   = $d_match['img'];
-            $c_sub   = $d_match['vibe'] !== '' ? $d_match['vibe'] : 'Points Stays, Dining & Activities';
+            $c_sub   = $d_match['vibe'] !== '' ? $d_match['vibe'] : 'Stays, Dining & Activities';
             $c_count = isset($counts_by_loc[$d_match['slug']]) ? (int) $counts_by_loc[$d_match['slug']] : (int) $child->count;
         } else {
             $tlink = get_term_link($child, 'geo_region');

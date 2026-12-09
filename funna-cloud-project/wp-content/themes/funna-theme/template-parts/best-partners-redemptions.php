@@ -20,18 +20,36 @@ if ( empty( $items ) ) {
 }
 
 $is_dest = ( $context === 'destination' );
+$points_items_count   = 0;
+$boutique_items_count = 0;
+foreach ( $items as $_it ) {
+    if ( ! empty( $_it['is_independent'] ) ) {
+        $boutique_items_count++;
+    } else {
+        $points_items_count++;
+    }
+}
+
 $eyebrow = $is_dest
     ? 'Best Partners to Use • Sweet-Spot Ranking'
     : 'Best Partners to Use • Hall of Fame';
-$heading = ( $is_dest && $subject_name !== '' )
-    ? "Top 10 Points Redemptions in {$subject_name}"
-    : 'Best Partners to Use: Top 10 Redemptions';
+if ( $is_dest && $subject_name !== '' ) {
+    $heading = ( $points_items_count > 0 )
+        ? "Top Points Redemptions in {$subject_name}"
+        : "Curated Boutique Stays in {$subject_name}";
+} else {
+    $heading = 'Best Partners to Use: Top 10 Redemptions';
+}
 $subhead = $is_dest
-    ? "Our top-ranked award sweet spots based on real cents-per-point value, transfer ratios, and waived resort fees—filter by your points wallet and jump straight into any Stay guide."
+    ? "Ranked #1–#{$points_items_count} by real cents-per-point value, transfer ratios, and waived resort fees" . ( $boutique_items_count > 0 ? ', followed by curated boutique cash & portal stays.' : '—filter by your points wallet and jump straight into any Stay guide.' )
     : "Our ten highest-conviction hotel award sweet spots across the globe—handpicked for outsized cents-per-point value, 1:1 transfer ratios, and waived resort fees.";
 
+$all_tab_label = $is_dest
+    ? ( $boutique_items_count > 0 ? 'All Stays (' . count( $items ) . ')' : 'All Top ' . count( $items ) )
+    : 'All Top ' . count( $items );
+
 $filter_tabs = array(
-    array( 'code' => 'all',         'label' => 'All Top ' . count( $items ) ),
+    array( 'code' => 'all',         'label' => $all_tab_label ),
     array( 'code' => 'chase',       'label' => 'Chase UR' ),
     array( 'code' => 'amex',        'label' => 'Amex MR' ),
     array( 'code' => 'bilt',        'label' => 'Bilt' ),
@@ -100,19 +118,34 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
             <?php endforeach; ?>
         </div>
 
-        <!-- Ranked Top 10 Grid -->
+        <!-- Ranked Top Points Stays (+ Curated Boutique Cash/Portal Stays after ranked points properties) -->
         <div data-redemption-grid class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <?php foreach ( $items as $item ) :
-                $eco_attr = implode( ',', $item['ecosystems'] );
+                $is_ind   = ! empty( $item['is_independent'] );
+                $eco_attr = $is_ind ? '' : implode( ',', (array) $item['ecosystems'] );
                 $loc_bits = array_filter( array(
                     !$is_dest ? $item['destination_name'] : $item['neighborhood'],
                     !$is_dest ? $item['country'] : '',
                 ) );
                 $loc_str = implode( ', ', $loc_bits );
-                $rank_bg = ( $item['rank'] <= 3 ) ? 'bg-funna-red text-white border-white/30' : 'bg-funna-navy text-white border-white/25';
+                $rank_bg = ( ! $is_ind && $item['rank'] <= 3 ) ? 'bg-funna-red text-white border-white/30' : 'bg-funna-navy text-white border-white/25';
+
+                $tier_raw   = isset( $item['tier'] ) ? trim( (string) $item['tier'] ) : '';
+                $tier_clean = ( ! $is_ind && $tier_raw !== '' && stripos( $tier_raw, 'boutique' ) === false && stripos( $tier_raw, 'independent' ) === false )
+                    ? $tier_raw
+                    : '';
+                $meta_badges = array();
+                if ( $tier_clean !== '' ) {
+                    $meta_badges[] = $tier_clean;
+                }
+                if ( ! $is_ind && ! empty( $item['waives_fees'] ) ) {
+                    $meta_badges[] = '$0 Resort Fee on Points';
+                }
+                $meta_badge_line = implode( ' • ', $meta_badges );
             ?>
                 <article data-redemption-card
                          data-ecosystems="<?php echo esc_attr( $eco_attr ); ?>"
+                         data-stay-type="<?php echo $is_ind ? 'independent-cash' : 'points'; ?>"
                          class="group bg-funna-cream/45 hover:bg-white rounded-2xl border border-funna-navy/10 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 transition-all duration-300 flex flex-col sm:flex-row">
 
                     <!-- Left / Top Thumbnail -->
@@ -125,24 +158,37 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                             <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-funna-navy/20"></div>
                         </a>
 
-                        <!-- Rank Medal + CPP Badge -->
-                        <div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
-                            <div class="px-2.5 py-1 rounded-full border text-xs font-black tracking-wider shadow-md <?php echo esc_attr( $rank_bg ); ?>">
-                                #<?php echo esc_html( $item['rank'] ); ?>
-                            </div>
-                            <div class="px-2.5 py-1 rounded-full bg-funna-teal text-white text-[11px] font-black shadow-md">
-                                <?php echo esc_html( $item['cpp_label'] ); ?>
-                            </div>
+                        <!-- Rank Medal + CPP Badge (or Boutique / Cash & Portal Stay Pill) -->
+                        <div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none max-w-[calc(100%-4rem)]">
+                            <?php if ( $is_ind ) : ?>
+                                <div class="px-2.5 py-1 rounded-full bg-funna-navy/90 border border-white/25 text-white text-[10px] font-black uppercase tracking-wider shadow-md truncate">
+                                    Boutique / Cash &amp; Portal Stay
+                                </div>
+                            <?php else : ?>
+                                <div class="px-2.5 py-1 rounded-full border text-xs font-black tracking-wider shadow-md <?php echo esc_attr( $rank_bg ); ?>">
+                                    #<?php echo esc_html( $item['rank'] ); ?>
+                                </div>
+                                <div class="px-2.5 py-1 rounded-full bg-funna-teal text-white text-[11px] font-black shadow-md">
+                                    <?php echo esc_html( $item['cpp_label'] ); ?>
+                                </div>
+                            <?php endif; ?>
                         </div>
 
                         <?php echo funna_render_save_button( $item['post_id'], 'card', 'absolute top-3 right-3 z-20' ); ?>
 
-                        <!-- Sweet-Spot Tag -->
+                        <!-- Sweet-Spot / Boutique Tag -->
                         <div class="absolute bottom-3 left-3 right-3 pointer-events-none">
-                            <span class="inline-flex items-center gap-1 bg-funna-navy/85 backdrop-blur-md border border-white/20 text-funna-teal text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full max-w-full truncate">
-                                <i data-lucide="zap" class="w-3 h-3 shrink-0"></i>
-                                <span class="truncate"><?php echo esc_html( $item['sweet_spot_tag'] ); ?></span>
-                            </span>
+                            <?php if ( $is_ind ) : ?>
+                                <span class="inline-flex items-center gap-1 bg-funna-navy/85 backdrop-blur-md border border-white/20 text-white/90 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full max-w-full truncate">
+                                    <i data-lucide="building-2" class="w-3 h-3 text-funna-teal shrink-0"></i>
+                                    <span class="truncate">Boutique / Cash &amp; Portal Stay</span>
+                                </span>
+                            <?php else : ?>
+                                <span class="inline-flex items-center gap-1 bg-funna-navy/85 backdrop-blur-md border border-white/20 text-funna-teal text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full max-w-full truncate">
+                                    <i data-lucide="zap" class="w-3 h-3 shrink-0"></i>
+                                    <span class="truncate"><?php echo esc_html( $item['sweet_spot_tag'] ); ?></span>
+                                </span>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -155,9 +201,9 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                                     <span class="truncate"><?php echo esc_html( $loc_str ); ?></span>
                                 </span>
                             <?php endif; ?>
-                            <?php if ( $item['waives_fees'] ) : ?>
+                            <?php if ( $meta_badge_line !== '' ) : ?>
                                 <span class="text-[10px] font-black uppercase tracking-wider text-funna-teal shrink-0">
-                                    $0 Resort Fee
+                                    <?php echo esc_html( $meta_badge_line ); ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -168,12 +214,19 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                             </a>
                         </h3>
 
-                        <!-- Partner Path Pill -->
+                        <!-- Partner Path Pill (or Boutique Cash/Portal Pill — zero transferable points claims on independents) -->
                         <div class="inline-flex items-center gap-1.5 self-start bg-funna-navy/5 border border-funna-navy/10 rounded-lg px-2.5 py-1 mb-2.5 max-w-full">
-                            <i data-lucide="arrow-left-right" class="w-3 h-3 text-funna-teal shrink-0"></i>
-                            <span class="text-[11px] font-extrabold text-funna-navy truncate">
-                                <?php echo esc_html( $item['partner_badge'] ); ?>
-                            </span>
+                            <?php if ( $is_ind ) : ?>
+                                <i data-lucide="sparkles" class="w-3 h-3 text-funna-teal shrink-0"></i>
+                                <span class="text-[11px] font-extrabold text-funna-navy truncate">
+                                    Boutique / Cash &amp; Portal Stay
+                                </span>
+                            <?php else : ?>
+                                <i data-lucide="arrow-left-right" class="w-3 h-3 text-funna-teal shrink-0"></i>
+                                <span class="text-[11px] font-extrabold text-funna-navy truncate">
+                                    <?php echo esc_html( $item['partner_badge'] ); ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Strategy Callout -->
@@ -184,9 +237,9 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                         <!-- Points vs Cash + CTAs -->
                         <div class="mt-auto pt-3 border-t border-funna-navy/10 space-y-2.5">
                             <div class="grid grid-cols-2 gap-2">
-                                <div class="bg-white rounded-xl px-2.5 py-1.5 border border-funna-teal/25">
-                                    <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400">Award Rate</span>
-                                    <span class="text-xs font-black text-funna-navy"><?php echo esc_html( $item['points_label'] ); ?></span>
+                                <div class="bg-white rounded-xl px-2.5 py-1.5 border <?php echo $is_ind ? 'border-funna-navy/10' : 'border-funna-teal/25'; ?>">
+                                    <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400"><?php echo $is_ind ? 'Booking Path' : 'Award Rate'; ?></span>
+                                    <span class="text-xs font-black text-funna-navy"><?php echo esc_html( $is_ind ? 'Cash / Portal Stay' : $item['points_label'] ); ?></span>
                                 </div>
                                 <div class="bg-white rounded-xl px-2.5 py-1.5 border border-gray-100">
                                     <span class="block text-[9px] font-black uppercase tracking-wider text-gray-400">Typical Cash</span>
@@ -242,7 +295,8 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                 card.style.display = '';
                 return;
             }
-            var ecos = (card.getAttribute('data-ecosystems') || '').split(',');
+            var rawEcos = card.getAttribute('data-ecosystems') || '';
+            var ecos = rawEcos ? rawEcos.split(',').filter(Boolean) : [];
             card.style.display = ecos.indexOf(code) !== -1 ? '' : 'none';
         });
     }

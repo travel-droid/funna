@@ -224,7 +224,7 @@
     ?>
 
     <div class="max-w-7xl mx-auto px-6 lg:px-10 mb-10">
-        <?php funna_render_best_card_box('destination', $dest_id, 'grid', 6, $dest_short_name); ?>
+        <?php funna_render_best_card_box('destination', $dest_id, 'grid', 3, $dest_short_name); ?>
     </div>
 
     <?php if ($show_concierge_map) :
@@ -484,14 +484,126 @@
                         </div>
                     </div>
 
-                    <div data-fly-results class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1"></div>
+                    <div data-fly-results class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+                        <?php
+                        $short_partner_map = array(
+                            'Chase Ultimate Rewards'  => 'Chase UR',
+                            'Amex Membership Rewards' => 'Amex MR',
+                            'Bilt Rewards'            => 'Bilt',
+                            'Capital One Miles'       => 'Capital One',
+                            'Citi ThankYou'           => 'Citi ThankYou',
+                        );
+                        foreach ($dest_routes as $r) :
+                            $orig_code    = strtoupper(trim((string) ($r['origin_code'] ?? '')));
+                            $dest_code_r  = strtoupper(trim((string) ($r['dest_code'] ?? $primary_iata)));
+                            $orig_city_r  = preg_replace('/\s*\/.*$/', '', (string) ($r['origin_city'] ?? $orig_code));
+                            $dest_city_r  = preg_replace('/\s*\(.*$/', '', (string) ($r['dest_city'] ?? $dest_code_r));
+                            $is_direct_r  = !empty($r['is_direct']);
+                            $dur_num      = isset($r['duration_hours']) ? (float) $r['duration_hours'] : 0.0;
+                            $dur_str      = $dur_num > 0 ? rtrim(rtrim(number_format($dur_num, 1, '.', ''), '0'), '.') . 'h' : '';
+                            $air_code     = trim((string) ($r['airline_code'] ?? ''));
+                            $air_name     = trim((string) ($r['airline_name'] ?? ''));
+                            $prog_name    = trim((string) ($r['program_name'] ?? ''));
+                            $alliance_val = trim((string) ($r['alliance'] ?? ''));
+                            $season_val   = trim((string) ($r['seasonality'] ?? ''));
+                            $notes_val    = trim((string) ($r['sweet_spot_notes'] ?? ''));
+                            $partners_r   = (!empty($r['transfer_partners']) && is_array($r['transfer_partners'])) ? $r['transfer_partners'] : array();
+                            $route_gf_url = 'https://www.google.com/travel/flights?q=' . rawurlencode('Economy flights from ' . $orig_code . ' to ' . $dest_code_r) . '&hl=en&gl=us&curr=USD';
+                        ?>
+                            <article class="bg-white rounded-2xl border border-funna-navy/10 hover:border-funna-teal/50 hover:shadow-md transition-all p-4 sm:p-5 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-gray-100">
+                                        <div class="min-w-0">
+                                            <span class="inline-block font-mono text-sm sm:text-base font-black tracking-wider px-2 py-0.5 rounded-lg bg-funna-navy text-white"><?php echo esc_html($orig_code); ?></span>
+                                            <span class="block text-[11px] font-bold text-gray-500 truncate mt-1"><?php echo esc_html($orig_city_r); ?></span>
+                                        </div>
+
+                                        <div class="flex-1 flex flex-col items-center px-2 min-w-[95px]">
+                                            <div class="flex items-center gap-1.5 mb-1">
+                                                <?php if ($is_direct_r) : ?>
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-funna-teal/15 text-funna-navy border border-funna-teal/35">Nonstop</span>
+                                                <?php else : ?>
+                                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-200">1-Stop</span>
+                                                <?php endif; ?>
+                                                <?php if ($dur_str !== '') : ?>
+                                                    <span class="text-[11px] font-extrabold text-funna-navy/60"><?php echo esc_html($dur_str); ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                            <div class="w-full flex items-center gap-1 text-funna-teal">
+                                                <span class="h-px flex-1 bg-funna-navy/15"></span>
+                                                <i data-lucide="plane" class="w-3.5 h-3.5 shrink-0"></i>
+                                                <span class="h-px flex-1 bg-funna-navy/15"></span>
+                                            </div>
+                                        </div>
+
+                                        <div class="min-w-0 text-right">
+                                            <span class="inline-block font-mono text-sm sm:text-base font-black tracking-wider px-2 py-0.5 rounded-lg bg-funna-teal/20 text-funna-navy border border-funna-teal/40"><?php echo esc_html($dest_code_r); ?></span>
+                                            <span class="block text-[11px] font-bold text-gray-500 truncate mt-1"><?php echo esc_html($dest_city_r); ?></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <?php if ($air_code !== '') : ?>
+                                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-funna-navy text-white font-mono text-[10px] font-black shrink-0"><?php echo esc_html($air_code); ?></span>
+                                            <?php endif; ?>
+                                            <p class="text-xs font-black text-funna-navy truncate">
+                                                <?php echo esc_html($air_name); ?>
+                                                <?php if ($prog_name !== '') : ?>
+                                                    <span class="text-funna-navy/45">&bull;</span>
+                                                    <span class="text-funna-teal"><?php echo esc_html($prog_name); ?></span>
+                                                <?php endif; ?>
+                                            </p>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <?php if ($alliance_val !== '' && $alliance_val !== 'None' && $alliance_val !== 'Non-Alliance') : ?>
+                                                <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-funna-navy/5 text-funna-navy/70 border border-funna-navy/10"><?php echo esc_html($alliance_val); ?></span>
+                                            <?php endif; ?>
+                                            <?php if ($season_val !== '' && strtolower($season_val) !== 'year-round') : ?>
+                                                <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200"><?php echo esc_html($season_val); ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <?php if ($notes_val !== '') : ?>
+                                        <p class="text-xs text-gray-600 leading-relaxed"><?php echo esc_html($notes_val); ?></p>
+                                    <?php endif; ?>
+
+                                    <?php if (!empty($partners_r)) : ?>
+                                        <div class="flex flex-wrap items-center gap-1.5 mt-3">
+                                            <span class="text-[9px] font-black uppercase tracking-wider text-funna-navy/50 mr-0.5">Transfer 1:1:</span>
+                                            <?php foreach ($partners_r as $pt) :
+                                                $pt_short = isset($short_partner_map[$pt]) ? $short_partner_map[$pt] : $pt;
+                                            ?>
+                                                <span class="text-[10px] font-black bg-funna-cream text-funna-navy px-2.5 py-0.5 rounded-full border border-funna-navy/10"><?php echo esc_html($pt_short); ?></span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-3 mt-3.5 pt-3 border-t border-gray-100">
+                                    <?php if (!empty($r['permalink'])) : ?>
+                                        <a href="<?php echo esc_url($r['permalink']); ?>" class="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-funna-navy hover:text-funna-teal transition-colors">Route Guide &rarr;</a>
+                                    <?php else : ?>
+                                        <span></span>
+                                    <?php endif; ?>
+                                    <a href="<?php echo esc_url($route_gf_url); ?>"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-funna-cream hover:bg-funna-navy text-funna-navy hover:text-white border border-funna-navy/15 text-[10px] font-black uppercase tracking-wider transition-colors whitespace-nowrap">
+                                        Live Fares (<?php echo esc_html($orig_code); ?> &rarr; <?php echo esc_html($dest_code_r); ?>) &nearr;
+                                    </a>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <?php render_destination_carousel('accommodations', 'Luxury Stays', 'Where to maximize your points and elite status.', $dest_short_name); ?>
-        <?php render_destination_carousel('activities', 'Must-Do Activities', 'Experiences that make this trip unforgettable.', $dest_short_name); ?>
-        <?php render_destination_carousel('dining', 'Local Flavors', 'Curated dining for the premium traveler.', $dest_short_name); ?>
+        <?php render_destination_carousel('accommodations', 'Stays', 'Where to maximize your points and elite status.', $dest_short_name); ?>
+        <?php render_destination_carousel('activities', 'Activities', 'Experiences that make this trip unforgettable.', $dest_short_name); ?>
+        <?php render_destination_carousel('dining', 'Dining', 'Standout tables and local favorites for the premium traveler.', $dest_short_name); ?>
     </div>
 </article>
 </main>

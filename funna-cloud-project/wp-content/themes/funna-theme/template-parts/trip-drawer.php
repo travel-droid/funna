@@ -11,6 +11,7 @@ $trip_config = array(
 );
 $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) );
 ?>
+<div id="trip-drawer" data-nosnippet>
 <script id="funna-trip-config" type="application/json"><?php echo $config_json; ?></script>
 
 <div id="funna-trip-drawer"
@@ -79,30 +80,8 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
         <!-- Scrollable Body -->
         <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
 
-            <!-- Empty State -->
-            <div id="funna-trip-empty" class="bg-white rounded-2xl border border-funna-navy/10 p-6 text-center shadow-sm space-y-4 my-4">
-                <div class="w-12 h-12 mx-auto rounded-full bg-funna-cream border border-funna-navy/10 flex items-center justify-center text-funna-red">
-                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-                </div>
-                <div>
-                    <h3 class="text-xl font-black text-funna-navy font-heading mb-1.5">
-                        Build Your Dream Points Trip
-                    </h3>
-                    <p class="text-xs sm:text-sm text-gray-500 leading-relaxed">
-                        Tap the heart icon on any hotel, curated restaurant, or activity across Fun-na Travel to calculate live points needed, out-of-pocket cash, and shareable itineraries.
-                    </p>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
-                    <a href="<?php echo esc_url( home_url( '/destinations/' ) ); ?>"
-                       class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-full bg-funna-cream border border-funna-navy/15 text-funna-navy text-[10px] font-black uppercase tracking-wider hover:bg-funna-navy hover:text-white transition-colors">
-                        Explore Destinations
-                    </a>
-                    <a href="<?php echo esc_url( home_url( '/points-finder/' ) ); ?>"
-                       class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-full bg-funna-red text-white text-[10px] font-black uppercase tracking-wider hover:bg-funna-navy transition-colors shadow-sm">
-                        Points Finder &rarr;
-                    </a>
-                </div>
-            </div>
+            <!-- Empty State (injected client-side by trip-drawer.js so bots never crawl empty-state UI copy) -->
+            <div id="funna-trip-empty" class="bg-white rounded-2xl border border-funna-navy/10 p-6 text-center shadow-sm space-y-4 my-4"></div>
 
             <!-- Populated Content -->
             <div id="funna-trip-content" class="hidden space-y-4">
@@ -203,4 +182,5 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
         </div>
 
     </div>
+</div>
 </div>

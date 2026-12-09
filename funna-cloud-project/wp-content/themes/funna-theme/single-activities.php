@@ -247,7 +247,7 @@
                     <div>
                         <span class="eyebrow !mb-0.5">Make a Day of It</span>
                         <h2 id="act-nearby-heading" class="text-2xl font-black text-funna-navy font-heading leading-tight">
-                            Pair It With Nearby Dining &amp; Points Stays
+                            Pair It With Nearby Dining &amp; Stays
                         </h2>
                     </div>
 
@@ -434,7 +434,7 @@
                     </div>
                 </section>
 
-                <?php funna_render_best_card_box('activity', $pid, 'stack', 6); ?>
+                <?php funna_render_best_card_box('activity', $pid, 'stack', 3); ?>
 
             </div>
         </aside>

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import html as html_lib
 import time
 import base64
 import threading
@@ -355,6 +356,65 @@ def ensure_activity_types(
     return term_ids
 
 
+def sanitize_photo_attribution(raw_credit: str, credit_url: str = "", hero_url: str = "") -> str:
+    cleaned = re.sub(r'<[^>]+display\s*:\s*none[^>]*>.*?</[a-z0-9]+>', ' ', str(raw_credit or ''), flags=re.I | re.S)
+    txt = re.sub(r"<[^>]+>", " ", cleaned)
+    txt = re.sub(r"\s+", " ", html_lib.unescape(txt)).strip()
+    words = txt.split(" ")
+    if len(words) >= 2 and len(words) % 2 == 0 and words[: len(words) // 2] == words[len(words) // 2 :]:
+        txt = " ".join(words[: len(words) // 2])
+    if len(txt) >= 6 and len(txt) % 2 == 0 and txt[: len(txt) // 2] == txt[len(txt) // 2 :]:
+        txt = txt[: len(txt) // 2]
+    if not txt:
+        return ""
+    is_wiki = (
+        "wikimedia.org" in str(credit_url or "").lower()
+        or "wikimedia.org" in str(hero_url or "").lower()
+        or "wikimedia" in txt.lower()
+        or "wikipedia" in txt.lower()
+        or "wikivoyage" in txt.lower()
+    )
+    lic = ""
+    lic_match = re.search(
+        r"\(((?:CC\s*BY(?:-SA)?(?:\s*[0-9.]+)?(?:\s+[a-z]{2,3})?|CC0(?:\s*1\.0)?|Public\s+domain|PD-[A-Za-z0-9-]+|CC))\)",
+        txt,
+        flags=re.I,
+    )
+    if lic_match:
+        lic = re.sub(r"\s+", " ", lic_match.group(1)).strip()
+        if lic.lower() == "public domain" or lic.lower().startswith("pd-"):
+            lic = "Public Domain"
+        txt = txt.replace(lic_match.group(0), " ")
+    txt = re.sub(r"^Photo\s+by\s+", "", txt, flags=re.I)
+    m_up = re.search(r"Original\s+uploader\s+was\s+(.+?)\s+at\s+[a-z0-9._-]+", txt, flags=re.I)
+    if m_up:
+        txt = m_up.group(1)
+    txt = re.sub(r"^\(WT-[a-z-]+\)\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\s+at\s+(?:[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\s+at\s+English\s+(?:Wikipedia|Wikivoyage)\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\b(?:Camera|Object)\s+location.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\bTransferred\s+from\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\(\s*user:[^)]+\)", "", txt, flags=re.I)
+    txt = re.sub(r",?\s*\bUser:\s*[A-Za-z0-9._-]+", "", txt, flags=re.I)
+    txt = re.sub(r"\(\s*(?:talk|contribs|unsigned|Flickr|Own\s+work)\s*\)", "", txt, flags=re.I)
+    txt = re.sub(r"\b(?:Own\s+work(?:\s+by)?|Self-photographed)\b", "", txt, flags=re.I)
+    txt = re.sub(r"\b\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}(?::\d{2})?)?\b", "", txt)
+    txt = re.sub(r"\b\d{1,2}:\d{2}(?:,\s*\d{1,2}\s+[A-Za-z]+\s+\d{4})?\b", "", txt)
+    txt = re.sub(r"(?:\s*(?:/|\||-|–|—)?\s*(?:via\s+)?\(?\s*Wikimedia\s+Commons\s*\)?)+", "", txt, flags=re.I)
+    txt = re.sub(r"\s+on\s+Unsplash\s*$", "", txt, flags=re.I)
+    txt = re.sub(r"^User:\s*", "", txt.strip(), flags=re.I)
+    txt = re.sub(r"^User\s+(?=[A-Z0-9_])", "", txt.strip())
+    txt = re.sub(r"\s+from\s+[A-Z][A-Za-z .,-]{3,35}$", "", txt.strip())
+    txt = re.sub(r"\s+", " ", txt).strip(" \t\n\r,;:/|-–—()")
+    if is_wiki:
+        if not txt or txt.lower() in ("wikimedia", "commons", "wikimedia commons", "unknown", "unknown author"):
+            txt = "Wikimedia Contributor"
+        if len(txt) > 42:
+            txt = txt[:40].rstrip() + "…"
+        return f"{txt} ({lic or 'CC BY-SA'}) via Wikimedia Commons"
+    return txt or "Unsplash Photographer"
+
+
 def sync_row_to_wp(
     row_data,
     post_type: str,
@@ -377,6 +437,12 @@ def sync_row_to_wp(
     loc_slug = str(data.get("location_slug") or "").strip().lower()
     if post_type in GEO_POST_TYPES and not data.get("destination_types") and loc_slug in dest_types_by_slug:
         data["destination_types"] = dest_types_by_slug[loc_slug]
+    if data.get("photo_credit_name"):
+        data["photo_credit_name"] = sanitize_photo_attribution(
+            data.get("photo_credit_name") or "",
+            data.get("photo_credit_url") or "",
+            data.get("hero_image_url") or "",
+        )
 
     post_title = (
         data.get("post_title")

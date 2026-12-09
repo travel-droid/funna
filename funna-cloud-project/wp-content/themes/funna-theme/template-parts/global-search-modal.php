@@ -32,9 +32,12 @@ foreach ($popular_dests_q->posts as $dp) {
     display: none;
 }
 </style>
+<div id="global-search-modal" data-nosnippet>
 <div id="funna-search-modal"
      data-nosnippet
      data-index-url="<?php echo esc_url(rest_url('funna/v1/search-index')); ?>"
+     data-destinations-url="<?php echo esc_url(home_url('/destinations/')); ?>"
+     data-points-finder-url="<?php echo esc_url(home_url('/points-finder/')); ?>"
      role="dialog"
      aria-modal="true"
      aria-label="Global site search"
@@ -143,7 +146,7 @@ foreach ($popular_dests_q->posts as $dp) {
                             </div>
                             <div class="min-w-0">
                                 <p class="text-xs sm:text-sm font-black font-heading leading-snug text-white">
-                                    Points Finder Tool &rarr;
+                                    Points Finder &rarr;
                                 </p>
                                 <p class="text-[11px] text-white/75 truncate">
                                     Reverse-search 350+ stays by balance
@@ -171,38 +174,14 @@ foreach ($popular_dests_q->posts as $dp) {
                 </div>
             </div>
 
-            <!-- Loading Indicator (only shown briefly if index hasn't arrived yet) -->
-            <div id="funna-search-loading" class="hidden py-8 text-center text-xs font-bold text-funna-navy/60">
-                Loading instant search index&hellip;
-            </div>
+            <!-- Loading Indicator (injected client-side by global-search.js) -->
+            <div id="funna-search-loading" class="hidden py-8 text-center text-xs font-bold text-funna-navy/60"></div>
 
             <!-- Live Grouped Results -->
             <div id="funna-search-results" role="listbox" aria-label="Search results" class="hidden space-y-4"></div>
 
-            <!-- Zero-Results State -->
-            <div id="funna-search-zero" class="hidden py-6 text-center space-y-3">
-                <div class="w-11 h-11 mx-auto rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">
-                    <i data-lucide="search-x" class="w-5 h-5 text-funna-teal"></i>
-                </div>
-                <div>
-                    <p class="text-base font-black text-funna-navy font-heading">
-                        No matches found for &ldquo;<span id="funna-search-zero-term"></span>&rdquo;
-                    </p>
-                    <p class="text-xs text-gray-500 mt-1">
-                        Try searching by city, hotel brand (Hyatt, Marriott, Hilton), cuisine, or &ldquo;Michelin&rdquo;.
-                    </p>
-                </div>
-                <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                    <a href="<?php echo esc_url(home_url('/destinations/')); ?>"
-                       class="px-4 py-2 rounded-full bg-funna-cream border border-funna-navy/15 text-funna-navy text-[10px] font-black tracking-brand hover:bg-funna-navy hover:text-white transition-colors">
-                        Explore Destinations
-                    </a>
-                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>"
-                       class="px-4 py-2 rounded-full bg-funna-red text-white text-[10px] font-black tracking-brand hover:bg-funna-navy transition-colors">
-                        Try Points Finder &rarr;
-                    </a>
-                </div>
-            </div>
+            <!-- Zero-Results State (injected client-side by global-search.js) -->
+            <div id="funna-search-zero" class="hidden py-6 text-center space-y-3"></div>
 
         </div>
 
@@ -213,4 +192,5 @@ foreach ($popular_dests_q->posts as $dp) {
             <span id="funna-search-count" class="text-funna-navy/75 font-black"></span>
         </div>
     </div>
+</div>
 </div>

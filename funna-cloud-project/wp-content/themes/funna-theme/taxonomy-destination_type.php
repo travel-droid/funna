@@ -148,7 +148,7 @@ $stays_q = new WP_Query(array(
         <section>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <h2 class="text-xl md:text-2xl font-black text-funna-navy font-heading">
-                    Top Points Stays for <?php echo esc_html($term->name); ?>
+                    Top Stays for <?php echo esc_html($term->name); ?>
                 </h2>
                 <a href="<?php echo esc_url(get_post_type_archive_link('accommodations')); ?>"
                    class="text-xs font-black text-funna-teal hover:text-funna-red transition-colors">

@@ -226,7 +226,7 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
             </div>
         </div>
 
-        <?php funna_render_best_card_box('dining', $pid, 'grid', 6); ?>
+        <?php funna_render_best_card_box('dining', $pid, 'grid', 3); ?>
     </div>
 </article>
 </main>

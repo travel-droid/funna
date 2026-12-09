@@ -79,7 +79,7 @@ $trip_types = array(
                     </a>
                     <a href="<?php echo esc_url(home_url('/accommodations/')); ?>"
                        class="inline-flex items-center justify-center px-6 py-3 bg-funna-red/90 border border-white/25 text-white text-[10px] font-black tracking-brand rounded-full hover:bg-funna-navy transition-all transform hover:-translate-y-0.5 shadow-lg active:scale-95">
-                        Browse Points Stays
+                        Browse Stays
                         <i data-lucide="bed-double" class="w-3.5 h-3.5 ml-2"></i>
                     </a>
                 </div>

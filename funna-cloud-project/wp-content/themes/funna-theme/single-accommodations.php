@@ -503,7 +503,7 @@
                     </div>
                 </div>
 
-                <?php funna_render_best_card_box('accommodation', $pid, 'stack', 6); ?>
+                <?php funna_render_best_card_box('accommodation', $pid, 'stack', 3); ?>
             </div>
         </aside>
     </div>

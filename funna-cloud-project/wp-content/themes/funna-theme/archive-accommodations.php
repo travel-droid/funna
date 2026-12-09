@@ -3,12 +3,12 @@
 <main class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 pt-24 md:pt-28 pb-12">
 
     <header class="mb-4 max-w-3xl reveal">
-        <span class="eyebrow">The Portfolio</span>
+        <span class="eyebrow">Points &amp; Boutique Portfolio</span>
         <h1 class="text-3xl md:text-5xl font-black text-funna-navy mb-2 font-heading leading-tight">
-            Luxury Stays on Points
+            Stays
         </h1>
         <p class="text-gray-500 text-sm md:text-base leading-relaxed">
-            Maximize your value with our curated list of high-tier properties and elite-status sweet spots.
+            Maximize your points and elite-status sweet spots across curated award resorts and boutique properties.
         </p>
     </header>
 

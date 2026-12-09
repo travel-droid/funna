@@ -32,7 +32,7 @@ $schema = array(
             '@id'             => home_url('/compare/#breadcrumb'),
             'itemListElement' => array(
                 array('@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => home_url('/')),
-                array('@type' => 'ListItem', 'position' => 2, 'name' => 'Compare Hotels', 'item' => home_url('/compare/')),
+                array('@type' => 'ListItem', 'position' => 2, 'name' => 'Compare', 'item' => home_url('/compare/')),
             ),
         ),
     ),

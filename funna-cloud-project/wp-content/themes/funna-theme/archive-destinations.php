@@ -5,7 +5,7 @@
     <header class="mb-4 max-w-3xl reveal">
         <span class="eyebrow">Explore the World</span>
         <h1 class="text-3xl md:text-5xl font-black text-funna-navy mb-2 font-heading leading-tight">
-            Our Destinations
+            Destinations
         </h1>
         <p class="text-gray-500 text-sm md:text-base leading-relaxed">
             Browse by region, country, or trip style to uncover curated points sweet spots, luxury award stays, and local dining.

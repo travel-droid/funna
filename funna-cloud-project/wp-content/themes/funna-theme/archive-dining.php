@@ -9,7 +9,7 @@ $dining_fallback = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4
     <header class="mb-4 max-w-3xl reveal">
         <span class="eyebrow">Culinary Guide</span>
         <h1 class="text-3xl md:text-5xl font-black text-funna-navy mb-2 font-heading leading-tight">
-            Curated Dining
+            Dining
         </h1>
         <p class="text-gray-500 text-sm md:text-base leading-relaxed">
             Standout local tables, cliffside sunsets, and family-friendly favorites vetted for every itinerary.

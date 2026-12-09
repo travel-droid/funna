@@ -23,9 +23,10 @@
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Explore</h4>
                 <ul class="space-y-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
                     <li><a href="<?php echo esc_url(home_url('/destinations/')); ?>" class="hover:text-funna-teal transition-colors">Destinations</a></li>
-                    <li><a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="hover:text-funna-teal transition-colors">Points Stays</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/accommodations/')); ?>" class="hover:text-funna-teal transition-colors">Stays</a></li>
                     <li><a href="<?php echo esc_url(home_url('/dining/')); ?>" class="hover:text-funna-teal transition-colors">Dining</a></li>
                     <li><a href="<?php echo esc_url(home_url('/activities/')); ?>" class="hover:text-funna-teal transition-colors">Activities</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/about/')); ?>" class="hover:text-funna-teal transition-colors">About</a></li>
                     <li><a href="<?php echo esc_url(home_url('/contact/')); ?>" class="hover:text-funna-teal transition-colors">Contact</a></li>
                 </ul>
             </div>
@@ -33,11 +34,11 @@
             <div class="md:col-span-3 space-y-3">
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Points Strategy</h4>
                 <ul class="space-y-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    <li><a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="hover:text-funna-red transition-colors">Points Finder Tool</a></li>
-                    <li><a href="<?php echo esc_url(home_url('/compare/')); ?>" class="hover:text-funna-red transition-colors">Compare Hotels</a></li>
-                    <li><a href="<?php echo esc_url(home_url('/credit-cards/')); ?>" class="hover:text-funna-red transition-colors">Credit Card Offers</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="hover:text-funna-red transition-colors">Points Finder</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/compare/')); ?>" class="hover:text-funna-red transition-colors">Compare</a></li>
                     <li><a href="<?php echo esc_url(home_url('/transfer-partners/')); ?>" class="hover:text-funna-red transition-colors">Transfer Partners</a></li>
                     <li><a href="<?php echo esc_url(home_url('/elite-status-perks/')); ?>" class="hover:text-funna-red transition-colors">Elite Status Perks</a></li>
+                    <li><a href="<?php echo esc_url(home_url('/credit-cards/')); ?>" class="hover:text-funna-red transition-colors">Credit Card Offers</a></li>
                 </ul>
             </div>
 

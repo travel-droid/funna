@@ -11,14 +11,57 @@
     }
 
     var indexUrl = modal.getAttribute('data-index-url') || '/wp-json/funna/v1/search-index';
+    var destinationsUrl = modal.getAttribute('data-destinations-url') || '/destinations/';
+    var pointsFinderUrl = modal.getAttribute('data-points-finder-url') || '/points-finder/';
     var input = document.getElementById('funna-search-input');
     var clearBtn = document.getElementById('funna-search-clear');
     var emptyQueryEl = document.getElementById('funna-search-empty-query');
     var loadingEl = document.getElementById('funna-search-loading');
     var resultsEl = document.getElementById('funna-search-results');
     var zeroEl = document.getElementById('funna-search-zero');
-    var zeroTermEl = document.getElementById('funna-search-zero-term');
+    var zeroTermEl = null;
     var countEl = document.getElementById('funna-search-count');
+
+    function ensureLoadingRendered() {
+        if (loadingEl && !loadingEl.getAttribute('data-hydrated')) {
+            loadingEl.textContent = 'Loading instant search index\u2026';
+            loadingEl.setAttribute('data-hydrated', '1');
+        }
+    }
+
+    function ensureZeroStateRendered(termText) {
+        if (!zeroEl) return;
+        if (!zeroEl.getAttribute('data-hydrated')) {
+            zeroEl.innerHTML =
+                '<div class="w-11 h-11 mx-auto rounded-full bg-funna-cream flex items-center justify-center text-funna-navy">' +
+                    '<i data-lucide="search-x" class="w-5 h-5 text-funna-teal"></i>' +
+                '</div>' +
+                '<div>' +
+                    '<p class="text-base font-black text-funna-navy font-heading">' +
+                        'No matches found for &ldquo;<span id="funna-search-zero-term"></span>&rdquo;' +
+                    '</p>' +
+                    '<p class="text-xs text-gray-500 mt-1">' +
+                        'Try searching by country, city, hotel brand (Hyatt, Marriott, Hilton), cuisine, or &ldquo;Michelin&rdquo;.' +
+                    '</p>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">' +
+                    '<a href="' + esc(destinationsUrl) + '" class="px-4 py-2 rounded-full bg-funna-cream border border-funna-navy/15 text-funna-navy text-[10px] font-black tracking-brand hover:bg-funna-navy hover:text-white transition-colors">' +
+                        'Explore Destinations' +
+                    '</a>' +
+                    '<a href="' + esc(pointsFinderUrl) + '" class="px-4 py-2 rounded-full bg-funna-red text-white text-[10px] font-black tracking-brand hover:bg-funna-navy transition-colors">' +
+                        'Points Finder &rarr;' +
+                    '</a>' +
+                '</div>';
+            zeroEl.setAttribute('data-hydrated', '1');
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+        zeroTermEl = document.getElementById('funna-search-zero-term');
+        if (zeroTermEl) {
+            zeroTermEl.textContent = termText || '';
+        }
+    }
 
     var STORAGE_KEY = 'funna_search_idx_v7';
     var STORAGE_TTL_MS = 30 * 60 * 1000;
@@ -34,9 +77,9 @@
     var SILO_CONFIG = [
         { key: 'hub',         label: 'Regions, Countries & Hubs', icon: 'globe',       archive: '/destinations/' },
         { key: 'destination', label: 'Destinations',              icon: 'compass',     archive: '/destinations/' },
-        { key: 'stay',        label: 'Luxury Stays',              icon: 'bed-double',  archive: '/accommodations/' },
+        { key: 'stay',        label: 'Stays',                     icon: 'bed-double',  archive: '/accommodations/' },
         { key: 'card',        label: 'Credit Card Offers',        icon: 'credit-card', archive: '/credit-cards/' },
-        { key: 'dining',      label: 'Curated Dining',            icon: 'utensils',    archive: '/dining/' },
+        { key: 'dining',      label: 'Dining',                    icon: 'utensils',    archive: '/dining/' },
         { key: 'activity',    label: 'Activities',                icon: 'sparkles',    archive: '/activities/' }
     ];
 
@@ -470,6 +513,7 @@
         emptyQueryEl.classList.add('hidden');
 
         if (!indexItems) {
+            ensureLoadingRendered();
             loadingEl.classList.remove('hidden');
             resultsEl.classList.add('hidden');
             zeroEl.classList.add('hidden');
@@ -498,8 +542,8 @@
 
         if (totalMatches === 0) {
             resultsEl.classList.add('hidden');
+            ensureZeroStateRendered(rawQuery);
             zeroEl.classList.remove('hidden');
-            if (zeroTermEl) zeroTermEl.textContent = rawQuery;
             if (countEl) countEl.textContent = '0 matches';
             flatRendered = [];
             activeIdx = -1;

@@ -12,12 +12,12 @@ $matched_hubs = ($search_term !== '' && function_exists('funna_find_matching_hig
     : array();
 
 $silo_meta = array(
-    'destinations'   => array('label' => 'Destination Guide', 'tab' => 'Destinations',  'icon' => 'compass',     'fb' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80'),
-    'accommodations' => array('label' => 'Luxury Stay',       'tab' => 'Luxury Stays',  'icon' => 'bed-double',  'fb' => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80'),
-    'dining'         => array('label' => 'Curated Dining',    'tab' => 'Dining',        'icon' => 'utensils',    'fb' => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'),
-    'activities'     => array('label' => 'Activity & Tour',   'tab' => 'Activities',    'icon' => 'sparkles',    'fb' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80'),
-    'flight_routes'  => array('label' => 'Award Flight Route','tab' => 'Award Flights', 'icon' => 'plane',       'fb' => 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=900&q=80'),
-    'credit_cards'   => array('label' => 'Credit Card Offer', 'tab' => 'Credit Cards',  'icon' => 'credit-card', 'fb' => 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80'),
+    'destinations'   => array('label' => 'Destination',       'tab' => 'Destinations',       'icon' => 'compass',     'fb' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80'),
+    'accommodations' => array('label' => 'Stay',              'tab' => 'Stays',              'icon' => 'bed-double',  'fb' => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80'),
+    'dining'         => array('label' => 'Dining',            'tab' => 'Dining',             'icon' => 'utensils',    'fb' => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'),
+    'activities'     => array('label' => 'Activity',          'tab' => 'Activities',         'icon' => 'sparkles',    'fb' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80'),
+    'flight_routes'  => array('label' => 'Award Flight Route','tab' => 'Flight Routes',      'icon' => 'plane',       'fb' => 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=900&q=80'),
+    'credit_cards'   => array('label' => 'Credit Card Offer', 'tab' => 'Credit Card Offers', 'icon' => 'credit-card', 'fb' => 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80'),
 );
 
 $hub_kind_icons = array(

@@ -16,7 +16,7 @@
             </a>
             <a href="<?php echo esc_url(home_url('/accommodations/')); ?>"
                class="inline-flex items-center gap-2 bg-funna-navy text-white px-6 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-teal transition-colors shadow-sm">
-                Browse Points Stays
+                Browse Stays
             </a>
         </div>
     </div>

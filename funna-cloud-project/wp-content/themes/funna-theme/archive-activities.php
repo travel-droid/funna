@@ -5,7 +5,7 @@
     <header class="mb-4 max-w-3xl reveal">
         <span class="eyebrow">Experience More</span>
         <h1 class="text-3xl md:text-5xl font-black text-funna-navy mb-2 font-heading leading-tight">
-            Things to Do
+            Activities
         </h1>
         <p class="text-gray-500 text-sm md:text-base leading-relaxed">
             Curated bucket-list sights, local tours, and family-ready adventures—complete with pacing, ticket costs, and nearby dining pairings.

@@ -79,7 +79,7 @@
                 wp_nav_menu( array(
                     'theme_location' => 'menu-1',
                     'container'      => false,
-                    'menu_class'     => 'flex gap-3.5 xl:gap-5 text-[10px] font-black uppercase tracking-[0.16em] whitespace-nowrap',
+                    'menu_class'     => 'flex gap-3 xl:gap-4 text-[10px] font-black uppercase tracking-[0.13em] whitespace-nowrap',
                     'fallback_cb'    => 'funna_primary_menu_fallback',
                 ) );
                 ?>
@@ -131,38 +131,41 @@
                         <span class="text-[11px] font-black tracking-wide">My Trip</span>
                         <span data-trip-badge class="hidden min-w-[18px] h-[18px] px-1.5 rounded-full bg-funna-red text-white text-[10px] font-black leading-none items-center justify-center shadow-sm">0</span>
                     </button>
-
-                    <a href="<?php echo esc_url(home_url('/points-finder/')); ?>" class="bg-funna-red text-white px-4 xl:px-5 py-2.5 rounded-full text-[10px] font-black tracking-brand hover:bg-funna-navy transition-all transform hover:scale-105 shadow-md shadow-funna-red/20 inline-flex items-center gap-1.5 whitespace-nowrap">
-                        <i data-lucide="compass" class="w-3.5 h-3.5 shrink-0"></i>
-                        Points Finder
-                    </a>
                 </div>
             </div>
         </nav>
 
-        <div id="mobile-menu-overlay" class="fixed inset-0 w-full h-full bg-funna-navy z-[100] hidden flex-col p-6 sm:p-10 overflow-y-auto">
+        <div id="mobile-menu-overlay" data-nosnippet class="fixed inset-0 w-full h-full bg-funna-navy z-[100] hidden flex-col p-6 sm:p-10 overflow-y-auto">
             <div class="flex justify-between items-center mb-10">
                 <img src="<?php echo get_template_directory_uri(); ?>/images/fun-na logo.png" class="h-12 w-auto brightness-0 invert" alt="Fun-na Travel">
                 <button type="button" aria-label="Close menu" class="text-white p-2" onclick="toggleMobileMenu()">
                     <i data-lucide="x" class="w-8 h-8"></i>
                 </button>
             </div>
-            <div class="flex-grow flex flex-col justify-center gap-6">
-                <?php
-                wp_nav_menu( array(
-                    'theme_location' => 'menu-1',
-                    'container'      => false,
-                    'menu_class'     => 'flex flex-col gap-6 text-2xl font-black text-white uppercase tracking-widest',
-                    'fallback_cb'    => 'funna_primary_menu_fallback',
-                ) );
-                ?>
-            </div>
+            <div id="mobile-menu-links" class="flex-grow flex flex-col justify-center gap-6"></div>
         </div>
     </header>
 
     <script>
+        function ensureMobileMenuHydrated() {
+            const target = document.getElementById('mobile-menu-links');
+            if (!target || target.getAttribute('data-hydrated') === '1') return;
+            const desktopUl = document.querySelector('#main-nav ul');
+            if (!desktopUl) return;
+            const mobileUl = desktopUl.cloneNode(true);
+            mobileUl.className = 'flex flex-col gap-6 text-2xl font-black text-white uppercase tracking-widest';
+            mobileUl.querySelectorAll('a').forEach((a) => {
+                a.className = 'hover:text-funna-teal transition-colors';
+            });
+            target.innerHTML = '';
+            target.appendChild(mobileUl);
+            target.setAttribute('data-hydrated', '1');
+        }
+
         function toggleMobileMenu() {
             const overlay = document.getElementById('mobile-menu-overlay');
+            if (!overlay) return;
+            ensureMobileMenuHydrated();
             const isHidden = overlay.classList.contains('hidden');
             if (isHidden) {
                 overlay.classList.remove('hidden');
@@ -219,6 +222,7 @@
         window.addEventListener('resize', updateNavState, { passive: true });
 
         document.addEventListener('DOMContentLoaded', () => {
+            ensureMobileMenuHydrated();
             if (window.lucide) {
                 lucide.createIcons();
             }
