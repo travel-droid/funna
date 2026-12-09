@@ -15,7 +15,13 @@
         return;
     }
 
-    var config = { hydrateUrl: '/wp-json/funna/v1/trip-hydrate', pointsFinderUrl: '/points-finder/', cards: [] };
+    var config = {
+        hydrateUrl: '/wp-json/funna/v1/trip-hydrate',
+        subscribeUrl: '/wp-json/funna/v1/subscribe-trip',
+        privacyUrl: '/privacy-policy/',
+        pointsFinderUrl: '/points-finder/',
+        cards: []
+    };
     var configEl = document.getElementById('funna-trip-config');
     if (configEl) {
         try {
@@ -54,10 +60,16 @@
     var copyBtnEl = document.getElementById('funna-trip-copy-link');
     var copyLabelEl = document.getElementById('funna-trip-copy-label');
     var clearBtnEl = document.getElementById('funna-trip-clear');
+    var leadFormEl = document.getElementById('funna-trip-lead-form');
+    var leadEmailEl = document.getElementById('funna-trip-lead-email');
+    var leadHpEl = document.getElementById('funna-trip-lead-hp');
+    var leadSubmitEl = document.getElementById('funna-trip-lead-submit');
+    var leadStatusEl = document.getElementById('funna-trip-lead-status');
 
     var state = loadState();
     var isOpen = false;
     var bannerTimer = null;
+    var lastBudget = { totalPoints: 0, totalCash: 0, destSummary: '' };
 
     function esc(str) {
         return String(str == null ? '' : str)
@@ -664,6 +676,11 @@
             }
         }
         if (cashTotalEl) cashTotalEl.textContent = '$' + fmtNum(totalOutOfPocket);
+        lastBudget = {
+            totalPoints: Math.round(totalPts),
+            totalCash: Math.round(totalOutOfPocket),
+            destSummary: cityOrder.slice(0, 3).join(', ')
+        };
 
         // Render Grouped Sections
         var sectionSpecs = [
@@ -1016,6 +1033,72 @@
     }
     if (bannerDismissEl) {
         bannerDismissEl.addEventListener('click', hideBanner);
+    }
+    if (leadFormEl && leadEmailEl && leadSubmitEl && leadStatusEl) {
+        leadFormEl.addEventListener('submit', function (evt) {
+            evt.preventDefault();
+            var email = String(leadEmailEl.value || '').trim();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                leadStatusEl.textContent = 'Please enter a valid email address.';
+                leadStatusEl.className = 'text-[11px] font-bold leading-snug text-funna-red';
+                return;
+            }
+            var tripIds = state.items
+                .map(function (it) { return parseInt(it.id, 10); })
+                .filter(function (n) { return n > 0; })
+                .slice(0, MAX_HYDRATE_IDS);
+            var hpVal = leadHpEl ? String(leadHpEl.value || '') : '';
+            var endpoint = String(config.subscribeUrl || '/wp-json/funna/v1/subscribe-trip');
+
+            leadSubmitEl.disabled = true;
+            var origHtml = leadSubmitEl.innerHTML;
+            leadSubmitEl.textContent = 'Sending\u2026';
+
+            window.fetch(endpoint, {
+                method: 'POST',
+                credentials: 'omit',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: email,
+                    source: 'trip_drawer',
+                    trip_ids: tripIds,
+                    nights: state.nights,
+                    guests: state.guests,
+                    share_url: buildShareUrl(),
+                    destination_summary: lastBudget.destSummary || '',
+                    total_points: lastBudget.totalPoints || 0,
+                    total_cash: lastBudget.totalCash || 0,
+                    hp_field: hpVal
+                })
+            })
+                .then(function (resp) {
+                    return resp.json().then(function (body) { return { status: resp.status, body: body }; });
+                })
+                .then(function (res) {
+                    leadSubmitEl.disabled = false;
+                    leadSubmitEl.innerHTML = origHtml;
+                    if (res.status >= 200 && res.status < 300 && res.body && res.body.ok) {
+                        leadEmailEl.value = '';
+                        leadStatusEl.textContent = res.body.message || 'Sent! Check your inbox for your saved itinerary.';
+                        leadStatusEl.className = 'text-[11px] font-bold leading-snug text-funna-teal';
+                        showBanner('Itinerary & alerts saved!');
+                        sendGaEvent('generate_lead', {
+                            lead_source: 'trip_drawer',
+                            saved_count: tripIds.length,
+                            total_points: lastBudget.totalPoints || 0
+                        });
+                    } else {
+                        leadStatusEl.textContent = (res.body && res.body.message) || 'Could not send itinerary right now. Please try again.';
+                        leadStatusEl.className = 'text-[11px] font-bold leading-snug text-funna-red';
+                    }
+                })
+                .catch(function () {
+                    leadSubmitEl.disabled = false;
+                    leadSubmitEl.innerHTML = origHtml;
+                    leadStatusEl.textContent = 'Network error. Please try again shortly.';
+                    leadStatusEl.className = 'text-[11px] font-bold leading-snug text-funna-red';
+                });
+        });
     }
 
     // Global click delegation for save buttons, drawer triggers & internal drawer controls

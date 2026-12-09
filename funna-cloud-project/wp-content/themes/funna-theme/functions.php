@@ -130,7 +130,7 @@ function funna_scripts() {
 			'funna-trip-drawer',
 			get_template_directory_uri() . '/assets/js/trip-drawer.js',
 			array(),
-			'1.4.0',
+			'1.5.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -393,6 +393,16 @@ function funna_get_matching_credit_cards_bundle($post_id, $context = 'destinatio
         }
     }
 
+    $is_us_resy_tock = false;
+    if ($context === 'dining' && $post_id > 0) {
+        $d_plat = strtolower(trim((string) get_post_meta($post_id, 'reservation_platform', true)));
+        $d_geo  = funna_get_post_geo_meta($post_id);
+        $d_cnt  = strtoupper(trim((string) (get_post_meta($post_id, 'country', true) ?: ($d_geo['country'] ?? ''))));
+        if (in_array($d_plat, array('resy', 'tock'), true) && in_array($d_cnt, array('UNITED STATES', 'USA', 'US', 'UNITED STATES OF AMERICA'), true)) {
+            $is_us_resy_tock = true;
+        }
+    }
+
     $primary_candidates   = array();
     $companion_candidates = array();
 
@@ -585,7 +595,9 @@ function funna_get_matching_credit_cards_bundle($post_id, $context = 'destinatio
             }
         } elseif ($context === 'dining') {
             if ($sync_id === 'card_amex_gold') {
-                $score = 240; // 4x Worldwide Restaurants
+                $score = $is_us_resy_tock ? 250 : 240; // 4x Worldwide Restaurants + $100/yr U.S. Resy/Tock credit
+            } elseif ($is_us_resy_tock && $sync_id === 'card_amex_platinum') {
+                $score = 242; // Up to $400/yr ($100/quarter) U.S. Resy/Tock statement credit
             } elseif ($sync_id === 'card_chase_sapphire_preferred') {
                 $score = 225; // 3x Dining + -$5 net annual fee
             } elseif ($sync_id === 'card_bilt_obsidian') {
@@ -741,12 +753,16 @@ function funna_get_matching_credit_cards_bundle($post_id, $context = 'destinatio
         }
     } elseif ($context === 'dining') {
         // Distinct ecosystems so we don't show both Sapphire Preferred and Sapphire Reserve at once
-        $used_ecos = array();
+        // (Exception: U.S. Resy/Tock venues allow both Amex Gold $100/yr & Amex Platinum $400/yr Resy credit cards)
+        $eco_counts = array();
         foreach ($primary_candidates as $cand) {
-            if (isset($used_ecos[$cand['eco_norm']])) {
+            $ec = $cand['eco_norm'];
+            $cur_cnt = isset($eco_counts[$ec]) ? $eco_counts[$ec] : 0;
+            $cap_for_eco = ($is_us_resy_tock && $ec === 'amex membership rewards') ? 2 : 1;
+            if ($cur_cnt >= $cap_for_eco) {
                 continue;
             }
-            $used_ecos[$cand['eco_norm']] = true;
+            $eco_counts[$ec] = $cur_cnt + 1;
             $primary_posts[] = $cand['post'];
             if (count($primary_posts) >= $max_primary) {
                 break;
@@ -2171,22 +2187,22 @@ function funna_register_all_rest_meta_fields() {
     $cpt_meta_config = array(
         'accommodations' => array(
             'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'last_verified_timestamp', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
-            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights', 'destination_types', 'recommended_card_ids'],
+            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights', 'destination_types', 'recommended_card_ids'],
             'boolean'=> ['kids_club_available', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
         ),
         'dining' => array(
-            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city', 'accolade_badge', 'neighborhood', 'know_before_you_go', 'source_consensus_count'],
+            'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city', 'accolade_badge', 'neighborhood', 'know_before_you_go', 'source_consensus_count', 'reservation_platform', 'reservation_url'],
             'array'  => ['cuisine_type', 'dietary_accommodations', 'nearby_accommodation_ids', 'gallery_image_urls', 'must_order_items', 'must_try_dishes', 'destination_types', 'recommended_card_ids'],
             'boolean'=> ['reservation_required', 'is_family_friendly', 'kids_menu_available']
         ),
         'destinations' => array(
             'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'region', 'country', 'destination_name', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'top_redemptions_json', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_safety_tips'],
-            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners', 'destination_types', 'recommended_card_ids'],
+            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners', 'destination_types', 'recommended_card_ids'],
             'boolean'=> ['visa_required_us_citizens']
         ),
         'activities' => array(
             'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'minimum_age', 'duration_hours', 'intensity_level', 'best_time_of_day', 'cash_cost_adult', 'cash_cost_child', 'booking_affiliate_url', 'seo_meta_title', 'seo_meta_description', 'latitude', 'longitude', 'street_address', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'insider_tips', 'city'],
-            'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'gallery_image_urls', 'destination_types', 'recommended_card_ids'],
+            'array'  => ['activity_type', 'included_in_cost', 'nearby_dining_ids', 'required_gear_product_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'gallery_image_urls', 'destination_types', 'recommended_card_ids'],
             'boolean'=> ['is_stroller_friendly', 'is_family_friendly', 'needs_advance_booking']
         ),
         'airlines' => array(
@@ -2227,7 +2243,7 @@ function funna_register_all_rest_meta_fields() {
 add_action( 'init', 'funna_register_all_rest_meta_fields' );
 
 function funna_ensure_strategy_pages() {
-    if ( get_option( 'funna_strategy_pages_ver' ) === '20261206_v2' ) {
+    if ( get_option( 'funna_strategy_pages_ver' ) === '20261209_v3' ) {
         return;
     }
     $specs = array(
@@ -2250,6 +2266,21 @@ function funna_ensure_strategy_pages() {
             'slug'     => 'compare',
             'title'    => 'Compare Points & Luxury Stays Head-to-Head',
             'template' => 'page-compare.php',
+        ),
+        array(
+            'slug'     => 'privacy-policy',
+            'title'    => 'Privacy Policy',
+            'template' => 'page-privacy-policy.php',
+        ),
+        array(
+            'slug'     => 'terms-of-service',
+            'title'    => 'Terms of Service',
+            'template' => 'page-terms-of-service.php',
+        ),
+        array(
+            'slug'     => 'advertising-policy',
+            'title'    => 'Advertising Policy & Cents-Per-Point Valuation Methodology',
+            'template' => 'page-advertising-policy.php',
         ),
     );
     foreach ( $specs as $sp ) {
@@ -2274,14 +2305,14 @@ function funna_ensure_strategy_pages() {
             update_post_meta( $page_id, '_wp_page_template', $sp['template'] );
         }
     }
-    update_option( 'funna_strategy_pages_ver', '20261206_v2' );
+    update_option( 'funna_strategy_pages_ver', '20261209_v3' );
 }
 add_action( 'init', 'funna_ensure_strategy_pages', 18 );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261208_v4' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261209_v5' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261208_v4' );
+        update_option( 'funna_rewrite_ver', '20261209_v5' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
@@ -3395,7 +3426,15 @@ function funna_build_schema_graph() {
     $site_url  = 'https://fun-na.com';
     $graph     = array();
 
-    if (is_front_page()) {
+    $is_virtual_route = ( function_exists( 'funna_is_points_finder' ) && funna_is_points_finder() )
+        || ( function_exists( 'funna_is_transfer_partners' ) && funna_is_transfer_partners() )
+        || ( function_exists( 'funna_is_elite_status_perks' ) && funna_is_elite_status_perks() )
+        || ( function_exists( 'funna_is_compare' ) && funna_is_compare() )
+        || ( function_exists( 'funna_is_privacy_policy' ) && funna_is_privacy_policy() )
+        || ( function_exists( 'funna_is_terms_of_service' ) && funna_is_terms_of_service() )
+        || ( function_exists( 'funna_is_advertising_policy' ) && funna_is_advertising_policy() );
+
+    if (is_front_page() && !$is_virtual_route) {
         $graph[] = array(
             '@type'        => 'Organization',
             '@id'          => $site_url . '/#organization',
@@ -3622,6 +3661,21 @@ function funna_output_seo_and_schema() {
         $title = 'Compare Points & Luxury Stays Head-to-Head – ' . $site_name;
         $desc  = 'Compare luxury points resorts and boutique hotels side-by-side by nightly points, cash rates, waived resort fees, cents-per-point value, and perks.';
         $url   = home_url('/compare/');
+        $type  = 'website';
+    } elseif (function_exists('funna_is_privacy_policy') && funna_is_privacy_policy()) {
+        $title = 'Privacy Policy – ' . $site_name;
+        $desc  = 'How Fun-na Travel handles GA4 analytics, edge caching, cookie-free localStorage trip shortlists, voluntary email itineraries, and affiliate redirects.';
+        $url   = home_url('/privacy-policy/');
+        $type  = 'website';
+    } elseif (function_exists('funna_is_terms_of_service') && funna_is_terms_of_service()) {
+        $title = 'Terms of Service – ' . $site_name;
+        $desc  = 'Fun-na Travel Terms of Service covering informational points and award estimates, transfer-ratio and visa verification, photo credits, and liability.';
+        $url   = home_url('/terms-of-service/');
+        $type  = 'website';
+    } elseif (function_exists('funna_is_advertising_policy') && funna_is_advertising_policy()) {
+        $title = 'Advertising Policy & Cents-Per-Point Valuation Methodology – ' . $site_name;
+        $desc  = 'Full advertiser disclosure, editorial independence standards, and our exact Cents-Per-Point (CPP) hotel and transfer-partner valuation formula.';
+        $url   = home_url('/advertising-policy/');
         $type  = 'website';
     } elseif (is_singular()) {
         $pid       = get_queried_object_id();
@@ -4758,6 +4812,9 @@ function funna_register_points_finder_route() {
     add_rewrite_rule( '^transfer-partners/?$', 'index.php?funna_transfer_partners=1', 'top' );
     add_rewrite_rule( '^elite-status-perks/?$', 'index.php?funna_elite_status_perks=1', 'top' );
     add_rewrite_rule( '^compare/?$', 'index.php?funna_compare=1', 'top' );
+    add_rewrite_rule( '^privacy-policy/?$', 'index.php?funna_privacy_policy=1', 'top' );
+    add_rewrite_rule( '^terms-of-service/?$', 'index.php?funna_terms_of_service=1', 'top' );
+    add_rewrite_rule( '^advertising-policy/?$', 'index.php?funna_advertising_policy=1', 'top' );
 }
 add_action( 'init', 'funna_register_points_finder_route', 12 );
 
@@ -4766,6 +4823,9 @@ function funna_points_finder_query_vars( $vars ) {
     $vars[] = 'funna_transfer_partners';
     $vars[] = 'funna_elite_status_perks';
     $vars[] = 'funna_compare';
+    $vars[] = 'funna_privacy_policy';
+    $vars[] = 'funna_terms_of_service';
+    $vars[] = 'funna_advertising_policy';
     return $vars;
 }
 add_filter( 'query_vars', 'funna_points_finder_query_vars' );
@@ -4786,49 +4846,39 @@ function funna_is_compare() {
     return ( get_query_var( 'funna_compare' ) == '1' ) || is_page( 'compare' ) || is_page_template( 'page-compare.php' );
 }
 
+function funna_is_privacy_policy() {
+    return ( get_query_var( 'funna_privacy_policy' ) == '1' ) || is_page( 'privacy-policy' ) || is_page_template( 'page-privacy-policy.php' );
+}
+
+function funna_is_terms_of_service() {
+    return ( get_query_var( 'funna_terms_of_service' ) == '1' ) || is_page( 'terms-of-service' ) || is_page_template( 'page-terms-of-service.php' );
+}
+
+function funna_is_advertising_policy() {
+    return ( get_query_var( 'funna_advertising_policy' ) == '1' ) || is_page( 'advertising-policy' ) || is_page_template( 'page-advertising-policy.php' );
+}
+
 function funna_points_finder_template_include( $template ) {
-    if ( funna_is_points_finder() ) {
-        status_header( 200 );
-        global $wp_query;
-        if ( $wp_query ) {
-            $wp_query->is_404 = false;
-        }
-        $pf_tpl = get_template_directory() . '/page-points-finder.php';
-        if ( file_exists( $pf_tpl ) ) {
-            return $pf_tpl;
-        }
-    }
-    if ( funna_is_transfer_partners() ) {
-        status_header( 200 );
-        global $wp_query;
-        if ( $wp_query ) {
-            $wp_query->is_404 = false;
-        }
-        $tp_tpl = get_template_directory() . '/page-transfer-partners.php';
-        if ( file_exists( $tp_tpl ) ) {
-            return $tp_tpl;
-        }
-    }
-    if ( funna_is_elite_status_perks() ) {
-        status_header( 200 );
-        global $wp_query;
-        if ( $wp_query ) {
-            $wp_query->is_404 = false;
-        }
-        $esp_tpl = get_template_directory() . '/page-elite-status-perks.php';
-        if ( file_exists( $esp_tpl ) ) {
-            return $esp_tpl;
-        }
-    }
-    if ( funna_is_compare() ) {
-        status_header( 200 );
-        global $wp_query;
-        if ( $wp_query ) {
-            $wp_query->is_404 = false;
-        }
-        $cmp_tpl = get_template_directory() . '/page-compare.php';
-        if ( file_exists( $cmp_tpl ) ) {
-            return $cmp_tpl;
+    $virtual_map = array(
+        'funna_is_points_finder'      => '/page-points-finder.php',
+        'funna_is_transfer_partners'  => '/page-transfer-partners.php',
+        'funna_is_elite_status_perks' => '/page-elite-status-perks.php',
+        'funna_is_compare'            => '/page-compare.php',
+        'funna_is_privacy_policy'     => '/page-privacy-policy.php',
+        'funna_is_terms_of_service'   => '/page-terms-of-service.php',
+        'funna_is_advertising_policy' => '/page-advertising-policy.php',
+    );
+    foreach ( $virtual_map as $fn => $rel_tpl ) {
+        if ( function_exists( $fn ) && call_user_func( $fn ) ) {
+            status_header( 200 );
+            global $wp_query;
+            if ( $wp_query ) {
+                $wp_query->is_404 = false;
+            }
+            $full_tpl = get_template_directory() . $rel_tpl;
+            if ( file_exists( $full_tpl ) ) {
+                return $full_tpl;
+            }
         }
     }
     return $template;
@@ -4844,6 +4894,12 @@ function funna_points_finder_document_title( $parts ) {
         $parts['title'] = 'Hotel Elite Status & Credit Card Perks Guide';
     } elseif ( funna_is_compare() ) {
         $parts['title'] = 'Compare Points & Luxury Stays Head-to-Head';
+    } elseif ( funna_is_privacy_policy() ) {
+        $parts['title'] = 'Privacy Policy';
+    } elseif ( funna_is_terms_of_service() ) {
+        $parts['title'] = 'Terms of Service';
+    } elseif ( funna_is_advertising_policy() ) {
+        $parts['title'] = 'Advertising Policy & Cents-Per-Point Valuation Methodology';
     }
     return $parts;
 }
@@ -6964,3 +7020,989 @@ function funna_render_compare_dock() {
     get_template_part( 'template-parts/compare-dock' );
 }
 add_action( 'wp_footer', 'funna_render_compare_dock', 7 );
+
+/**
+ * ============================================================================
+ * PRIORITY 3: SHOPPABLE GEAR CAROUSELS, DINING RESY/TOCK + AMEX CREDIT BADGES,
+ * 12-MONTH DESTINATION SEASONALITY STRIP & STATELESS LEAD CAPTURE
+ * ============================================================================
+ */
+
+function funna_get_amazon_associate_tag() {
+    if ( defined( 'FUNNA_AMAZON_TAG' ) && trim( (string) FUNNA_AMAZON_TAG ) !== '' ) {
+        return trim( (string) FUNNA_AMAZON_TAG );
+    }
+    $env_tag = getenv( 'FUNNA_AMAZON_TAG' );
+    if ( is_string( $env_tag ) && trim( $env_tag ) !== '' ) {
+        return trim( $env_tag );
+    }
+    return '';
+}
+
+function funna_build_amazon_affiliate_url( $query_or_url, $asin = '' ) {
+    $tag  = funna_get_amazon_associate_tag();
+    $asin = preg_replace( '/[^A-Z0-9]/i', '', strtoupper( trim( (string) $asin ) ) );
+    $raw  = trim( (string) $query_or_url );
+
+    if ( stripos( $raw, 'https://' ) === 0 || stripos( $raw, 'http://' ) === 0 ) {
+        if ( $tag !== '' && stripos( $raw, 'amazon.' ) !== false && stripos( $raw, 'tag=' ) === false ) {
+            return add_query_arg( 'tag', $tag, $raw );
+        }
+        return $raw;
+    }
+
+    if ( strlen( $asin ) === 10 ) {
+        $url = 'https://www.amazon.com/dp/' . rawurlencode( $asin );
+        return $tag !== '' ? add_query_arg( 'tag', $tag, $url ) : $url;
+    }
+
+    $q   = $raw !== '' ? $raw : 'travel packing essentials';
+    $url = 'https://www.amazon.com/s?k=' . rawurlencode( $q );
+    return $tag !== '' ? add_query_arg( 'tag', $tag, $url ) : $url;
+}
+
+function funna_get_curated_gear_catalog() {
+    return array(
+        'prod_walking_shoes' => array(
+            'name'        => 'Cushioned All-Day Travel Walking Sneakers',
+            'category'    => 'Footwear',
+            'icon'        => 'footprints',
+            'why_pack'    => 'Saves your knees across 18,000+ step cobblestone, museum, and temple walking days.',
+            'query'       => 'lightweight cushioned travel walking sneakers',
+            'amazon_asin' => '',
+        ),
+        'prod_hiking_boots' => array(
+            'name'        => 'Waterproof Trail & Canyon Hiking Shoes',
+            'category'    => 'Trail Gear',
+            'icon'        => 'mountain',
+            'why_pack'    => 'Essential grip and ankle support for damp coastal redwoods, misty ridge trails, and rocky overlooks.',
+            'query'       => 'waterproof lightweight hiking shoes vibram sole',
+            'amazon_asin' => '',
+        ),
+        'prod_adapter' => array(
+            'name'        => 'Universal GaN 65W Fast-Charge Travel Adapter',
+            'category'    => 'Tech & Power',
+            'icon'        => 'plug-zap',
+            'why_pack'    => 'Charges laptops, cameras, and two phones simultaneously across EU, UK, Japan, and South Pacific outlets.',
+            'query'       => 'universal travel power adapter 65W GaN USB-C',
+            'amazon_asin' => '',
+        ),
+        'prod_reef_safe_sunscreen' => array(
+            'name'        => 'Mineral Reef-Safe SPF 50 Travel Sunscreen',
+            'category'    => 'Sun & Reef',
+            'icon'        => 'sun',
+            'why_pack'    => 'Non-nano zinc formula compliant with Hawaii, U.S. Virgin Islands, and marine-sanctuary reef laws.',
+            'query'       => 'mineral reef safe sunscreen SPF 50 travel size',
+            'amazon_asin' => '',
+        ),
+        'prod_snorkel_gear' => array(
+            'name'        => 'Tempered-Glass Dry-Top Travel Snorkel Set',
+            'category'    => 'Lagoon & Reef',
+            'icon'        => 'waves',
+            'why_pack'    => 'Skip $45/day resort rental fees and drop straight into house reefs whenever calm morning tide hits.',
+            'query'       => 'compact travel dry top snorkel mask set tempered glass',
+            'amazon_asin' => '',
+        ),
+        'prod_water_shoes' => array(
+            'name'        => 'Quick-Dry Reef & Cenote Water Shoes',
+            'category'    => 'Water Gear',
+            'icon'        => 'droplets',
+            'why_pack'    => 'Protects feet on sharp coral entries, limestone cenote ladders, and slick boat decks.',
+            'query'       => 'quick dry amphibious reef water shoes travel',
+            'amazon_asin' => '',
+        ),
+        'prod_gopro' => array(
+            'name'        => 'Waterproof 4K Action Camera + Floating Grip',
+            'category'    => 'Photography',
+            'icon'        => 'camera',
+            'why_pack'    => 'Captures crystal-clear lagoon snorkeling, boat excursions, and waterfall swims down to 33ft.',
+            'query'       => 'waterproof 4k action camera floating hand grip bundle',
+            'amazon_asin' => '',
+        ),
+        'prod_sun_hat' => array(
+            'name'        => 'Packable UPF 50+ Wide-Brim Travel Sun Hat',
+            'category'    => 'Sun Protection',
+            'icon'        => 'sun-medium',
+            'why_pack'    => 'Crushes flat into a carry-on and rebounds cleanly for open-deck catamaran sails and desert heat.',
+            'query'       => 'packable UPF 50 wide brim travel sun hat',
+            'amazon_asin' => '',
+        ),
+        'prod_swim_shirt' => array(
+            'name'        => 'UPF 50+ Breathable Rash Guard Swim Shirt',
+            'category'    => 'Water & Sun',
+            'icon'        => 'shirt',
+            'why_pack'    => 'All-day equatorial and tropical UV protection during whale-watching boats and reef drifts.',
+            'query'       => 'UPF 50 lightweight travel swim shirt rash guard',
+            'amazon_asin' => '',
+        ),
+        'prod_kids_goggles' => array(
+            'name'        => 'Anti-Fog Wide-View Kids Swim & Cenote Goggles',
+            'category'    => 'Family Gear',
+            'icon'        => 'glasses',
+            'why_pack'    => 'No-tangle fabric strap and wide peripheral lenses keep young swimmers comfortable in pools and lagoons.',
+            'query'       => 'anti fog kids swim goggles fabric strap travel',
+            'amazon_asin' => '',
+        ),
+        'prod_travel_stroller' => array(
+            'name'        => 'Overhead-Bin Compact Fold Travel Stroller',
+            'category'    => 'Family Gear',
+            'icon'        => 'baby',
+            'why_pack'    => 'Folds one-handed to fit airplane overhead bins and narrow Parisian cafés, metros, and museum elevators.',
+            'query'       => 'ultra compact overhead bin travel stroller lightweight',
+            'amazon_asin' => '',
+        ),
+        'prod_daypack' => array(
+            'name'        => 'Packable 20L Weather-Resistant Daypack',
+            'category'    => 'Carry-On Gear',
+            'icon'        => 'backpack',
+            'why_pack'    => 'Zips into its own palm-sized pouch inside your suitcase, then unfolds for day tours and park days.',
+            'query'       => 'packable lightweight waterproof 20L travel daypack',
+            'amazon_asin' => '',
+        ),
+        'prod_power_bank' => array(
+            'name'        => '10,000mAh MagSafe / USB-C Pocket Power Bank',
+            'category'    => 'Tech & Power',
+            'icon'        => 'battery-charging',
+            'why_pack'    => 'Keeps mobile boarding passes, digital museum tickets, and navigation maps alive through 14-hour days.',
+            'query'       => '10000mAh slim USB-C magnetic travel power bank',
+            'amazon_asin' => '',
+        ),
+        'prod_rain_shell' => array(
+            'name'        => 'Ultralight Packable Breathable Rain Shell',
+            'category'    => 'Outerwear',
+            'icon'        => 'cloud-rain',
+            'why_pack'    => 'Blocks sudden alpine squalls, misty waterfalls, and coastal gusts without adding bulk.',
+            'query'       => 'ultralight packable waterproof breathable travel rain jacket',
+            'amazon_asin' => '',
+        ),
+        'prod_packing_cubes' => array(
+            'name'        => 'Compression Carry-On Packing Cube Set',
+            'category'    => 'Luggage Strategy',
+            'icon'        => 'luggage',
+            'why_pack'    => 'Compresses 5–7 days of resort or city outfits into a single carry-on so you avoid checked-bag waits.',
+            'query'       => 'compression travel packing cubes carry on set',
+            'amazon_asin' => '',
+        ),
+    );
+}
+
+function funna_resolve_post_gear_items( $post_id ) {
+    $pid = (int) $post_id;
+    if ( $pid <= 0 ) {
+        return array();
+    }
+
+    $catalog  = funna_get_curated_gear_catalog();
+    $raw_list = array();
+    $meta_keys = array(
+        'required_gear_product_ids',
+        'packing_list_product_ids',
+        'location_packing_list_ids',
+        'packing_list_amazon_links',
+    );
+
+    foreach ( $meta_keys as $mk ) {
+        $val = get_post_meta( $pid, $mk, true );
+        if ( empty( $val ) ) {
+            continue;
+        }
+        if ( is_string( $val ) ) {
+            $trimmed = trim( $val );
+            if ( $trimmed === '' ) {
+                continue;
+            }
+            if ( $trimmed[0] === '[' || $trimmed[0] === '{' ) {
+                $decoded = json_decode( $trimmed, true );
+                if ( is_array( $decoded ) ) {
+                    $val = isset( $decoded['name'] ) || isset( $decoded['url'] ) ? array( $decoded ) : $decoded;
+                } else {
+                    $val = array( $trimmed );
+                }
+            } else {
+                $val = array_map( 'trim', explode( ',', $trimmed ) );
+            }
+        }
+        if ( is_array( $val ) ) {
+            foreach ( $val as $entry ) {
+                if ( ! empty( $entry ) ) {
+                    $raw_list[] = $entry;
+                }
+            }
+        }
+    }
+
+    if ( empty( $raw_list ) ) {
+        return array();
+    }
+
+    $items    = array();
+    $seen_ids = array();
+
+    foreach ( $raw_list as $raw ) {
+        if ( is_string( $raw ) ) {
+            $str = trim( $raw );
+            if ( $str === '' ) {
+                continue;
+            }
+            if ( $str[0] === '{' ) {
+                $obj = json_decode( $str, true );
+                if ( is_array( $obj ) ) {
+                    $raw = $obj;
+                }
+            }
+        }
+
+        if ( is_array( $raw ) ) {
+            $name = trim( (string) ( $raw['name'] ?? $raw['title'] ?? '' ) );
+            $asin = trim( (string) ( $raw['amazon_asin'] ?? $raw['asin'] ?? '' ) );
+            $url  = trim( (string) ( $raw['url'] ?? '' ) );
+            $tip  = trim( (string) ( $raw['why_pack'] ?? $raw['tip'] ?? 'Editor-recommended travel essential for this trip.' ) );
+            $cat  = trim( (string) ( $raw['category'] ?? 'Travel Essential' ) );
+            $icon = trim( (string) ( $raw['icon'] ?? 'shopping-bag' ) );
+            if ( $name === '' && $asin === '' ) {
+                continue;
+            }
+            $dedupe = strtolower( $name !== '' ? $name : $asin );
+            if ( isset( $seen_ids[ $dedupe ] ) ) {
+                continue;
+            }
+            $seen_ids[ $dedupe ] = true;
+            $items[] = array(
+                'id'          => sanitize_title( $dedupe ),
+                'name'        => $name !== '' ? $name : 'Recommended Gear (' . $asin . ')',
+                'category'    => $cat,
+                'icon'        => $icon,
+                'why_pack'    => $tip,
+                'amazon_asin' => $asin,
+                'url'         => funna_build_amazon_affiliate_url( $url !== '' ? $url : $name, $asin ),
+            );
+            continue;
+        }
+
+        $token = trim( (string) $raw );
+        $key   = strtolower( $token );
+        if ( $key === '' || isset( $seen_ids[ $key ] ) ) {
+            continue;
+        }
+        $seen_ids[ $key ] = true;
+
+        if ( isset( $catalog[ $key ] ) ) {
+            $spec    = $catalog[ $key ];
+            $items[] = array(
+                'id'          => $key,
+                'name'        => $spec['name'],
+                'category'    => $spec['category'],
+                'icon'        => $spec['icon'],
+                'why_pack'    => $spec['why_pack'],
+                'amazon_asin' => $spec['amazon_asin'],
+                'url'         => funna_build_amazon_affiliate_url( $spec['query'], $spec['amazon_asin'] ),
+            );
+        } elseif ( stripos( $token, 'https://' ) === 0 || stripos( $token, 'http://' ) === 0 ) {
+            // Direct Amazon link string (optionally "Title | https://amazon.com/...")
+            $asin_m = '';
+            if ( preg_match( '#/(?:dp|gp/product)/([A-Z0-9]{10})#i', $token, $m ) ) {
+                $asin_m = strtoupper( $m[1] );
+            }
+            $items[] = array(
+                'id'          => sanitize_title( $asin_m ?: md5( $token ) ),
+                'name'        => 'Curated Packing Essential',
+                'category'    => 'Travel Gear',
+                'icon'        => 'shopping-bag',
+                'why_pack'    => 'Vetted gear pick to keep your day comfortable and hands-free.',
+                'amazon_asin' => $asin_m,
+                'url'         => funna_build_amazon_affiliate_url( $token, $asin_m ),
+            );
+        } elseif ( strpos( $token, '|' ) !== false ) {
+            $parts = array_map( 'trim', explode( '|', $token ) );
+            $pname = $parts[0] ?? '';
+            $purl  = $parts[1] ?? '';
+            $ptip  = $parts[2] ?? 'Editor-vetted packing pick for smoother travel logistics.';
+            if ( $pname !== '' ) {
+                $items[] = array(
+                    'id'          => sanitize_title( $pname ),
+                    'name'        => $pname,
+                    'category'    => 'Packing Pick',
+                    'icon'        => 'luggage',
+                    'why_pack'    => $ptip,
+                    'amazon_asin' => '',
+                    'url'         => funna_build_amazon_affiliate_url( $purl !== '' ? $purl : $pname ),
+                );
+            }
+        } else {
+            $clean_label = ucwords( str_replace( array( 'prod_', '_', '-' ), ' ', $token ) );
+            if ( $clean_label !== '' ) {
+                $items[] = array(
+                    'id'          => sanitize_title( $clean_label ),
+                    'name'        => $clean_label,
+                    'category'    => 'Packing Pick',
+                    'icon'        => 'backpack',
+                    'why_pack'    => 'Recommended gear to pack ahead so you don\'t overpay at resort gift shops.',
+                    'amazon_asin' => '',
+                    'url'         => funna_build_amazon_affiliate_url( $clean_label ),
+                );
+            }
+        }
+    }
+
+    return array_slice( $items, 0, 8 );
+}
+
+/**
+ * Resolve Dining Reservation CTA & Verified Late-2026 U.S. Amex Resy / Tock Credit Eligibility
+ */
+function funna_get_dining_reservation_meta( $post_id ) {
+    $pid      = (int) $post_id;
+    $platform = strtolower( trim( (string) get_post_meta( $pid, 'reservation_platform', true ) ) );
+    $url      = trim( (string) get_post_meta( $pid, 'reservation_url', true ) );
+    $res_req  = funna_meta_bool( $pid, 'reservation_required' );
+
+    $geo         = funna_get_post_geo_meta( $pid );
+    $raw_country = trim( (string) ( get_post_meta( $pid, 'country', true ) ?: ( $geo['country'] ?? '' ) ) );
+    $is_us_venue = in_array( strtoupper( $raw_country ), array( 'UNITED STATES', 'USA', 'US', 'UNITED STATES OF AMERICA' ), true );
+
+    // Auto-detect platform from URL if platform meta was blank
+    if ( $platform === '' && $url !== '' ) {
+        if ( stripos( $url, 'resy.com' ) !== false ) {
+            $platform = 'resy';
+        } elseif ( stripos( $url, 'exploretock.com' ) !== false || stripos( $url, 'tock.com' ) !== false ) {
+            $platform = 'tock';
+        } elseif ( stripos( $url, 'opentable.' ) !== false ) {
+            $platform = 'opentable';
+        } else {
+            $platform = 'direct';
+        }
+    }
+
+    // Fallback Google Maps reservation lookup when reservation_required = TRUE and no explicit URL is stored yet
+    if ( $url === '' && $res_req ) {
+        $raw_title   = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+        $short_title = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_title ) ) ?: $raw_title;
+        $city        = trim( (string) ( $geo['destination_name'] ?: get_post_meta( $pid, 'city', true ) ) );
+        $q_str       = trim( $short_title . ( $city !== '' ? ' ' . $city : '' ) . ( $raw_country !== '' ? ' ' . $raw_country : '' ) );
+        if ( $platform === 'resy' ) {
+            $url = 'https://resy.com/cities/?query=' . rawurlencode( trim( $short_title . ' ' . $city ) );
+        } elseif ( $platform === 'tock' ) {
+            $url = 'https://www.exploretock.com/search?query=' . rawurlencode( trim( $short_title . ' ' . $city ) );
+        } elseif ( $platform === 'opentable' ) {
+            $url = 'https://www.opentable.com/s?term=' . rawurlencode( trim( $short_title . ' ' . $city ) );
+        } else {
+            $platform = 'direct';
+            $url      = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $q_str );
+        }
+    }
+
+    $cta_label = 'Book a Table';
+    if ( $platform === 'resy' ) {
+        $cta_label = 'Reserve on Resy';
+    } elseif ( $platform === 'tock' ) {
+        $cta_label = 'Reserve on Tock';
+    } elseif ( $platform === 'opentable' ) {
+        $cta_label = 'Reserve on OpenTable';
+    }
+
+    $amex_credit_eligible = ( $is_us_venue && in_array( $platform, array( 'resy', 'tock' ), true ) );
+
+    return array(
+        'platform'             => $platform,
+        'url'                  => $url,
+        'has_cta'              => ( $url !== '' ),
+        'cta_label'            => $cta_label,
+        'is_us_venue'          => $is_us_venue,
+        'amex_credit_eligible' => $amex_credit_eligible,
+    );
+}
+
+/**
+ * Build 12-Month Destination Seasonality & Award Availability Profile (Jan–Dec)
+ */
+function funna_get_destination_seasonality_profile( $dest_id, $top_redemptions = array() ) {
+    $pid          = (int) $dest_id;
+    $month_abbrs  = array(
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'May', 6 => 'Jun',
+        7 => 'Jul', 8 => 'Aug', 9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec',
+    );
+    $month_names  = array(
+        1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April', 5 => 'May', 6 => 'June',
+        7 => 'July', 8 => 'August', 9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December',
+    );
+    $token_to_num = array(
+        'jan' => 1, 'january' => 1,
+        'feb' => 2, 'february' => 2,
+        'mar' => 3, 'march' => 3,
+        'apr' => 4, 'april' => 4,
+        'may' => 5,
+        'jun' => 6, 'june' => 6,
+        'jul' => 7, 'july' => 7,
+        'aug' => 8, 'august' => 8,
+        'sep' => 9, 'sept' => 9, 'september' => 9,
+        'oct' => 10, 'october' => 10,
+        'nov' => 11, 'november' => 11,
+        'dec' => 12, 'december' => 12,
+    );
+
+    $lat_raw = get_post_meta( $pid, 'latitude', true );
+    $lat     = is_numeric( $lat_raw ) ? (float) $lat_raw : 34.0;
+    $weather = strtolower( trim( (string) get_post_meta( $pid, 'weather_vibe', true ) ) );
+    $geo     = funna_get_post_geo_meta( $pid );
+    $country = strtolower( trim( (string) ( get_post_meta( $pid, 'country', true ) ?: ( $geo['country'] ?? '' ) ) ) );
+    $dtypes  = get_post_meta( $pid, 'destination_types', true );
+    $dt_blob = strtolower( is_array( $dtypes ) ? implode( ' ', $dtypes ) : (string) $dtypes );
+
+    $is_southern = ( $lat < -8.0 );
+    $is_tropical = ( abs( $lat ) <= 23.8 || strpos( $weather, 'tropical' ) !== false || strpos( $weather, 'monsoon' ) !== false || strpos( $weather, 'lagoon' ) !== false );
+    $is_ski_mtn  = ( strpos( $dt_blob, 'ski' ) !== false || strpos( $weather, 'alpine' ) !== false || strpos( $weather, 'snow' ) !== false );
+
+    // Parse best_months_to_visit / best_travel_months into explicit month integers (1..12)
+    $raw_best = get_post_meta( $pid, 'best_months_to_visit', true );
+    if ( empty( $raw_best ) ) {
+        $raw_best = get_post_meta( $pid, 'best_travel_months', true );
+    }
+    $best_strings = array();
+    if ( is_array( $raw_best ) ) {
+        $best_strings = array_map( 'strval', $raw_best );
+    } elseif ( is_string( $raw_best ) && trim( $raw_best ) !== '' ) {
+        $best_strings = array( $raw_best );
+    }
+
+    $sweet_set = array();
+    foreach ( $best_strings as $bs ) {
+        $low = strtolower( trim( $bs ) );
+        // Handle ranges like "April-June", "Nov–Mar", "September to November"
+        if ( preg_match_all( '/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\s*(?:-|–|—|to|through)\s*\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i', $low, $rm, PREG_SET_ORDER ) ) {
+            foreach ( $rm as $pair ) {
+                $m1 = $token_to_num[ strtolower( $pair[1] ) ] ?? 0;
+                $m2 = $token_to_num[ strtolower( $pair[2] ) ] ?? 0;
+                if ( $m1 > 0 && $m2 > 0 ) {
+                    $cur = $m1;
+                    for ( $step = 0; $step < 12; $step++ ) {
+                        $sweet_set[ $cur ] = true;
+                        if ( $cur === $m2 ) {
+                            break;
+                        }
+                        $cur = ( $cur % 12 ) + 1;
+                    }
+                }
+            }
+        }
+        // Individual month mentions
+        if ( preg_match_all( '/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i', $low, $mm ) ) {
+            foreach ( $mm[1] as $tok ) {
+                $tk = strtolower( $tok );
+                if ( isset( $token_to_num[ $tk ] ) ) {
+                    $sweet_set[ $token_to_num[ $tk ] ] = true;
+                }
+            }
+        }
+        // Season words fallback
+        if ( strpos( $low, 'spring' ) !== false ) {
+            foreach ( $is_southern ? array( 9, 10, 11 ) : array( 4, 5 ) as $sm ) {
+                $sweet_set[ $sm ] = true;
+            }
+        }
+        if ( strpos( $low, 'fall' ) !== false || strpos( $low, 'autumn' ) !== false ) {
+            foreach ( $is_southern ? array( 3, 4, 5 ) : array( 9, 10 ) as $fm ) {
+                $sweet_set[ $fm ] = true;
+            }
+        }
+    }
+
+    // Climate-derived Peak Award vs Sweet Spot defaults so every destination has a balanced 3-tier 12-month bar
+    if ( $is_southern ) {
+        // Southern Hemisphere (New Zealand, Australia, French Polynesia / Bora Bora)
+        if ( strpos( $country, 'french polynesia' ) !== false || abs( $lat ) < 22.0 ) {
+            // South Pacific dry trade-wind season (May–Oct); Jul–Aug peak, May/Jun/Sep/Oct sweet spots
+            $default_peak  = array( 7, 8, 12 );
+            $default_sweet = array( 5, 6, 9, 10 );
+        } else {
+            // Temperate Southern Hemisphere (NZ / Sydney): Dec–Feb peak summer, Mar–Apr & Oct–Nov sweet spots
+            $default_peak  = array( 12, 1, 2 );
+            $default_sweet = array( 3, 4, 10, 11 );
+        }
+    } elseif ( $is_tropical ) {
+        // Northern Tropics (Hawaii, Mexico, Caribbean, Thailand, Singapore, Maldives)
+        $default_peak  = array( 12, 1, 2, 3, 7 );
+        $default_sweet = array( 4, 5, 10, 11 );
+    } elseif ( $is_ski_mtn && $lat > 36.0 ) {
+        $default_peak  = array( 1, 2, 7, 8, 12 );
+        $default_sweet = array( 5, 6, 9, 10 );
+    } else {
+        // Northern Hemisphere cities & coasts (Paris, Tokyo, Atlanta, Austin, NYC, Big Sur, Pigeon Forge)
+        $default_peak  = array( 6, 7, 8, 12 );
+        $default_sweet = array( 4, 5, 9, 10 );
+    }
+
+    if ( empty( $sweet_set ) ) {
+        foreach ( $default_sweet as $ds ) {
+            $sweet_set[ $ds ] = true;
+        }
+    }
+
+    // If best_months_to_visit covered 6+ months, promote core high-holiday tourist months into Peak Award so Sweet Spot highlights true shoulder months
+    $peak_set = array();
+    foreach ( $default_peak as $dp ) {
+        if ( ! isset( $sweet_set[ $dp ] ) || count( $sweet_set ) >= 5 ) {
+            $peak_set[ $dp ] = true;
+            if ( count( $sweet_set ) > 3 ) {
+                unset( $sweet_set[ $dp ] );
+            }
+        }
+    }
+    // Guarantee at least 2 Peak months and at least 2 Sweet Spot months
+    if ( count( $peak_set ) < 2 ) {
+        foreach ( $default_peak as $dp ) {
+            if ( ! isset( $sweet_set[ $dp ] ) ) {
+                $peak_set[ $dp ] = true;
+            }
+            if ( count( $peak_set ) >= 2 ) {
+                break;
+            }
+        }
+    }
+
+    // Compute hotel points low–high spread across linked points-bookable stays
+    $min_pts = 0;
+    $max_pts = 0;
+    if ( is_array( $top_redemptions ) ) {
+        foreach ( $top_redemptions as $tr ) {
+            if ( ! empty( $tr['is_independent'] ) ) {
+                continue;
+            }
+            $pl = isset( $tr['points_low'] ) ? (int) $tr['points_low'] : 0;
+            $ph = isset( $tr['points_high'] ) ? (int) $tr['points_high'] : $pl;
+            if ( $pl > 0 ) {
+                $min_pts = ( $min_pts === 0 ) ? $pl : min( $min_pts, $pl );
+                $max_pts = max( $max_pts, $ph );
+            }
+        }
+    }
+
+    // Build 12 month records with tier + weather Lucide icon
+    $months_out   = array();
+    $sweet_labels = array();
+    for ( $m = 1; $m <= 12; $m++ ) {
+        if ( isset( $sweet_set[ $m ] ) ) {
+            $tier       = 'sweet';
+            $tier_label = 'Sweet Spot';
+            $sweet_labels[] = $month_names[ $m ];
+        } elseif ( isset( $peak_set[ $m ] ) ) {
+            $tier       = 'peak';
+            $tier_label = 'Peak Award';
+        } else {
+            $tier       = 'offpeak';
+            $tier_label = 'Off-Peak Value';
+        }
+
+        // Weather icon heuristic (`sun`, `cloud-sun`, `cloud-rain`, `snowflake`)
+        $icon = 'cloud-sun';
+        if ( $is_tropical ) {
+            if ( $is_southern ) {
+                // South Pacific wet season Dec–Mar, dry trade winds May–Oct
+                $icon = in_array( $m, array( 12, 1, 2, 3 ), true ) ? 'cloud-rain' : ( in_array( $m, array( 5, 6, 7, 8, 9, 10 ), true ) ? 'sun' : 'cloud-sun' );
+            } else {
+                // Northern tropics: dry winter/spring, wetter late-summer/early-fall
+                $icon = in_array( $m, array( 8, 9 ), true ) ? 'cloud-rain' : ( in_array( $m, array( 12, 1, 2, 3, 4, 5 ), true ) ? 'sun' : 'cloud-sun' );
+            }
+        } elseif ( $is_southern ) {
+            if ( in_array( $m, array( 12, 1, 2 ), true ) ) {
+                $icon = 'sun';
+            } elseif ( in_array( $m, array( 6, 7, 8 ), true ) ) {
+                $icon = ( $lat <= -41.0 || $is_ski_mtn ) ? 'snowflake' : 'cloud-rain';
+            } else {
+                $icon = 'cloud-sun';
+            }
+        } else {
+            if ( in_array( $m, array( 6, 7, 8 ), true ) ) {
+                $icon = 'sun';
+            } elseif ( in_array( $m, array( 12, 1, 2 ), true ) ) {
+                $icon = ( $lat >= 39.5 || $is_ski_mtn ) ? 'snowflake' : 'cloud-sun';
+            } elseif ( $m === 11 || $m === 3 ) {
+                $icon = ( $lat >= 46.0 && $is_ski_mtn ) ? 'snowflake' : 'cloud-sun';
+            } else {
+                $icon = 'cloud-sun';
+            }
+        }
+
+        $months_out[] = array(
+            'num'        => $m,
+            'abbr'       => $month_abbrs[ $m ],
+            'name'       => $month_names[ $m ],
+            'tier'       => $tier,
+            'tier_label' => $tier_label,
+            'icon'       => $icon,
+        );
+    }
+
+    // Format compact sweet-spot month summary (e.g. "April, May, September & October")
+    $dest_name = trim( (string) get_post_meta( $pid, 'destination_name', true ) );
+    if ( $dest_name === '' ) {
+        $raw_t     = html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' );
+        $dest_name = trim( preg_replace( '/\s*[:|–—].*$/u', '', $raw_t ) ) ?: $raw_t;
+    }
+
+    $shown_sweet = array_slice( $sweet_labels, 0, 4 );
+    if ( count( $shown_sweet ) >= 2 ) {
+        $last_m     = array_pop( $shown_sweet );
+        $sweet_str  = implode( ', ', $shown_sweet ) . ' & ' . $last_m;
+    } elseif ( count( $shown_sweet ) === 1 ) {
+        $sweet_str  = $shown_sweet[0];
+    } else {
+        $sweet_str  = 'April, May & October';
+    }
+
+    $spread_bit = '';
+    if ( $min_pts > 0 && $max_pts > $min_pts ) {
+        $spread_bit = ' (local award rooms range from ' . funna_format_points_k( $min_pts ) . ' off-peak to ' . funna_format_points_k( $max_pts ) . ' peak pts/nt)';
+    } elseif ( $min_pts > 0 ) {
+        $spread_bit = ' (standard award stays start from ' . funna_format_points_k( $min_pts ) . ' pts/nt)';
+    }
+
+    $concierge_tip = 'Target ' . $sweet_str . ' in ' . $dest_name . ' for ideal shoulder-season weather and the widest standard-room points availability' . $spread_bit . '—or book Peak Award dates 9–11 months out when calendars open.';
+
+    return array(
+        'dest_name'     => $dest_name,
+        'months'        => $months_out,
+        'sweet_summary' => $sweet_str,
+        'min_pts'       => $min_pts,
+        'max_pts'       => $max_pts,
+        'concierge_tip' => $concierge_tip,
+    );
+}
+
+/**
+ * Stateless Lead Capture Table (`wp_funna_leads`) & REST Endpoint (`POST /wp-json/funna/v1/subscribe-trip`)
+ * Zero PHP sessions, zero Set-Cookie headers, transient-based IP hash rate limiting.
+ */
+function funna_ensure_leads_table( $force = false ) {
+    if ( ! $force && get_option( 'funna_leads_db_ver' ) === '20261209_v1' ) {
+        return;
+    }
+    global $wpdb;
+    $table_name      = $wpdb->prefix . 'funna_leads';
+    $charset_collate = $wpdb->get_charset_collate();
+    $sql             = "CREATE TABLE {$table_name} (
+        id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+        email varchar(190) NOT NULL,
+        source varchar(40) NOT NULL DEFAULT 'trip_drawer',
+        share_url text NULL,
+        trip_json longtext NULL,
+        created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY  (id),
+        KEY email_idx (email),
+        KEY source_idx (source)
+    ) {$charset_collate};";
+
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+    dbDelta( $sql );
+    update_option( 'funna_leads_db_ver', '20261209_v1' );
+}
+add_action( 'init', 'funna_ensure_leads_table', 19 );
+
+function funna_get_client_ip_hash() {
+    $raw_ip = '';
+    if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+        $raw_ip = (string) $_SERVER['HTTP_CF_CONNECTING_IP'];
+    } elseif ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+        $parts  = explode( ',', (string) $_SERVER['HTTP_X_FORWARDED_FOR'] );
+        $raw_ip = trim( (string) $parts[0] );
+    } elseif ( ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
+        $raw_ip = (string) $_SERVER['REMOTE_ADDR'];
+    }
+    return substr( wp_hash( $raw_ip . '|funna_lead_rl_2026' ), 0, 24 );
+}
+
+function funna_build_trip_lead_email_html( $source, $items, $nights, $guests, $total_points, $total_cash, $share_url, $dest_summary ) {
+    $is_trip = ( $source === 'trip_drawer' && ! empty( $items ) );
+    $heading = $is_trip
+        ? ( $dest_summary !== '' ? 'Your Saved ' . esc_html( $dest_summary ) . ' Points Itinerary' : 'Your Saved Fun-na Travel Points Itinerary' )
+        : 'Welcome to Fun-na Travel Award Alerts';
+
+    ob_start();
+    ?>
+    <!doctype html>
+    <html>
+    <body style="margin:0;padding:24px;background-color:#f9f8f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0b3252;">
+        <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb;">
+            <div style="background:#0b3252;padding:24px 28px;color:#ffffff;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:#6bb1a6;margin-bottom:6px;">Fun-na Travel &bull; Points Concierge</div>
+                <h1 style="margin:0;font-size:22px;line-height:1.3;color:#ffffff;"><?php echo $heading; ?></h1>
+            </div>
+            <div style="padding:24px 28px;">
+                <?php if ( $is_trip ) : ?>
+                    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
+                        Here is your saved shortlist from <strong>Fun-na Travel</strong> (configured for <strong><?php echo (int) $nights; ?> <?php echo (int) $nights === 1 ? 'night' : 'nights'; ?></strong> &bull; <strong><?php echo (int) $guests; ?> <?php echo (int) $guests === 1 ? 'traveler' : 'travelers'; ?></strong>), plus award-sweet-spot alerts when transfer bonuses drop.
+                    </p>
+                    <table style="width:100%;border-collapse:collapse;background:#f9f8f4;border-radius:12px;margin-bottom:20px;">
+                        <tr>
+                            <td style="padding:14px 16px;border-right:1px solid #e5e7eb;">
+                                <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#6bb1a6;">Est. Points Needed</div>
+                                <div style="font-size:20px;font-weight:900;color:#0b3252;margin-top:2px;"><?php echo esc_html( number_format( max( 0, (int) $total_points ) ) ); ?> pts</div>
+                            </td>
+                            <td style="padding:14px 16px;">
+                                <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#6b7280;">Est. Out-of-Pocket Cash</div>
+                                <div style="font-size:20px;font-weight:900;color:#0b3252;margin-top:2px;">$<?php echo esc_html( number_format( max( 0, (int) $total_cash ) ) ); ?></div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div style="margin-bottom:22px;">
+                        <?php foreach ( $items as $it ) : ?>
+                            <div style="padding:12px 0;border-bottom:1px solid #f3f4f6;">
+                                <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.12em;color:#6bb1a6;">
+                                    <?php echo esc_html( strtoupper( $it['silo'] ?? 'PICK' ) . ( ! empty( $it['loc'] ) ? ' • ' . $it['loc'] : '' ) ); ?>
+                                </div>
+                                <a href="<?php echo esc_url( $it['url'] ); ?>" style="font-size:15px;font-weight:800;color:#0b3252;text-decoration:none;display:inline-block;margin-top:2px;">
+                                    <?php echo esc_html( $it['title'] ); ?> &rarr;
+                                </a>
+                                <?php if ( ! empty( $it['summary'] ) ) : ?>
+                                    <div style="font-size:12px;color:#6b7280;margin-top:2px;"><?php echo esc_html( $it['summary'] ); ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if ( $share_url !== '' ) : ?>
+                        <div style="text-align:center;margin:24px 0 12px;">
+                            <a href="<?php echo esc_url( $share_url ); ?>" style="display:inline-block;background:#d82823;color:#ffffff;font-size:12px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;text-decoration:none;padding:13px 24px;border-radius:9999px;">
+                                Reopen &amp; Edit Saved Trip &rarr;
+                            </a>
+                        </div>
+                    <?php endif; ?>
+                <?php else : ?>
+                    <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
+                        You are on the list for <strong>Fun-na Travel</strong> points sweet spots, 1:1 bank transfer bonus alerts, and new destination guides.
+                    </p>
+                    <div style="text-align:center;margin:22px 0 12px;">
+                        <a href="<?php echo esc_url( home_url( '/points-finder/' ) ); ?>" style="display:inline-block;background:#0b3252;color:#ffffff;font-size:12px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;text-decoration:none;padding:13px 24px;border-radius:9999px;">
+                            Explore Points Finder &rarr;
+                        </a>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div style="background:#f9f8f4;padding:16px 28px;font-size:11px;color:#6b7280;line-height:1.5;border-top:1px solid #e5e7eb;">
+                Award pricing and transfer ratios are subject to live airline, hotel, and issuer availability. Questions? Reply to <a href="mailto:travel@fun-na.com" style="color:#0b3252;font-weight:700;">travel@fun-na.com</a> &bull; <a href="<?php echo esc_url( home_url( '/privacy-policy/' ) ); ?>" style="color:#0b3252;">Privacy Policy</a>
+            </div>
+        </div>
+    </body>
+    </html>
+    <?php
+    return (string) ob_get_clean();
+}
+
+function funna_rest_subscribe_trip( WP_REST_Request $request ) {
+    $params = $request->get_json_params();
+    if ( ! is_array( $params ) || empty( $params ) ) {
+        $params = $request->get_params();
+    }
+
+    // 1. Honeypot check: reject non-empty hp_field
+    $hp = isset( $params['hp_field'] ) ? trim( (string) $params['hp_field'] ) : '';
+    if ( $hp !== '' ) {
+        $rej = new WP_REST_Response( array(
+            'ok'      => false,
+            'message' => 'Submission rejected.',
+        ), 400 );
+        $rej->header( 'Cache-Control', 'no-store, private' );
+        return $rej;
+    }
+
+    // 2. Validate email format
+    $raw_email = isset( $params['email'] ) ? trim( (string) $params['email'] ) : '';
+    $email     = sanitize_email( $raw_email );
+    if ( $email === '' || ! is_email( $email ) ) {
+        $err = new WP_REST_Response( array(
+            'ok'      => false,
+            'message' => 'Please enter a valid email address.',
+        ), 400 );
+        $err->header( 'Cache-Control', 'no-store, private' );
+        return $err;
+    }
+
+    // 3. Transient-based IP hash rate limiting (max 5 submissions/hour per IP hash — zero cookies/sessions)
+    $ip_hash = funna_get_client_ip_hash();
+    $rl_key  = 'funna_lead_rl_' . $ip_hash;
+    $rl_cnt  = (int) get_transient( $rl_key );
+    if ( $rl_cnt >= 5 ) {
+        $rl_resp = new WP_REST_Response( array(
+            'ok'      => false,
+            'message' => 'Too many requests from this network. Please wait an hour and try again.',
+        ), 429 );
+        $rl_resp->header( 'Cache-Control', 'no-store, private' );
+        return $rl_resp;
+    }
+    set_transient( $rl_key, $rl_cnt + 1, HOUR_IN_SECONDS );
+
+    $raw_source = isset( $params['source'] ) ? strtolower( trim( (string) $params['source'] ) ) : 'trip_drawer';
+    $source     = in_array( $raw_source, array( 'trip_drawer', 'footer' ), true ) ? $raw_source : 'trip_drawer';
+
+    $nights       = isset( $params['nights'] ) ? max( 0, min( 30, (int) $params['nights'] ) ) : 3;
+    $guests       = isset( $params['guests'] ) ? max( 0, min( 12, (int) $params['guests'] ) ) : 2;
+    $total_points = isset( $params['total_points'] ) ? max( 0, (int) $params['total_points'] ) : 0;
+    $total_cash   = isset( $params['total_cash'] ) ? max( 0, (int) $params['total_cash'] ) : 0;
+    $dest_summary = isset( $params['destination_summary'] ) ? sanitize_text_field( substr( (string) $params['destination_summary'], 0, 140 ) ) : '';
+    $raw_share    = isset( $params['share_url'] ) ? esc_url_raw( trim( (string) $params['share_url'] ) ) : '';
+
+    // Parse & hydrate up to 25 saved post IDs
+    $raw_ids = isset( $params['trip_ids'] ) ? $params['trip_ids'] : array();
+    if ( is_string( $raw_ids ) ) {
+        $raw_ids = explode( ',', $raw_ids );
+    }
+    $clean_ids = array();
+    if ( is_array( $raw_ids ) ) {
+        foreach ( $raw_ids as $rid ) {
+            $nid = (int) $rid;
+            if ( $nid > 0 && ! in_array( $nid, $clean_ids, true ) && count( $clean_ids ) < 25 ) {
+                $clean_ids[] = $nid;
+            }
+        }
+    }
+
+    $hydrated_items = array();
+    $cities_found   = array();
+    foreach ( $clean_ids as $pid ) {
+        $p = get_post( $pid );
+        if ( ! $p || $p->post_status !== 'publish' ) {
+            continue;
+        }
+        $payload = function_exists( 'funna_build_trip_item_payload' ) ? funna_build_trip_item_payload( $pid ) : null;
+        if ( is_array( $payload ) && ! empty( $payload['title'] ) ) {
+            $summary = '';
+            if ( ( $payload['silo'] ?? '' ) === 'stay' ) {
+                $summary = ( (int) ( $payload['pts'] ?? 0 ) > 0 )
+                    ? number_format( (int) $payload['pts'] ) . ' pts/night'
+                    : ( (int) ( $payload['cash'] ?? 0 ) > 0 ? '$' . number_format( (int) $payload['cash'] ) . '/night (Cash/Portal)' : 'Boutique / Cash & Portal Stay' );
+            } elseif ( ( $payload['silo'] ?? '' ) === 'activity' ) {
+                $summary = ( (int) ( $payload['cash'] ?? 0 ) > 0 ) ? '$' . number_format( (int) $payload['cash'] ) . '/adult' : 'Free Public Access';
+            } else {
+                $summary = trim( implode( ' • ', array_filter( array( $payload['price'] ?? '', $payload['badge'] ?? '' ) ) ) );
+            }
+            if ( ! empty( $payload['city'] ) && ! in_array( $payload['city'], $cities_found, true ) ) {
+                $cities_found[] = $payload['city'];
+            }
+            $hydrated_items[] = array(
+                'id'      => (int) $pid,
+                'silo'    => (string) ( $payload['silo'] ?? 'pick' ),
+                'title'   => (string) $payload['title'],
+                'loc'     => (string) ( $payload['loc'] ?? '' ),
+                'url'     => get_permalink( $pid ),
+                'summary' => $summary,
+            );
+        }
+    }
+
+    if ( $dest_summary === '' && ! empty( $cities_found ) ) {
+        $dest_summary = implode( ', ', array_slice( $cities_found, 0, 3 ) );
+    }
+    if ( $raw_share === '' && ! empty( $clean_ids ) ) {
+        $raw_share = add_query_arg(
+            array(
+                'trip'   => implode( ',', $clean_ids ),
+                'nights' => max( 1, $nights ),
+                'guests' => max( 1, $guests ),
+            ),
+            home_url( '/' )
+        );
+    }
+
+    $trip_payload = array(
+        'trip_ids'            => $clean_ids,
+        'nights'              => $nights,
+        'guests'              => $guests,
+        'total_points'        => $total_points,
+        'total_cash'          => $total_cash,
+        'destination_summary' => $dest_summary,
+        'items'               => $hydrated_items,
+    );
+
+    // 4. Persist lead in wp_funna_leads
+    funna_ensure_leads_table();
+    global $wpdb;
+    $table_name = $wpdb->prefix . 'funna_leads';
+    $inserted   = $wpdb->insert(
+        $table_name,
+        array(
+            'email'      => $email,
+            'source'     => $source,
+            'share_url'  => $raw_share,
+            'trip_json'  => wp_json_encode( $trip_payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+            'created_at' => current_time( 'mysql' ),
+        ),
+        array( '%s', '%s', '%s', '%s', '%s' )
+    );
+    if ( $inserted === false ) {
+        // Retry once after forcing dbDelta in case table was freshly dropped/missing
+        funna_ensure_leads_table( true );
+        $inserted = $wpdb->insert(
+            $table_name,
+            array(
+                'email'      => $email,
+                'source'     => $source,
+                'share_url'  => $raw_share,
+                'trip_json'  => wp_json_encode( $trip_payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
+                'created_at' => current_time( 'mysql' ),
+            ),
+            array( '%s', '%s', '%s', '%s', '%s' )
+        );
+    }
+    $lead_id = $inserted ? (int) $wpdb->insert_id : 0;
+
+    // 5. Optional webhook forwarder (Kit / Beehiiv / Make / Zapier)
+    $webhook_url = getenv( 'FUNNA_LEAD_WEBHOOK_URL' );
+    if ( is_string( $webhook_url ) && stripos( trim( $webhook_url ), 'https://' ) === 0 ) {
+        wp_remote_post(
+            trim( $webhook_url ),
+            array(
+                'timeout'  => 4,
+                'blocking' => false,
+                'headers'  => array( 'Content-Type' => 'application/json' ),
+                'body'     => wp_json_encode( array(
+                    'lead_id'    => $lead_id,
+                    'email'      => $email,
+                    'source'     => $source,
+                    'share_url'  => $raw_share,
+                    'trip'       => $trip_payload,
+                    'created_at' => current_time( 'c' ),
+                ) ),
+            )
+        );
+    }
+
+    // 6. Send branded HTML itinerary / confirmation email via wp_mail() (gracefully tolerant if Cloud Run SMTP isn't attached yet)
+    $subject = ( $source === 'trip_drawer' && ! empty( $hydrated_items ) )
+        ? ( $dest_summary !== '' ? 'Your Saved ' . $dest_summary . ' Points Itinerary – Fun-na Travel' : 'Your Saved Points Itinerary – Fun-na Travel' )
+        : 'Welcome to Fun-na Travel Award Alerts';
+    $html_body = funna_build_trip_lead_email_html( $source, $hydrated_items, $nights, $guests, $total_points, $total_cash, $raw_share, $dest_summary );
+    $headers   = array(
+        'Content-Type: text/html; charset=UTF-8',
+        'From: Fun-na Travel <travel@fun-na.com>',
+        'Reply-To: travel@fun-na.com',
+    );
+    $mail_sent = false;
+    try {
+        $mail_sent = @wp_mail( $email, $subject, $html_body, $headers );
+    } catch ( Throwable $e ) {
+        $mail_sent = false;
+    }
+
+    $msg = ( $source === 'trip_drawer' && ! empty( $hydrated_items ) )
+        ? 'Itinerary saved! We queued your trip summary & award alerts for ' . $email . '.'
+        : 'You\'re subscribed! Watch ' . $email . ' for high-value award alerts.';
+
+    $resp = new WP_REST_Response( array(
+        'ok'          => true,
+        'lead_id'     => $lead_id,
+        'source'      => $source,
+        'saved_count' => count( $hydrated_items ),
+        'mail_sent'   => (bool) $mail_sent,
+        'message'     => $msg,
+    ), 200 );
+    $resp->header( 'Cache-Control', 'no-store, private' );
+    return $resp;
+}
+
+add_action( 'rest_api_init', function () {
+    register_rest_route( 'funna/v1', '/subscribe-trip', array(
+        'methods'             => 'POST',
+        'callback'            => 'funna_rest_subscribe_trip',
+        'permission_callback' => '__return_true',
+    ) );
+} );

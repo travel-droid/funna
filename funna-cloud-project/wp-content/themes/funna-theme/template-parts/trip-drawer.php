@@ -5,6 +5,8 @@
  */
 $trip_config = array(
     'hydrateUrl'      => rest_url( 'funna/v1/trip-hydrate' ),
+    'subscribeUrl'    => rest_url( 'funna/v1/subscribe-trip' ),
+    'privacyUrl'      => home_url( '/privacy-policy/' ),
     'pointsFinderUrl' => home_url( '/points-finder/' ),
     'destinationsUrl' => home_url( '/destinations/' ),
     'cards'           => function_exists( 'funna_get_active_cards_summary' ) ? funna_get_active_cards_summary() : array(),
@@ -148,6 +150,47 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
 
                 <!-- Dynamic Smart Card Top-Up Box -->
                 <div id="funna-trip-card-box" class="hidden"></div>
+
+                <!-- Stateless "Email Me This Itinerary + Award Alerts" Lead Capture -->
+                <section id="funna-trip-lead-box"
+                         class="bg-white rounded-2xl border border-funna-teal/35 p-4 shadow-sm space-y-2.5"
+                         aria-labelledby="funna-trip-lead-heading">
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-funna-teal/15 border border-funna-teal/30 flex items-center justify-center text-funna-navy shrink-0 mt-0.5">
+                            <svg class="w-4 h-4 text-funna-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 id="funna-trip-lead-heading" class="text-sm font-black text-funna-navy font-heading leading-snug">
+                                Email Me This Itinerary + Award Alerts
+                            </h3>
+                            <p class="text-[11px] text-gray-500 leading-snug mt-0.5">
+                                Get your clickable shortlist, points + cash summary, and transfer-bonus alerts in your inbox.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form id="funna-trip-lead-form" class="space-y-2" novalidate>
+                        <input type="text" id="funna-trip-lead-hp" name="hp_field" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <label for="funna-trip-lead-email" class="sr-only">Email address</label>
+                            <input type="email"
+                                   id="funna-trip-lead-email"
+                                   name="email"
+                                   required
+                                   placeholder="you@example.com"
+                                   class="w-full min-w-0 flex-1 px-3.5 py-2 rounded-full bg-funna-cream border border-funna-navy/15 text-xs font-bold text-funna-navy placeholder:text-gray-400 focus:outline-none focus:border-funna-teal">
+                            <button type="submit"
+                                    id="funna-trip-lead-submit"
+                                    class="inline-flex items-center justify-center px-4 py-2 rounded-full bg-funna-teal hover:bg-funna-navy text-white text-[11px] font-black uppercase tracking-wider transition-colors shadow-xs whitespace-nowrap cursor-pointer shrink-0">
+                                Send My Trip &rarr;
+                            </button>
+                        </div>
+                        <p id="funna-trip-lead-status" role="status" aria-live="polite" class="hidden text-[11px] font-bold leading-snug"></p>
+                        <p class="text-[10px] text-gray-400 leading-tight">
+                            No tracking cookies &bull; Unsubscribe anytime &bull; <a href="<?php echo esc_url( home_url( '/privacy-policy/' ) ); ?>" class="underline hover:text-funna-navy">Privacy Policy</a>
+                        </p>
+                    </form>
+                </section>
 
             </div>
         </div>

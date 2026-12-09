@@ -151,6 +151,14 @@
                 </div>
             </div>
 
+            <?php
+            get_template_part('template-parts/gear-carousel', null, array(
+                'post_id'      => $dest_id,
+                'context'      => 'destination',
+                'subject_name' => $dest_short_name,
+            ));
+            ?>
+
             <?php funna_render_faq_section($dest_id, 'Destination FAQs'); ?>
         </div>
 
@@ -215,6 +223,11 @@
     </div>
 
     <?php
+    get_template_part('template-parts/destination-seasonality-strip', null, array(
+        'dest_id'         => $dest_id,
+        'top_redemptions' => $top_redemptions,
+    ));
+
     get_template_part('template-parts/best-partners-redemptions', null, array(
         'context'      => 'destination',
         'dest_id'      => $dest_id,

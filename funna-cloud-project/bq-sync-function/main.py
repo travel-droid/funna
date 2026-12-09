@@ -26,6 +26,7 @@ GEO_POST_TYPES = {"destinations", "accommodations", "dining", "activities"}
 
 ARRAY_META_FIELDS = {
     "nearby_dining_ids", "related_activity_ids", "packing_list_product_ids",
+    "packing_list_amazon_links",
     "transfer_partners", "gallery_image_urls", "amenity_highlights",
     "cuisine_type", "dietary_accommodations", "nearby_accommodation_ids",
     "must_order_items", "top_accommodation_ids", "top_dining_ids",
@@ -443,6 +444,9 @@ def sync_row_to_wp(
             data.get("photo_credit_url") or "",
             data.get("hero_image_url") or "",
         )
+    if post_type == "dining" and "reservation_platform" in data:
+        rp = str(data.get("reservation_platform") or "").strip().lower()
+        data["reservation_platform"] = rp if rp in ("resy", "tock", "opentable", "direct") else ""
 
     post_title = (
         data.get("post_title")

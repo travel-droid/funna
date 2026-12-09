@@ -44,11 +44,28 @@
 
             <div class="md:col-span-3 space-y-3" data-nosnippet>
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Join the Club</h4>
-                <p class="text-xs text-gray-500">Questions, partnerships, or points strategy updates—reach our editorial desk anytime.</p>
-                <a href="<?php echo esc_url(home_url('/contact/')); ?>"
-                   class="inline-flex items-center justify-center px-5 py-2.5 bg-funna-navy text-white rounded-full text-[11px] font-black tracking-brand hover:bg-funna-red transition-colors">
-                    Contact Editorial Team
-                </a>
+                <p class="text-xs text-gray-500 leading-relaxed">Get high-value hotel &amp; airline award sweet spots, transfer-bonus alerts, and new destination guides.</p>
+                <form id="funna-footer-lead-form" class="space-y-2" novalidate>
+                    <input type="text" name="hp_field" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
+                    <div class="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-2">
+                        <label for="funna-footer-lead-email" class="sr-only">Email address</label>
+                        <input type="email"
+                               id="funna-footer-lead-email"
+                               name="email"
+                               required
+                               placeholder="you@example.com"
+                               class="w-full min-w-0 flex-1 px-3.5 py-2 rounded-full bg-funna-cream border border-funna-navy/15 text-xs font-bold text-funna-navy placeholder:text-gray-400 focus:outline-none focus:border-funna-teal">
+                        <button type="submit"
+                                id="funna-footer-lead-btn"
+                                class="inline-flex items-center justify-center px-4 py-2 bg-funna-navy text-white rounded-full text-[11px] font-black uppercase tracking-wider hover:bg-funna-teal transition-colors whitespace-nowrap cursor-pointer shrink-0">
+                            Subscribe &rarr;
+                        </button>
+                    </div>
+                    <p id="funna-footer-lead-msg" role="status" aria-live="polite" class="hidden text-[11px] font-bold leading-snug"></p>
+                    <p class="text-[10px] text-gray-400 leading-snug">
+                        Zero spam. Unsubscribe anytime. See our <a href="<?php echo esc_url(home_url('/privacy-policy/')); ?>" class="underline hover:text-funna-navy">Privacy Policy</a>.
+                    </p>
+                </form>
             </div>
 
         </div>
@@ -64,10 +81,15 @@
                         Fun-na Travel believes that strategic travel—whether through points, curated stays, or local discovery—has the power to transform lives by opening doors to experiences that might otherwise be out of reach. To support our mission of providing high-quality guides and independent analysis, we participate in various affiliate marketing programs.
                     </p>
                     <p>
-                        This means we may earn compensation when you click on links to <strong>credit cards, hotels, tours, travel activities, travel booking partners (including Booking.com, GetYourGuide, and Stay22), and recommended gear or products</strong>, or when a reservation or account is completed with our partners. This compensation may impact how or where these products appear on our site, including the order in which they are listed.
+                        This means we may earn compensation when you click on links to <strong>credit cards, hotels, tours, travel activities, travel booking partners (including Booking.com, Expedia, Viator, GetYourGuide, and Stay22), and recommended gear or products (Amazon Associates)</strong>, or when a reservation or account is completed with our partners. This compensation may impact how or where these products appear on our site, including the order in which they are listed.
                     </p>
                     <p>
                         While we strive to feature the best options, our site does not cover every credit card, travel service, or product available on the market. All analysis and reviews are created and maintained by our editorial team and are not influenced, reviewed, or endorsed by any bank, partner, or third party prior to or after publication. Your support through these links helps keep our content free for all travelers.
+                    </p>
+                    <p class="not-italic pt-1">
+                        <a href="<?php echo esc_url(home_url('/advertising-policy/')); ?>" class="inline-flex items-center gap-1 font-black text-funna-navy hover:text-funna-red underline decoration-funna-teal underline-offset-4 transition-colors">
+                            Read our full Advertising Policy &amp; CPP Methodology &rarr;
+                        </a>
                     </p>
                 </div>
             </div>
@@ -77,10 +99,11 @@
             <p class="text-[11px] text-gray-400 font-bold tracking-brand">
                 &copy; <?php echo date('Y'); ?> Fun-na Travel. All rights reserved.
             </p>
-            <div class="flex gap-6 text-[10px] text-gray-400 font-black uppercase tracking-[0.18em]">
-                <a href="<?php echo esc_url(home_url('/contact/')); ?>" class="hover:text-funna-navy transition-colors">Contact &amp; Inquiries</a>
-                <a href="mailto:travel@fun-na.com" class="hover:text-funna-navy transition-colors">Editorial Desk</a>
-                <a href="#footer-disclosure" class="hover:text-funna-navy transition-colors">Advertising Policy</a>
+            <div class="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[10px] text-gray-400 font-black uppercase tracking-[0.18em]">
+                <a href="<?php echo esc_url(home_url('/privacy-policy/')); ?>" class="hover:text-funna-navy transition-colors">Privacy Policy</a>
+                <a href="<?php echo esc_url(home_url('/terms-of-service/')); ?>" class="hover:text-funna-navy transition-colors">Terms of Service</a>
+                <a href="<?php echo esc_url(home_url('/advertising-policy/')); ?>" class="hover:text-funna-navy transition-colors">Advertising Policy</a>
+                <a href="<?php echo esc_url(home_url('/contact/')); ?>" class="hover:text-funna-navy transition-colors">Contact</a>
             </div>
         </div>
 
@@ -1113,6 +1136,80 @@
         }
 
         renderFlyWidget();
+    })();
+
+    // Stateless Footer Award Alerts & Newsletter Lead Form -> POST /wp-json/funna/v1/subscribe-trip
+    (function () {
+        const form = document.getElementById('funna-footer-lead-form');
+        const emailInput = document.getElementById('funna-footer-lead-email');
+        const btn = document.getElementById('funna-footer-lead-btn');
+        const msg = document.getElementById('funna-footer-lead-msg');
+        if (!form || !emailInput || !btn || !msg) return;
+
+        function setMsg(text, isErr) {
+            msg.textContent = text;
+            msg.className = 'text-[11px] font-bold leading-snug ' + (isErr ? 'text-funna-red' : 'text-funna-teal');
+        }
+
+        form.addEventListener('submit', function (evt) {
+            evt.preventDefault();
+            const email = (emailInput.value || '').trim();
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                setMsg('Please enter a valid email address.', true);
+                return;
+            }
+            const hpInput = form.querySelector('input[name="hp_field"]');
+            const hpVal = hpInput ? (hpInput.value || '') : '';
+
+            btn.disabled = true;
+            const origText = btn.innerHTML;
+            btn.textContent = 'Saving…';
+
+            window.fetch('<?php echo esc_url_raw(rest_url('funna/v1/subscribe-trip')); ?>', {
+                method: 'POST',
+                credentials: 'omit',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: email,
+                    source: 'footer',
+                    trip_ids: [],
+                    nights: 0,
+                    guests: 0,
+                    share_url: window.location ? window.location.href : '',
+                    destination_summary: '',
+                    total_points: 0,
+                    total_cash: 0,
+                    hp_field: hpVal
+                })
+            })
+                .then(function (resp) {
+                    return resp.json().then(function (body) { return { status: resp.status, body: body }; });
+                })
+                .then(function (res) {
+                    btn.disabled = false;
+                    btn.innerHTML = origText;
+                    if (res.status >= 200 && res.status < 300 && res.body && res.body.ok) {
+                        emailInput.value = '';
+                        setMsg(res.body.message || 'Subscribed! Watch your inbox for points sweet spots & award alerts.', false);
+                        if (typeof window.gtag === 'function') {
+                            try {
+                                window.gtag('event', 'generate_lead', {
+                                    lead_source: 'footer',
+                                    saved_count: 0,
+                                    total_points: 0
+                                });
+                            } catch (e) {}
+                        }
+                    } else {
+                        setMsg((res.body && res.body.message) || 'Could not subscribe right now. Please try again.', true);
+                    }
+                })
+                .catch(function () {
+                    btn.disabled = false;
+                    btn.innerHTML = origText;
+                    setMsg('Network error. Please try again shortly.', true);
+                });
+        });
     })();
 </script>
 </body>

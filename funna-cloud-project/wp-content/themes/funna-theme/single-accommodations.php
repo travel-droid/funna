@@ -296,6 +296,14 @@
                 </div>
             <?php endif; ?>
 
+            <?php
+            get_template_part('template-parts/gear-carousel', null, array(
+                'post_id'      => $pid,
+                'context'      => 'accommodation',
+                'subject_name' => trim(preg_replace('/\s*[:|–—].*$/u', '', wp_strip_all_tags(get_the_title($pid)))),
+            ));
+            ?>
+
             <?php funna_render_faq_section($pid, 'Property FAQs'); ?>
 
         </div>

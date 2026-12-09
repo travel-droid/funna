@@ -59,7 +59,11 @@
         <a href="#footer-disclosure" class="text-funna-teal underline hover:text-white transition-colors ml-1">Learn More</a>
     </div>
     <?php 
-        $has_hero = is_front_page()
+        $is_cream_legal_page = (function_exists('funna_is_privacy_policy') && funna_is_privacy_policy())
+            || (function_exists('funna_is_terms_of_service') && funna_is_terms_of_service())
+            || (function_exists('funna_is_advertising_policy') && funna_is_advertising_policy());
+        $has_hero = !$is_cream_legal_page && (
+            is_front_page()
             || is_post_type_archive('credit_cards')
             || is_tax('geo_region')
             || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
@@ -68,7 +72,8 @@
             || (function_exists('funna_is_points_finder') && funna_is_points_finder())
             || (function_exists('funna_is_transfer_partners') && funna_is_transfer_partners())
             || (function_exists('funna_is_elite_status_perks') && funna_is_elite_status_perks())
-            || (function_exists('funna_is_compare') && funna_is_compare()); 
+            || (function_exists('funna_is_compare') && funna_is_compare())
+        ); 
     ?>
 
     <header>

@@ -29,6 +29,9 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
     $res_required = funna_meta_bool($pid, 'reservation_required');
     $family_ok    = funna_meta_bool($pid, 'is_family_friendly');
     $kids_menu    = funna_meta_bool($pid, 'kids_menu_available');
+    $res_meta     = function_exists('funna_get_dining_reservation_meta')
+        ? funna_get_dining_reservation_meta($pid)
+        : array('platform' => '', 'url' => '', 'has_cta' => false, 'cta_label' => 'Book a Table', 'is_us_venue' => false, 'amex_credit_eligible' => false);
 
     $cuisine_text  = (!empty($cuisines) && is_array($cuisines)) ? implode(' • ', $cuisines) : '';
     $eyebrow_parts = array_filter(array($neighborhood ?: $location, $price_tier));
@@ -90,6 +93,17 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
                         <i data-lucide="calendar-check" class="w-4 h-4 text-funna-red"></i>
                         <?php echo $res_required ? 'Reservations Recommended' : 'Walk-ins Welcome'; ?>
                     </span>
+                    <?php if (!empty($res_meta['has_cta'])) : ?>
+                        <a href="<?php echo esc_url($res_meta['url']); ?>"
+                           target="_blank"
+                           rel="noopener"
+                           data-ga-event="dining_reservation_click"
+                           data-reservation-platform="<?php echo esc_attr($res_meta['platform']); ?>"
+                           class="inline-flex items-center gap-1.5 bg-funna-teal hover:bg-white text-funna-navy px-4 py-1.5 rounded-full font-black border border-funna-teal hover:border-white transition-colors shadow-md">
+                            <i data-lucide="utensils-crossed" class="w-4 h-4"></i>
+                            <span><?php echo esc_html($res_meta['cta_label']); ?> &rarr;</span>
+                        </a>
+                    <?php endif; ?>
                     <?php echo funna_render_save_button($pid, 'hero'); ?>
                 </div>
                 <?php funna_render_editorial_byline($pid, false); ?>
@@ -99,23 +113,57 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
     </section>
 
     <div class="max-w-5xl mx-auto px-6 py-10 md:py-12 space-y-6">
-        <!-- Save This Restaurant for Later Shortlist Card -->
+
+        <?php if (!empty($res_meta['amex_credit_eligible'])) : ?>
+            <!-- Verified Late-2026 Amex Resy / Tock Statement Credit Badge (U.S. Venues Only) -->
+            <div data-amex-dining-credit-badge
+                 class="border border-funna-teal/40 bg-white rounded-xl p-4 md:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 reveal">
+                <div class="space-y-1.5">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-funna-teal/15 border border-funna-teal/35 text-[10px] font-black uppercase tracking-[0.16em] text-funna-navy">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-funna-teal shrink-0"></i>
+                        <i data-lucide="credit-card" class="w-3.5 h-3.5 text-funna-navy shrink-0"></i>
+                        <span>AMEX DINING CREDIT ELIGIBLE</span>
+                    </div>
+                    <p class="text-xs md:text-sm text-gray-700 leading-relaxed">
+                        Dine or book here with an enrolled <strong class="text-funna-navy font-extrabold">Amex Platinum</strong> (up to <strong class="text-funna-navy font-extrabold">$400/yr</strong> Resy credit &mdash; $100/quarter) or <strong class="text-funna-navy font-extrabold">Amex Gold</strong> (up to <strong class="text-funna-navy font-extrabold">$100/yr</strong> Resy credit &mdash; $50 semi-annually) to trigger statement credits at qualifying U.S. Resy &amp; Tock venues. Enrollment required; verify current eligibility on Resy/Tock. Terms apply.
+                    </p>
+                </div>
+                <div class="shrink-0">
+                    <a href="#credit-card-matches"
+                       class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-funna-navy hover:bg-funna-teal text-white text-[11px] font-black uppercase tracking-wider transition-colors whitespace-nowrap shadow-xs">
+                        <span>See Matching Amex Cards &darr;</span>
+                    </a>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <!-- Reservations & Save This Restaurant for Later Shortlist Card -->
         <div data-nosnippet class="bg-white rounded-2xl border border-funna-navy/15 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 reveal">
             <div class="flex items-start gap-3.5">
                 <div class="w-10 h-10 rounded-xl bg-funna-cream border border-funna-navy/10 flex items-center justify-center shrink-0">
                     <i data-lucide="heart" class="w-5 h-5 text-funna-red"></i>
                 </div>
                 <div>
-                    <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-teal mb-0.5">Trip Shortlist &bull; Save for Later</span>
+                    <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-teal mb-0.5">Reservations &amp; Trip Shortlist</span>
                     <h2 class="text-lg md:text-xl font-black text-funna-navy font-heading leading-snug">
-                        Planning a Trip? Save This Restaurant to Your Shortlist
+                        <?php echo !empty($res_meta['has_cta']) ? 'Lock In a Table or Save This Spot for Later' : 'Planning a Trip? Save This Restaurant to Your Shortlist'; ?>
                     </h2>
                     <p class="text-xs md:text-sm text-gray-500 leading-relaxed mt-0.5">
                         Bookmark this spot alongside your favorite points hotels and activities so everything stays organized in one shareable itinerary.
                     </p>
                 </div>
             </div>
-            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0 md:min-w-[235px]">
+            <div class="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2 shrink-0 md:min-w-[245px]">
+                <?php if (!empty($res_meta['has_cta'])) : ?>
+                    <a href="<?php echo esc_url($res_meta['url']); ?>"
+                       target="_blank"
+                       rel="noopener"
+                       data-ga-event="dining_reservation_click"
+                       data-reservation-platform="<?php echo esc_attr($res_meta['platform']); ?>"
+                       class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-funna-navy hover:bg-funna-teal text-white text-xs font-black tracking-brand transition-colors shadow-sm whitespace-nowrap">
+                        <span><?php echo esc_html($res_meta['cta_label']); ?> &rarr;</span>
+                    </a>
+                <?php endif; ?>
                 <?php echo funna_render_save_button($pid, 'sidebar'); ?>
                 <button type="button"
                         data-trip-open
@@ -226,7 +274,9 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
             </div>
         </div>
 
-        <?php funna_render_best_card_box('dining', $pid, 'grid', 3); ?>
+        <div id="credit-card-matches" class="scroll-mt-28">
+            <?php funna_render_best_card_box('dining', $pid, 'grid', 3); ?>
+        </div>
     </div>
 </article>
 </main>

@@ -29,7 +29,10 @@
     $tips         = get_post_meta($pid, 'insider_tips', true);
     $review       = get_post_meta($pid, 'content_review', true);
     $street       = trim((string) get_post_meta($pid, 'street_address', true));
+    $raw_aff_url  = trim((string) get_post_meta($pid, 'booking_affiliate_url', true));
+    $has_explicit_aff = ($raw_aff_url !== '' && stripos($raw_aff_url, 'https://') === 0 && stripos($raw_aff_url, 'fun-na.com') === false);
     $cta_href     = funna_build_stay22_booking_url($pid, 'activity');
+    $cta_label    = ($is_free && !$has_explicit_aff) ? 'Find Guided Tours Nearby' : 'Check Ticket Availability';
 
     // Activity Type pills (prefer taxonomy terms with links, fallback to meta strings)
     $type_pills = array();
@@ -198,7 +201,35 @@
                         </p>
                     </div>
                 </div>
+
+                <!-- Clean Inline Mobile Ticket / Guided Tour CTA -->
+                <div class="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 lg:hidden">
+                    <div class="text-xs font-bold text-funna-navy">
+                        <?php if ($is_free && !$has_explicit_aff) : ?>
+                            Free public access ($0 entry) &bull; Optional local guided tours
+                        <?php elseif ($adult_num > 0) : ?>
+                            From $<?php echo esc_html(number_format($adult_num)); ?> / adult &bull; Live calendar availability
+                        <?php else : ?>
+                            Check live tour schedules &amp; instant mobile tickets
+                        <?php endif; ?>
+                    </div>
+                    <a href="<?php echo esc_url($cta_href); ?>"
+                       target="_blank"
+                       rel="nofollow sponsored noopener"
+                       data-ga-event="stay22_booking_click"
+                       data-booking-type="activity"
+                       class="inline-flex items-center justify-center bg-funna-navy hover:bg-funna-teal text-white px-4 py-2.5 rounded-full text-xs font-black uppercase tracking-wider transition-all shadow-sm text-center">
+                        <?php echo esc_html($cta_label); ?> &rarr;
+                    </a>
+                </div>
             </section>
+
+            <?php
+            get_template_part('template-parts/gear-carousel', null, array(
+                'post_id' => $pid,
+                'context' => 'activity',
+            ));
+            ?>
 
             <!-- Editorial Review + Included in Cost -->
             <section class="bg-white rounded-2xl border border-gray-100 p-6 md:p-7 shadow-sm reveal">
@@ -414,7 +445,7 @@
                        data-ga-event="stay22_booking_click"
                        data-booking-type="activity"
                        class="w-full inline-flex items-center justify-center bg-funna-navy text-white px-5 py-3 rounded-full text-xs font-black tracking-brand hover:bg-funna-teal transition-all shadow-sm whitespace-nowrap">
-                        Check Tours &amp; Tickets &rarr;
+                        <?php echo esc_html($cta_label); ?> &rarr;
                     </a>
                     <?php if ($book_ahead) : ?>
                         <p class="text-[10px] text-gray-400 text-center font-semibold mt-2">
