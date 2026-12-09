@@ -207,6 +207,10 @@ $schema = array(
                     <p id="pf-summary-subline" class="text-xs text-white/75 font-semibold">
                         Calculating real-time CPP value across our synced points portfolio.
                     </p>
+                    <?php $pf_hyatt_rules = function_exists('funna_get_hyatt_transfer_rules') ? funna_get_hyatt_transfer_rules() : array('is_post_2027' => false, 'chase_ratio' => '1:1 (Reserve) / 4:3 (Preferred)', 'bilt_ratio' => '1:1 through Dec 31, 2026 (4:3 starting Jan 1, 2027)'); ?>
+                    <p class="text-[11px] text-funna-teal font-bold mt-1">
+                        World of Hyatt transfer ratios: Chase <?php echo esc_html($pf_hyatt_rules['chase_ratio']); ?> &bull; Bilt <?php echo esc_html($pf_hyatt_rules['bilt_ratio']); ?>
+                    </p>
                 </div>
             </div>
 

@@ -273,7 +273,7 @@ $schema = array(
 
                         <?php
                         $esp_hyatt = function_exists('funna_get_hyatt_transfer_rules') ? funna_get_hyatt_transfer_rules() : array('is_post_2027' => false);
-                        $esp_bilt_lbl = !empty($esp_hyatt['is_post_2027']) ? 'Bilt Rewards (4:3)' : 'Bilt Rewards (1:1 through Dec 31, 2026; 4:3 starting Jan 1, 2027)';
+                        $esp_bilt_lbl = !empty($esp_hyatt['is_post_2027']) ? 'Bilt Rewards (4:3)' : 'Bilt Rewards — 1:1 through Dec 31, 2026 (4:3 starting Jan 1, 2027)';
                         ?>
                         <h3 class="text-xl md:text-2xl font-black text-funna-navy font-heading leading-snug">
                             Waived Resort Fees &amp; High-Value Transfers via Chase &amp; Bilt

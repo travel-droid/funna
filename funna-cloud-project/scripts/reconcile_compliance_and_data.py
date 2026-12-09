@@ -357,6 +357,12 @@ def scrub_route_sweet_spot_notes(carrier_code: str, notes: str) -> str:
     out = re.sub(r"\bAAdvantage/Alaska\b", "AAdvantage/Atmos", out)
     out = re.sub(r"\bAlaska/Avios\b", "Atmos/Avios", out)
     out = re.sub(r"\bAlaska miles\b", "Atmos Rewards points", out)
+    out = re.sub(
+        r"or Hawaiian via Alaska/JetBlue/Amex",
+        "or Hawaiian/Alaska via Atmos Rewards (Bilt 1:1)",
+        out,
+        flags=re.IGNORECASE,
+    )
 
     if code in ("HA", "AS"):
         # Ensure zero residual 'Amex' mentions remain on HA/AS routes
@@ -370,6 +376,28 @@ def scrub_route_sweet_spot_notes(carrier_code: str, notes: str) -> str:
             out = out.rstrip(".!") + f" — or transfer Citi ThankYou 1:1 directly to American AAdvantage{punct}"
 
     return out
+
+
+def scrub_destination_faq_json(raw_faq: Optional[str]) -> Tuple[Optional[str], bool]:
+    """Scrub outdated Amex->Hawaiian claims and false independent-hotel award claims inside faq_json."""
+    if not raw_faq or not str(raw_faq).strip():
+        return raw_faq, False
+    out = str(raw_faq)
+    new_out = re.sub(
+        r"transferring Amex points to Hawaiian Airlines",
+        "transferring Bilt Rewards 1:1 to Atmos Rewards (the unified Alaska Airlines & Hawaiian Airlines loyalty program)",
+        out,
+        flags=re.IGNORECASE,
+    )
+    new_out = re.sub(
+        r"and Big Sur Lodge are excellent choices that waive resort fees on award stays",
+        "and Carmel Valley Ranch are excellent World of Hyatt choices that waive resort fees on award stays",
+        new_out,
+        flags=re.IGNORECASE,
+    )
+    if new_out != out:
+        return new_out, True
+    return raw_faq, False
 
 
 def update_top_redemptions_json_hyatt(raw_json: Optional[str], pruned_ids: Set[str], remap: Dict[str, str]) -> Tuple[Optional[str], bool]:
@@ -836,6 +864,15 @@ def main() -> int:
             upd["nearby_dining_ids"] = new_din
             act_updates.append(upd)
 
+    acc_loyalty_by_sid: Dict[str, str] = {
+        str(r["bq_sync_id"]): str(r.get("loyalty_program_slug") or "") for r in acc_rows
+    }
+    for u in acc_updates:
+        acc_loyalty_by_sid[str(u["bq_sync_id"])] = str(u.get("loyalty_program_slug") or "")
+    independent_acc_sids: Set[str] = {
+        s for s, lslug in acc_loyalty_by_sid.items() if lslug in ("independent-cash", "independent-luxury", "")
+    }
+
     dest_updates: List[Dict[str, Any]] = []
     for d in dest_rows:
         sid = str(d["bq_sync_id"])
@@ -856,12 +893,19 @@ def main() -> int:
                     upd[col] = new_text
                     changed = True
 
+        new_faq_json, faq_changed = scrub_destination_faq_json(d.get("faq_json"))
+        if faq_changed:
+            print(f"  - [DEST FAQ FIX] {sid}.faq_json scrubbed")
+            upd["faq_json"] = new_faq_json
+            changed = True
+
         new_top_json, json_changed = update_top_redemptions_json_hyatt(
             d.get("top_redemptions_json"),
-            pruned_ids_all,
+            pruned_ids_all | independent_acc_sids,
             remap_all,
         )
         if json_changed:
+            print(f"  - [DEST TOP REDEMPTIONS FIX] {sid}.top_redemptions_json scrubbed")
             upd["top_redemptions_json"] = new_top_json
             changed = True
 
@@ -1028,7 +1072,7 @@ def main() -> int:
                         if meta_cur.get(mk) != sv:
                             meta_patch[mk] = sv
             elif cpt == "destinations":
-                for mk in ("flight_points_sweet_spots", "hotel_points_sweet_spots", "top_redemptions_json", "top_accommodation_ids", "top_dining_ids", "top_activity_ids"):
+                for mk in ("flight_points_sweet_spots", "hotel_points_sweet_spots", "faq_json", "top_redemptions_json", "top_accommodation_ids", "top_dining_ids", "top_activity_ids"):
                     if mk in row:
                         sv = _ser_wp_meta(mk, row.get(mk))
                         if meta_cur.get(mk) != sv:
@@ -1317,6 +1361,7 @@ def main() -> int:
               {sql_lit(list(d.get('top_activity_ids') or []))} AS top_activity_ids,
               {sql_lit(d.get('flight_points_sweet_spots'))} AS flight_points_sweet_spots,
               {sql_lit(d.get('hotel_points_sweet_spots'))} AS hotel_points_sweet_spots,
+              {sql_lit(d.get('faq_json'))} AS faq_json,
               {sql_lit(d.get('top_redemptions_json'))} AS top_redemptions_json
             """
             for d in dest_updates
@@ -1332,6 +1377,7 @@ def main() -> int:
               top_activity_ids = S.top_activity_ids,
               flight_points_sweet_spots = S.flight_points_sweet_spots,
               hotel_points_sweet_spots = S.hotel_points_sweet_spots,
+              faq_json = S.faq_json,
               top_redemptions_json = S.top_redemptions_json
             """
         ).result()

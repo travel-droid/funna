@@ -1279,7 +1279,8 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                         if ($l_slug !== 'independent-cash' && $l_slug !== 'independent-luxury' && is_numeric($pts) && (float) $pts > 0) {
                             $sub_label = 'From ' . number_format((float) $pts) . ' Pts';
                         } else {
-                            $sub_label = (is_numeric($c_low) && (float) $c_low > 0) ? 'From $' . number_format((float) $c_low) . '/nt' : 'Cash / Portal Stay';
+                            $sub_label = (is_numeric($c_low) && (float) $c_low > 0) ? 'From $' . number_format((float) $c_low) . '/nt' : 'Boutique / Cash & Portal Stay';
+                            $cat_pills = array('Boutique / Cash & Portal Stay');
                             $partners  = array();
                         }
                     } elseif ($post_type === 'flight_routes') {
@@ -3328,6 +3329,18 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
 
+// Keep wp-sitemap.xml 100% clean: exclude redirecting/internal CPTs (credit_cards, airlines) and author user archives.
+add_filter('wp_sitemaps_post_types', function ($post_types) {
+    unset($post_types['credit_cards'], $post_types['airlines']);
+    return $post_types;
+});
+add_filter('wp_sitemaps_add_provider', function ($provider, $name) {
+    if ($name === 'users') {
+        return false;
+    }
+    return $provider;
+}, 10, 2);
+
 /**
  * Dynamic 2026/2027 World of Hyatt Transfer Ratio Rules (auto-switches Bilt -> Hyatt to 4:3 on 2027-01-01).
  */
@@ -3338,7 +3351,7 @@ function funna_get_hyatt_transfer_rules() {
         'is_post_2027'    => $is_post_2027,
         'era'             => $era,
         'chase_ratio'     => '1:1 (Reserve) / 4:3 (Preferred)',
-        'bilt_ratio'      => $is_post_2027 ? '4:3' : '1:1 through Dec 31, 2026 (4:3 Jan 1, 2027)',
+        'bilt_ratio'      => $is_post_2027 ? '4:3' : '1:1 through Dec 31, 2026 (4:3 starting Jan 1, 2027)',
         'bilt_multiplier' => $is_post_2027 ? ( 4.0 / 3.0 ) : 1.0,
         'primary_ratio'   => $is_post_2027 ? '1:1 (CSR) / 4:3 (CSP & Bilt)' : '1:1 (CSR & Bilt in 2026) / 4:3 (CSP)',
         'partner_badge'   => $is_post_2027
