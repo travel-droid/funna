@@ -20,7 +20,7 @@
     var zeroTermEl = document.getElementById('funna-search-zero-term');
     var countEl = document.getElementById('funna-search-count');
 
-    var STORAGE_KEY = 'funna_search_idx_v4';
+    var STORAGE_KEY = 'funna_search_idx_v7';
     var STORAGE_TTL_MS = 30 * 60 * 1000;
 
     var indexItems = null;
@@ -32,11 +32,12 @@
     var noResultsTimer = null;
 
     var SILO_CONFIG = [
-        { key: 'destination', label: 'Destinations',       icon: 'compass',     archive: '/destinations/' },
-        { key: 'stay',        label: 'Luxury Stays',       icon: 'bed-double',  archive: '/accommodations/' },
-        { key: 'card',        label: 'Credit Card Offers', icon: 'credit-card', archive: '/credit-cards/' },
-        { key: 'dining',      label: 'Curated Dining',     icon: 'utensils',    archive: '/dining/' },
-        { key: 'activity',    label: 'Activities',         icon: 'sparkles',    archive: '/activities/' }
+        { key: 'hub',         label: 'Regions, Countries & Hubs', icon: 'globe',       archive: '/destinations/' },
+        { key: 'destination', label: 'Destinations',              icon: 'compass',     archive: '/destinations/' },
+        { key: 'stay',        label: 'Luxury Stays',              icon: 'bed-double',  archive: '/accommodations/' },
+        { key: 'card',        label: 'Credit Card Offers',        icon: 'credit-card', archive: '/credit-cards/' },
+        { key: 'dining',      label: 'Curated Dining',            icon: 'utensils',    archive: '/dining/' },
+        { key: 'activity',    label: 'Activities',                icon: 'sparkles',    archive: '/activities/' }
     ];
 
     var isMac = /Mac|iPhone|iPad|iPod/i.test((navigator && navigator.platform) || '');
@@ -108,18 +109,25 @@
             var loc = String(it.loc || '');
             var badge = String(it.b || '');
             var kw = String(it.k || '');
+            var al = String(it.al || '');
             return {
                 t: title,
                 u: String(it.u || '/'),
                 s: String(it.s || 'page'),
+                kind: String(it.kind || ''),
                 loc: loc,
                 b: badge,
                 img: String(it.img || ''),
                 dest: String(it.dest || ''),
+                reg: String(it.reg || ''),
+                cnt: String(it.cnt || ''),
+                ch: Array.isArray(it.ch) ? it.ch : [],
+                act: Array.isArray(it.act) ? it.act : [],
                 _tf: foldAccents(title),
                 _lf: foldAccents(loc),
                 _bf: foldAccents(badge),
-                _kf: foldAccents(kw)
+                _kf: foldAccents(kw),
+                _af: foldAccents(al)
             };
         });
     }
@@ -173,12 +181,14 @@
         for (var i = 0; i < tokens.length; i++) {
             var tok = tokens[i];
             var mT = findBestTokenTier(item._tf, tok);
+            var mA = findBestTokenTier(item._af, tok);
             var mL = findBestTokenTier(item._lf, tok);
             var mB = findBestTokenTier(item._bf, tok);
             var mK = findBestTokenTier(item._kf, tok);
 
             var minTier = tok.length <= 3 ? 2 : 1;
-            if (mT.tier < minTier && mL.tier < minTier && mB.tier < minTier && mK.tier < minTier) {
+            var aliasExact = (mA.tier === 3);
+            if (!aliasExact && mT.tier < minTier && mL.tier < minTier && mB.tier < minTier && mK.tier < minTier && mA.tier < minTier) {
                 return 0;
             }
 
@@ -186,8 +196,12 @@
                 score += 210;
             } else if (mT.tier === 3) {
                 score += (mT.pos === 0 ? 155 : 120);
+            } else if (aliasExact) {
+                score += 185;
             } else if (mT.tier === 2) {
                 score += (mT.pos === 0 ? 85 : 65);
+            } else if (mA.tier === 2 && tok.length >= 3) {
+                score += 70;
             } else if (mT.tier === 1 && tok.length > 3) {
                 score += 22;
             }
@@ -202,7 +216,7 @@
                 score += (mB.tier === 3 ? 95 : 68);
             }
 
-            if (mK.tier >= 2 && mT.tier === 0 && mL.tier === 0) {
+            if (mK.tier >= 2 && mT.tier === 0 && mL.tier === 0 && mA.tier === 0) {
                 score += (mK.tier === 3 ? 30 : 20);
             }
         }
@@ -212,7 +226,15 @@
         } else if (item._tf.indexOf(fullQuery) === 0) {
             score += 65;
         }
-        if (item.s === 'destination' && findBestTokenTier(item._tf, tokens[0]).tier >= 2) {
+        if (item.s === 'hub') {
+            var hubTitleTier = findBestTokenTier(item._tf, tokens[0]).tier;
+            var hubAliasTier = findBestTokenTier(item._af, tokens[0]).tier;
+            if (item._tf === fullQuery || (tokens.length === 1 && hubAliasTier === 3)) {
+                score += 115;
+            } else if (hubTitleTier >= 2 || hubAliasTier >= 2) {
+                score += 85;
+            }
+        } else if (item.s === 'destination' && findBestTokenTier(item._tf, tokens[0]).tier >= 2) {
             score += 65;
         }
         return score;
@@ -276,35 +298,71 @@
         return out;
     }
 
-    function buildBrowseAllUrl(cfg, entries, rawQuery) {
+    function dominantProp(entries, key, minRatio) {
+        if (!entries || !entries.length) return '';
+        var counts = {};
+        var bestVal = '';
+        var bestCount = 0;
+        for (var i = 0; i < entries.length; i++) {
+            var v = entries[i].item[key];
+            if (!v) continue;
+            counts[v] = (counts[v] || 0) + 1;
+            if (counts[v] > bestCount) {
+                bestCount = counts[v];
+                bestVal = v;
+            }
+        }
+        var threshold = typeof minRatio === 'number' ? minRatio : 1.0;
+        return (bestVal && (bestCount / entries.length) >= threshold) ? bestVal : '';
+    }
+
+    function buildBrowseAllUrl(cfg, entries, rawQuery, topGeoHub) {
         var base = cfg.archive;
         var qClean = String(rawQuery || '').trim();
         if (!qClean) return base;
+        if (cfg.key === 'hub') {
+            return '/?s=' + encodeURIComponent(qClean);
+        }
 
-        // Check if all matched entries in this silo belong to a single destination slug
-        var sharedDest = '';
-        var sameDest = true;
-        for (var i = 0; i < entries.length; i++) {
-            var d = entries[i].item.dest;
-            if (!d) {
-                sameDest = false;
-                break;
+        // If the user explicitly searched for a Country or Region hub (e.g., Japan, UK, NZ, Asia, Europe),
+        // deep-link Stays / Dining / Activities directly to that Country or Region archive filter!
+        if (topGeoHub && cfg.key !== 'card') {
+            if (topGeoHub.kind === 'country' && topGeoHub.cnt) {
+                var cParams = [];
+                if (topGeoHub.reg) cParams.push('region=' + encodeURIComponent(topGeoHub.reg));
+                cParams.push('country=' + encodeURIComponent(topGeoHub.cnt));
+                return base + '?' + cParams.join('&');
             }
-            if (!sharedDest) {
-                sharedDest = d;
-            } else if (sharedDest !== d) {
-                sameDest = false;
-                break;
+            if (topGeoHub.kind === 'region' && topGeoHub.reg) {
+                return base + '?region=' + encodeURIComponent(topGeoHub.reg);
             }
         }
 
+        var sharedDest = dominantProp(entries, 'dest', 1.0);
+        var sharedCnt = dominantProp(entries, 'cnt', 0.75);
+        var sharedReg = dominantProp(entries, 'reg', 0.75);
+        var qFold = foldAccents(qClean).replace(/-/g, ' ').trim();
         var params = [];
-        if (sameDest && sharedDest && cfg.key !== 'destination') {
+
+        if (sharedDest && cfg.key !== 'destination') {
+            if (sharedReg) params.push('region=' + encodeURIComponent(sharedReg));
+            if (sharedCnt) params.push('country=' + encodeURIComponent(sharedCnt));
             params.push('dest=' + encodeURIComponent(sharedDest));
-            // Only add ?q= if user typed extra words beyond the destination name itself
             var destFold = sharedDest.replace(/-/g, ' ');
-            var qFold = foldAccents(qClean).replace(/-/g, ' ').trim();
             if (qFold !== destFold && destFold.indexOf(qFold) === -1) {
+                params.push('q=' + encodeURIComponent(qClean));
+            }
+        } else if (sharedCnt && cfg.key !== 'card') {
+            if (sharedReg) params.push('region=' + encodeURIComponent(sharedReg));
+            params.push('country=' + encodeURIComponent(sharedCnt));
+            var cntFold = sharedCnt.replace(/-/g, ' ');
+            if (qFold !== cntFold && cntFold.indexOf(qFold) === -1 && ['uk', 'nz', 'uae', 'usa', 'korea', 'holland', 'tahiti'].indexOf(qFold) === -1) {
+                params.push('q=' + encodeURIComponent(qClean));
+            }
+        } else if (sharedReg && cfg.key !== 'card') {
+            params.push('region=' + encodeURIComponent(sharedReg));
+            var regFold = sharedReg.replace(/-/g, ' ');
+            if (qFold !== regFold && regFold.indexOf(qFold) === -1 && qFold !== 'oceania') {
                 params.push('q=' + encodeURIComponent(qClean));
             }
         } else {
@@ -315,6 +373,9 @@
 
     function badgeClasses(badge, silo) {
         var low = String(badge || '').toLowerCase();
+        if (silo === 'hub') {
+            return 'bg-funna-teal/20 text-funna-navy border-funna-teal/40';
+        }
         if (silo === 'card') {
             return 'bg-funna-red/10 text-funna-red border-funna-red/25';
         }
@@ -422,7 +483,7 @@
         var fullFolded = foldAccents(rawQuery);
         var tokens = fullFolded.split(/\s+/).filter(Boolean);
 
-        var buckets = { destination: [], stay: [], card: [], dining: [], activity: [] };
+        var buckets = { hub: [], destination: [], stay: [], card: [], dining: [], activity: [] };
         var totalMatches = 0;
 
         for (var i = 0; i < indexItems.length; i++) {
@@ -468,10 +529,18 @@
             return SILO_CONFIG.indexOf(a) - SILO_CONFIG.indexOf(b);
         });
 
+        var topGeoHub = null;
+        if (buckets.hub && buckets.hub.length > 0 && buckets.hub[0].score >= 280) {
+            var candidateHub = buckets.hub[0].item;
+            if (candidateHub.kind === 'country' || candidateHub.kind === 'region') {
+                topGeoHub = candidateHub;
+            }
+        }
+
         orderedSilos.forEach(function (cfg) {
             var arr = buckets[cfg.key];
             var topSlice = arr.slice(0, 4);
-            var browseUrl = buildBrowseAllUrl(cfg, arr, rawQuery);
+            var browseUrl = buildBrowseAllUrl(cfg, arr, rawQuery, topGeoHub);
 
             var groupHtml =
                 '<div>' +
@@ -486,16 +555,25 @@
                 var idx = flatRendered.length;
                 flatRendered.push(item);
 
+                var rowIcon = cfg.icon;
+                if (item.s === 'hub') {
+                    if (item.kind === 'country' || item.kind === 'state') rowIcon = 'map';
+                    else if (item.kind === 'collection') rowIcon = 'palmtree';
+                    else if (item.kind === 'loyalty') rowIcon = 'award';
+                    else if (item.kind === 'tool') rowIcon = 'compass';
+                }
+
                 var thumbHtml = item.img
                     ? '<div class="w-10 h-10 rounded-xl overflow-hidden bg-funna-navy/10 border border-funna-navy/10 shrink-0 relative">' +
                           '<img src="' + esc(item.img) + '" alt="' + esc(item.t) + '" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.classList.remove(\'hidden\');">' +
-                          '<div class="hidden w-full h-full flex items-center justify-center bg-funna-cream text-funna-navy"><i data-lucide="' + cfg.icon + '" class="w-4 h-4"></i></div>' +
+                          '<div class="hidden w-full h-full flex items-center justify-center bg-funna-cream text-funna-navy"><i data-lucide="' + rowIcon + '" class="w-4 h-4"></i></div>' +
                       '</div>'
                     : '<div class="w-10 h-10 rounded-xl bg-funna-cream border border-funna-navy/10 flex items-center justify-center text-funna-navy group-hover:border-funna-teal group-hover:text-funna-teal transition-colors shrink-0">' +
-                          '<i data-lucide="' + cfg.icon + '" class="w-4 h-4"></i>' +
+                          '<i data-lucide="' + rowIcon + '" class="w-4 h-4"></i>' +
                       '</div>';
 
-                groupHtml +=
+                var hasSubLinks = item.s === 'hub' && ((item.ch && item.ch.length > 0) || (item.act && item.act.length > 0));
+                var mainAnchorHtml =
                     '<a href="' + esc(item.u) + '" role="option" aria-selected="false" data-search-idx="' + idx + '" class="flex items-center justify-between gap-3 px-2.5 sm:px-3 py-2 rounded-xl border border-transparent hover:bg-funna-cream transition-colors group">' +
                         '<div class="flex items-center gap-3 min-w-0 flex-1">' +
                             thumbHtml +
@@ -504,13 +582,50 @@
                                 (item.loc ? '<p class="text-[11px] font-semibold text-gray-500 truncate">' + highlightText(item.loc, tokens) + '</p>' : '') +
                             '</div>' +
                         '</div>' +
-                        (item.b ? '<span class="shrink-0 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-black border max-w-[130px] truncate ' + badgeClasses(item.b, item.s) + '">' + highlightText(item.b, tokens, 'bg-funna-teal/30 text-funna-navy font-black rounded px-0.5') + '</span>' : '') +
+                        (item.b ? '<span class="shrink-0 px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-black border max-w-[165px] truncate ' + badgeClasses(item.b, item.s) + '">' + highlightText(item.b, tokens, 'bg-funna-teal/30 text-funna-navy font-black rounded px-0.5') + '</span>' : '') +
                     '</a>';
+
+                if (hasSubLinks) {
+                    var chipsHtml = '';
+                    (item.ch || []).forEach(function (c) {
+                        chipsHtml +=
+                            '<a href="' + esc(c.u) + '" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-funna-navy/15 text-[10px] font-black text-funna-navy hover:border-funna-red hover:text-funna-red transition-colors">' +
+                                '<span>' + esc(c.l) + '</span>' +
+                                '<span aria-hidden="true">&rarr;</span>' +
+                            '</a>';
+                    });
+                    (item.act || []).forEach(function (ac) {
+                        chipsHtml +=
+                            '<a href="' + esc(ac.u) + '" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-funna-teal/15 border border-funna-teal/35 text-[10px] font-black text-funna-navy hover:bg-funna-navy hover:text-white transition-colors">' +
+                                '<span>' + esc(ac.l) + '</span>' +
+                                '<span aria-hidden="true">&rarr;</span>' +
+                            '</a>';
+                    });
+                    groupHtml +=
+                        '<div class="rounded-xl border border-funna-navy/10 bg-funna-cream/40 overflow-hidden">' +
+                            mainAnchorHtml +
+                            '<div class="px-3 pb-2.5 pt-1.5 border-t border-funna-navy/8 flex flex-wrap items-center gap-1.5">' +
+                                '<span class="text-[9px] font-black uppercase tracking-wider text-funna-navy/50 mr-0.5">Drill down:</span>' +
+                                chipsHtml +
+                            '</div>' +
+                        '</div>';
+                } else {
+                    groupHtml += mainAnchorHtml;
+                }
             });
 
             groupHtml += '</div></div>';
             htmlParts.push(groupHtml);
         });
+
+        htmlParts.push(
+            '<div class="pt-2 border-t border-funna-navy/10">' +
+                '<a href="/?s=' + encodeURIComponent(rawQuery) + '" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-funna-cream/75 hover:bg-funna-navy text-funna-navy hover:text-white text-xs font-black transition-colors">' +
+                    '<span>View Full Search Directory &amp; Category Filters for &ldquo;' + esc(rawQuery) + '&rdquo;</span>' +
+                    '<span aria-hidden="true">&rarr;</span>' +
+                '</a>' +
+            '</div>'
+        );
 
         resultsEl.innerHTML = htmlParts.join('');
         if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -641,6 +756,9 @@
                 var chosen = flatRendered[activeIdx];
                 fireGaSelect(chosen);
                 window.location.href = chosen.u;
+            } else if ((input.value || '').trim().length > 0) {
+                e.preventDefault();
+                window.location.href = '/?s=' + encodeURIComponent((input.value || '').trim());
             }
         }
     });

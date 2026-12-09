@@ -47,12 +47,12 @@ foreach ($popular_dests_q->posts as $dp) {
         <!-- Top Input Bar -->
         <div class="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-funna-navy/10 bg-white">
             <i data-lucide="search" class="w-5 h-5 text-funna-teal shrink-0"></i>
-            <label for="funna-search-input" class="sr-only">Search cities, hotels, credit cards, dining, and activities</label>
+            <label for="funna-search-input" class="sr-only">Search regions, countries, cities, hotels, credit cards, dining, and activities</label>
             <input id="funna-search-input"
                    type="search"
                    autocomplete="off"
                    spellcheck="false"
-                   placeholder="Search cities, hotels, credit cards, Michelin dining..."
+                   placeholder="Search countries (Japan, NZ), regions, cities, hotels, cards..."
                    class="w-full bg-transparent text-sm sm:text-base font-bold text-funna-navy placeholder:text-gray-400 placeholder:font-semibold focus:outline-none">
 
             <button type="button"
@@ -74,13 +74,39 @@ foreach ($popular_dests_q->posts as $dp) {
         <div id="funna-search-body" class="overflow-y-auto p-4 sm:p-5 space-y-5">
 
             <!-- Empty-Query Default View -->
-            <div id="funna-search-empty-query" class="space-y-5">
+            <div id="funna-search-empty-query" class="space-y-4">
+                <div>
+                    <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/55 mb-2">
+                        Explore Regions &amp; Countries
+                    </span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <?php
+                        $quick_geo_hubs = array(
+                            array('label' => 'Asia',        'url' => home_url('/explore/asia/')),
+                            array('label' => 'Japan',       'url' => home_url('/explore/asia/japan/')),
+                            array('label' => 'Europe',      'url' => home_url('/explore/europe/')),
+                            array('label' => 'New Zealand', 'url' => home_url('/explore/south-pacific/new-zealand/')),
+                            array('label' => 'Hawaii',      'url' => home_url('/?s=Hawaii')),
+                            array('label' => 'Mexico',      'url' => home_url('/explore/caribbean-latin-america/mexico/')),
+                            array('label' => 'United Kingdom', 'url' => home_url('/explore/europe/united-kingdom/')),
+                            array('label' => 'Canada',      'url' => home_url('/explore/north-america/canada/')),
+                        );
+                        foreach ($quick_geo_hubs as $qgh) : ?>
+                            <a href="<?php echo esc_url($qgh['url']); ?>"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-funna-teal/15 border border-funna-teal/35 text-xs font-black text-funna-navy hover:bg-funna-navy hover:text-white transition-colors">
+                                <i data-lucide="globe" class="w-3 h-3 text-funna-teal shrink-0"></i>
+                                <?php echo esc_html($qgh['label']); ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
                 <?php if (!empty($popular_dests)) : ?>
                     <div>
-                        <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/55 mb-2.5">
-                            Popular Destinations
+                        <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/55 mb-2">
+                            Popular Cities &amp; Islands
                         </span>
-                        <div class="flex flex-wrap gap-2">
+                        <div class="flex flex-wrap gap-1.5">
                             <?php foreach ($popular_dests as $pd) : ?>
                                 <a href="<?php echo esc_url($pd['url']); ?>"
                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-funna-cream border border-funna-navy/10 text-xs font-black text-funna-navy hover:border-funna-teal hover:text-funna-teal transition-colors">
@@ -97,7 +123,7 @@ foreach ($popular_dests_q->posts as $dp) {
                         Try Instant Searches
                     </span>
                     <div class="flex flex-wrap gap-1.5">
-                        <?php foreach (array('Chase Sapphire', '$0 Annual Fee', 'Bangkok', 'World of Hyatt', 'Michelin', 'Free') as $chip) : ?>
+                        <?php foreach (array('Japan', 'Europe', 'Hawaii', 'New Zealand', 'World of Hyatt', 'Chase Sapphire', 'Michelin') as $chip) : ?>
                             <button type="button"
                                     data-search-suggest="<?php echo esc_attr($chip); ?>"
                                     class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white border border-funna-navy/15 text-funna-navy/80 hover:border-funna-teal hover:text-funna-teal transition-colors cursor-pointer">

@@ -120,7 +120,7 @@ function funna_scripts() {
 			'funna-global-search',
 			get_template_directory_uri() . '/assets/js/global-search.js',
 			array(),
-			'1.3.1',
+			'1.4.2',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -3413,12 +3413,634 @@ function funna_flush_search_index_cache( $post_id ) {
 add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
 
+/**
+ * Geographic Aliases, Sub-Region / U.S. State Clusters & Higher-Level Hub Resolver
+ * Powers hierarchical discovery across Cmd+K Instant Search, /?s=..., and /explore/... hubs.
+ */
+function funna_get_geo_alias_and_state_config() {
+    return array(
+        'dest_extra_keywords' => array(
+            'maui'          => 'hawaii hi hawaiian islands valley isle',
+            'kauai'         => 'hawaii hi hawaiian islands garden isle',
+            'honolulu'      => 'hawaii hi oahu waikiki hawaiian islands',
+            'san-francisco' => 'california ca norcal bay area west coast',
+            'los-angeles'   => 'california ca socal southern california hollywood beverly hills santa monica west coast',
+            'big-sur'       => 'california ca central coast carmel monterey pacific coast highway pch',
+            'orlando'       => 'florida fl central florida theme parks disney universal',
+            'miami'         => 'florida fl south florida south beach miami beach',
+            'pigeon-forge'  => 'tennessee tn great smoky mountains smokies gatlinburg sevierville dollywood',
+            'atlanta'       => 'georgia ga',
+            'austin'        => 'texas tx hill country',
+            'chicago'       => 'illinois il midwest',
+            'new-york-city' => 'new york ny nyc manhattan brooklyn',
+            'washington'    => 'washington dc d.c. district of columbia',
+            'london'        => 'england uk great britain united kingdom',
+            'edinburgh'     => 'scotland uk great britain united kingdom',
+            'toronto'       => 'ontario canada',
+            'vancouver'     => 'british columbia bc canada',
+            'auckland'      => 'north island new zealand nz aotearoa',
+            'rotorua'       => 'north island new zealand nz aotearoa',
+            'wellington'    => 'north island new zealand nz aotearoa',
+            'queenstown'    => 'south island new zealand nz aotearoa',
+            'christchurch'  => 'south island new zealand nz aotearoa',
+            'cancun'        => 'quintana roo yucatan riviera maya mexico',
+            'los-cabos'     => 'baja california cabo san lucas san jose del cabo mexico',
+            'mexico-city'   => 'cdmx mexico',
+            'bora-bora'     => 'tahiti society islands french polynesia south pacific',
+            'hong-kong'     => 'greater china hk',
+            'shanghai'      => 'mainland china',
+            'tokyo'         => 'japan honshu kanto',
+            'kyoto'         => 'japan honshu kansai',
+            'osaka'         => 'japan honshu kansai',
+            'bangkok'       => 'thailand siam',
+            'seoul'         => 'south korea korea',
+            'dubai'         => 'uae united arab emirates middle east',
+            'amsterdam'     => 'netherlands holland',
+        ),
+        'term_aliases' => array(
+            'japan'                   => 'nippon nihon jpn honshu kansai kanto',
+            'united-kingdom'          => 'uk britain great britain england scotland',
+            'united-states'           => 'usa us america domestic u.s.',
+            'united-arab-emirates'    => 'uae emirates',
+            'new-zealand'             => 'nz aotearoa north island south island',
+            'south-pacific'           => 'oceania australasia polynesia',
+            'french-polynesia'        => 'tahiti society islands',
+            'south-korea'             => 'korea rok',
+            'netherlands'             => 'holland',
+            'caribbean-latin-america' => 'caribbean latin america central america',
+            'middle-east-africa'      => 'middle east africa',
+        ),
+        'virtual_state_hubs' => array(
+            'hawaii' => array(
+                'title'   => 'Hawaii',
+                'badge'   => 'U.S. State & Islands Hub',
+                'parent'  => 'United States • North America',
+                'slugs'   => array( 'maui', 'kauai', 'honolulu' ),
+                'aliases' => 'hawaii hi hawaiian islands oahu waikiki',
+            ),
+            'california' => array(
+                'title'   => 'California',
+                'badge'   => 'U.S. State Hub',
+                'parent'  => 'United States • North America',
+                'slugs'   => array( 'san-francisco', 'los-angeles', 'big-sur' ),
+                'aliases' => 'california ca west coast socal norcal pch pacific coast',
+            ),
+            'florida' => array(
+                'title'   => 'Florida',
+                'badge'   => 'U.S. State Hub',
+                'parent'  => 'United States • North America',
+                'slugs'   => array( 'miami', 'orlando' ),
+                'aliases' => 'florida fl south beach theme parks',
+            ),
+            'tennessee' => array(
+                'title'   => 'Tennessee & Smoky Mountains',
+                'badge'   => 'U.S. State & Park Hub',
+                'parent'  => 'United States • North America',
+                'slugs'   => array( 'pigeon-forge' ),
+                'aliases' => 'tennessee tn great smoky mountains smokies gatlinburg dollywood',
+            ),
+        ),
+        'query_to_slugs_or_country' => array(
+            'hawaii'          => array( 'location_slug' => array( 'maui', 'kauai', 'honolulu' ) ),
+            'oahu'            => array( 'location_slug' => array( 'honolulu' ) ),
+            'california'      => array( 'location_slug' => array( 'san-francisco', 'los-angeles', 'big-sur' ) ),
+            'florida'         => array( 'location_slug' => array( 'miami', 'orlando' ) ),
+            'tennessee'       => array( 'location_slug' => array( 'pigeon-forge' ) ),
+            'smoky mountains' => array( 'location_slug' => array( 'pigeon-forge' ) ),
+            'smokies'         => array( 'location_slug' => array( 'pigeon-forge' ) ),
+            'gatlinburg'      => array( 'location_slug' => array( 'pigeon-forge' ) ),
+            'georgia'         => array( 'location_slug' => array( 'atlanta' ) ),
+            'texas'           => array( 'location_slug' => array( 'austin' ) ),
+            'illinois'        => array( 'location_slug' => array( 'chicago' ) ),
+            'dc'              => array( 'location_slug' => array( 'washington' ) ),
+            'washington dc'   => array( 'location_slug' => array( 'washington' ) ),
+            'england'         => array( 'location_slug' => array( 'london' ) ),
+            'scotland'        => array( 'location_slug' => array( 'edinburgh' ) ),
+            'uk'              => array( 'country'       => array( 'United Kingdom' ) ),
+            'britain'         => array( 'country'       => array( 'United Kingdom' ) ),
+            'great britain'   => array( 'country'       => array( 'United Kingdom' ) ),
+            'usa'             => array( 'country'       => array( 'United States' ) ),
+            'uae'             => array( 'country'       => array( 'United Arab Emirates' ) ),
+            'nz'              => array( 'country'       => array( 'New Zealand' ) ),
+            'korea'           => array( 'country'       => array( 'South Korea' ) ),
+            'holland'         => array( 'country'       => array( 'Netherlands' ) ),
+            'tahiti'          => array( 'country'       => array( 'French Polynesia' ) ),
+            'oceania'         => array( 'region'        => array( 'South Pacific' ) ),
+        ),
+    );
+}
+
+/**
+ * Build Higher-Level Discovery Hubs (Regions, Countries, Multi-City States, Trip Collections, Activity Types & Loyalty Hubs)
+ * Reused by both Cmd+K Instant Search Index and native /?s=... search directory.
+ */
+function funna_build_higher_level_hubs( $dest_map = null, $slug_counts = null ) {
+    $cfg             = funna_get_geo_alias_and_state_config();
+    $term_aliases    = $cfg['term_aliases'];
+    $virtual_states  = $cfg['virtual_state_hubs'];
+    $default_hub_img = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=75';
+
+    if ( ! is_array( $dest_map ) || ! is_array( $slug_counts ) ) {
+        $dest_map    = array();
+        $slug_counts = array();
+        $dq = new WP_Query( array(
+            'post_type'      => array( 'destinations', 'accommodations', 'dining', 'activities' ),
+            'post_status'    => 'publish',
+            'posts_per_page' => 1500,
+            'no_found_rows'  => true,
+            'orderby'        => 'title',
+            'order'          => 'ASC',
+        ) );
+        foreach ( $dq->posts as $p ) {
+            $pid   = (int) $p->ID;
+            $geo   = funna_get_post_geo_meta( $pid );
+            $lslug = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+            $dslug = ! empty( $geo['dest_slug'] ) ? strtolower( (string) $geo['dest_slug'] ) : ( $lslug !== '' ? $lslug : $p->post_name );
+            if ( $dslug !== '' ) {
+                $slug_counts[ $dslug ] = isset( $slug_counts[ $dslug ] ) ? $slug_counts[ $dslug ] + 1 : 1;
+            }
+            if ( $p->post_type === 'destinations' ) {
+                $dtitle = $geo['destination_name'] !== ''
+                    ? $geo['destination_name']
+                    : trim( preg_replace( '/\s*[:|–—].*$/u', '', html_entity_decode( wp_strip_all_tags( get_the_title( $pid ) ), ENT_QUOTES, 'UTF-8' ) ) );
+                if ( $dslug !== '' ) {
+                    $dest_map[ $dslug ] = array(
+                        'name'         => $dtitle,
+                        'slug'         => $dslug,
+                        'url'          => wp_make_link_relative( get_permalink( $pid ) ) ?: get_permalink( $pid ),
+                        'img'          => funna_image_or_fallback( get_post_meta( $pid, 'hero_image_url', true ), $default_hub_img ),
+                        'region'       => $geo['region'],
+                        'region_slug'  => $geo['region_slug'],
+                        'country'      => $geo['country'],
+                        'country_slug' => $geo['country_slug'],
+                    );
+                }
+            }
+        }
+    }
+
+    $hubs = array();
+
+    // 1. Hierarchical Regions (depth 0) & Countries (depth 1) from geo_region taxonomy
+    $geo_terms = get_terms( array(
+        'taxonomy'   => 'geo_region',
+        'hide_empty' => true,
+        'orderby'    => 'name',
+        'order'      => 'ASC',
+    ) );
+    if ( ! is_wp_error( $geo_terms ) && ! empty( $geo_terms ) ) {
+        $terms_by_id = array();
+        $children_of = array();
+        foreach ( $geo_terms as $gt ) {
+            if ( (int) $gt->count <= 0 ) {
+                continue;
+            }
+            $terms_by_id[ $gt->term_id ] = $gt;
+            $parent_id = (int) $gt->parent;
+            if ( ! isset( $children_of[ $parent_id ] ) ) {
+                $children_of[ $parent_id ] = array();
+            }
+            $children_of[ $parent_id ][] = $gt;
+        }
+
+        foreach ( $terms_by_id as $tid => $gt ) {
+            $anc_ids = array_reverse( get_ancestors( $tid, 'geo_region', 'taxonomy' ) );
+            $depth   = count( $anc_ids );
+            if ( $depth > 1 ) {
+                // Depth 2 leaf cities already have dedicated /destinations/<city>/ CPT guides
+                continue;
+            }
+
+            $t_name = html_entity_decode( $gt->name, ENT_QUOTES, 'UTF-8' );
+            $t_slug = $gt->slug;
+
+            // Skip single-city countries whose name is identical to the destination itself (e.g. Singapore, Maldives)
+            if ( $depth === 1 && isset( $dest_map[ $t_slug ] ) && empty( $children_of[ $tid ] ) ) {
+                continue;
+            }
+            if ( $depth === 1 && isset( $dest_map[ $t_slug ] ) && count( $children_of[ $tid ] ) === 1 && strcasecmp( $children_of[ $tid ][0]->name, $t_name ) === 0 ) {
+                continue;
+            }
+
+            $t_link = get_term_link( $gt, 'geo_region' );
+            if ( is_wp_error( $t_link ) ) {
+                continue;
+            }
+            $rel_link = wp_make_link_relative( $t_link ) ?: $t_link;
+
+            $reg_slug     = $depth === 0 ? $t_slug : ( isset( $terms_by_id[ $anc_ids[0] ] ) ? $terms_by_id[ $anc_ids[0] ]->slug : '' );
+            $reg_name     = $depth === 0 ? $t_name : ( isset( $terms_by_id[ $anc_ids[0] ] ) ? html_entity_decode( $terms_by_id[ $anc_ids[0] ]->name, ENT_QUOTES, 'UTF-8' ) : '' );
+            $country_slug = $depth === 1 ? $t_slug : '';
+
+            // Collect matching destinations under this region or country for thumbnails, counts, and 1-click sub-chips
+            $matched_dests = array();
+            $guide_total   = 0;
+            foreach ( $dest_map as $dslug => $dinfo ) {
+                $matches_term = ( $depth === 0 && $dinfo['region_slug'] === $t_slug )
+                    || ( $depth === 1 && $dinfo['country_slug'] === $t_slug );
+                if ( $matches_term ) {
+                    $matched_dests[] = $dinfo;
+                    $guide_total += isset( $slug_counts[ $dslug ] ) ? (int) $slug_counts[ $dslug ] : 1;
+                }
+            }
+            if ( $guide_total <= 0 ) {
+                $guide_total = (int) $gt->count;
+            }
+
+            $hero_img = ! empty( $matched_dests ) ? $matched_dests[0]['img'] : $default_hub_img;
+            $sub_chips = array();
+            $child_names = array();
+
+            if ( $depth === 0 && ! empty( $children_of[ $tid ] ) ) {
+                // Region Hub -> show clickable Country chips (or Destination Guide if country == city like Singapore/Maldives)
+                foreach ( $children_of[ $tid ] as $ct ) {
+                    $cname = html_entity_decode( $ct->name, ENT_QUOTES, 'UTF-8' );
+                    $child_names[] = $cname;
+                    if ( isset( $dest_map[ $ct->slug ] ) && ( empty( $children_of[ $ct->term_id ] ) || count( $children_of[ $ct->term_id ] ) <= 1 ) ) {
+                        $curl = $dest_map[ $ct->slug ]['url'];
+                    } else {
+                        $cl = get_term_link( $ct, 'geo_region' );
+                        $curl = ! is_wp_error( $cl ) ? ( wp_make_link_relative( $cl ) ?: $cl ) : '';
+                    }
+                    if ( $curl !== '' && count( $sub_chips ) < 6 ) {
+                        $sub_chips[] = array( 'l' => $cname, 'u' => $curl );
+                    }
+                }
+            } else {
+                // Country Hub -> show clickable City Destination Guide chips (/destinations/tokyo/, /destinations/kyoto/, etc.)
+                foreach ( $matched_dests as $md ) {
+                    $child_names[] = $md['name'];
+                    if ( count( $sub_chips ) < 6 ) {
+                        $sub_chips[] = array( 'l' => $md['name'], 'u' => $md['url'] );
+                    }
+                }
+            }
+
+            // Append direct category filter links for this Region or Country
+            $filter_qs = $depth === 0
+                ? '?region=' . rawurlencode( $reg_slug )
+                : '?region=' . rawurlencode( $reg_slug ) . '&country=' . rawurlencode( $country_slug );
+            $action_chips = array(
+                array( 'l' => 'Stays',      'u' => '/accommodations/' . $filter_qs ),
+                array( 'l' => 'Dining',     'u' => '/dining/' . $filter_qs ),
+                array( 'l' => 'Activities', 'u' => '/activities/' . $filter_qs ),
+            );
+
+            $city_preview = implode( ', ', array_slice( $child_names, 0, 5 ) );
+            if ( count( $child_names ) > 5 ) {
+                $city_preview .= ' +' . ( count( $child_names ) - 5 ) . ' more';
+            }
+
+            $subtitle = $depth === 0
+                ? ( count( $child_names ) . ' ' . ( count( $child_names ) === 1 ? 'Country' : 'Countries' ) . ( $city_preview !== '' ? ' • ' . $city_preview : '' ) )
+                : implode( ' • ', array_filter( array( $reg_name, $city_preview ) ) );
+
+            $badge_lbl = ( $depth === 0 ? 'Region Hub' : 'Country Hub' ) . ' • ' . $guide_total . ' Guides';
+            $alias_str = isset( $term_aliases[ $t_slug ] ) ? $term_aliases[ $t_slug ] : '';
+            $kw_str    = strtolower( trim( implode( ' ', array(
+                $t_name,
+                $t_slug,
+                $reg_name,
+                $alias_str,
+                implode( ' ', $child_names ),
+                $depth === 0 ? 'region continent explore' : 'country explore',
+            ) ) ) );
+
+            $hubs[] = array(
+                't'       => $t_name,
+                'u'       => $rel_link,
+                's'       => 'hub',
+                'kind'    => $depth === 0 ? 'region' : 'country',
+                'loc'     => $subtitle,
+                'b'       => $badge_lbl,
+                'k'       => $kw_str,
+                'al'      => $alias_str,
+                'img'     => $hero_img,
+                'reg'     => $reg_slug,
+                'cnt'     => $country_slug,
+                'ch'      => $sub_chips,
+                'act'     => $action_chips,
+                'count'   => $guide_total,
+            );
+        }
+    }
+
+    // 2. Virtual U.S. State & Multi-City Sub-Region Hubs (Hawaii, California, Florida, Tennessee / Smokies)
+    foreach ( $virtual_states as $st_key => $st_cfg ) {
+        $st_dests = array();
+        $st_total = 0;
+        foreach ( $st_cfg['slugs'] as $dslug ) {
+            if ( isset( $dest_map[ $dslug ] ) ) {
+                $st_dests[] = $dest_map[ $dslug ];
+                $st_total  += isset( $slug_counts[ $dslug ] ) ? (int) $slug_counts[ $dslug ] : 1;
+            }
+        }
+        if ( empty( $st_dests ) ) {
+            continue;
+        }
+        $sub_chips   = array();
+        $child_names = array();
+        foreach ( $st_dests as $sd ) {
+            $child_names[] = $sd['name'];
+            $sub_chips[]   = array( 'l' => $sd['name'], 'u' => $sd['url'] );
+        }
+        $hub_url = count( $st_dests ) === 1
+            ? $st_dests[0]['url']
+            : '/?s=' . rawurlencode( $st_cfg['title'] );
+
+        $hubs[] = array(
+            't'     => $st_cfg['title'],
+            'u'     => $hub_url,
+            's'     => 'hub',
+            'kind'  => 'state',
+            'loc'   => $st_cfg['parent'] . ' • ' . implode( ', ', $child_names ),
+            'b'     => $st_cfg['badge'] . ' • ' . $st_total . ' Guides',
+            'k'     => strtolower( $st_cfg['title'] . ' ' . $st_cfg['aliases'] . ' ' . implode( ' ', $child_names ) . ' united states north america' ),
+            'al'    => $st_cfg['aliases'],
+            'img'   => $st_dests[0]['img'],
+            'reg'   => 'north-america',
+            'cnt'   => 'united-states',
+            'ch'    => $sub_chips,
+            'act'   => array(
+                array( 'l' => 'All ' . $st_cfg['title'] . ' Guides', 'u' => '/?s=' . rawurlencode( $st_key ) ),
+            ),
+            'count' => $st_total,
+        );
+    }
+
+    // 3. Trip-Type Collection Hubs (/type/...)
+    $dt_terms = get_terms( array(
+        'taxonomy'   => 'destination_type',
+        'hide_empty' => true,
+        'orderby'    => 'count',
+        'order'      => 'DESC',
+    ) );
+    $skip_legacy_dt = array( 'family-theme-park', 'national-park-nature' );
+    $dt_aliases = array(
+        'beach-island'      => 'beach beaches island islands ocean tropical lagoon coast overwater',
+        'mountain-ski'      => 'mountain mountains ski skiing snow winter alpine hiking',
+        'food-wine'         => 'food wine culinary dining gastronomy foodie michelin',
+        'family-favorite'   => 'family kids children theme park resort vacation',
+        'nature-parks'      => 'nature national park parks hiking outdoors scenic',
+        'cultural-historic' => 'culture cultural history historic architecture heritage temples museums',
+        'resort-wellness'   => 'resort wellness spa luxury relaxation retreat honeymoon',
+        'major-city'        => 'city cities urban metropolitan nightlife shopping',
+        'outdoor-adventure' => 'outdoor adventure thrill kayak glacier safari',
+    );
+    if ( ! is_wp_error( $dt_terms ) ) {
+        foreach ( $dt_terms as $dt ) {
+            if ( (int) $dt->count <= 0 || in_array( $dt->slug, $skip_legacy_dt, true ) ) {
+                continue;
+            }
+            $dlink = get_term_link( $dt, 'destination_type' );
+            if ( is_wp_error( $dlink ) ) {
+                continue;
+            }
+            $dname = html_entity_decode( $dt->name, ENT_QUOTES, 'UTF-8' );
+            $dal   = isset( $dt_aliases[ $dt->slug ] ) ? $dt_aliases[ $dt->slug ] : '';
+            $hubs[] = array(
+                't'     => $dname . ' Escapes',
+                'u'     => wp_make_link_relative( $dlink ) ?: $dlink,
+                's'     => 'hub',
+                'kind'  => 'collection',
+                'loc'   => 'Curated Trip Style Collection',
+                'b'     => 'Trip Style • ' . (int) $dt->count . ' Guides',
+                'k'     => strtolower( $dname . ' ' . $dt->slug . ' ' . $dal . ' trip type style collection' ),
+                'al'    => $dal,
+                'img'   => '',
+                'ch'    => array(),
+                'act'   => array(),
+                'count' => (int) $dt->count,
+            );
+        }
+    }
+
+    // 4. Activity Category Hubs (/activity-type/...)
+    $at_terms = get_terms( array(
+        'taxonomy'   => 'activity_type',
+        'hide_empty' => true,
+        'orderby'    => 'count',
+        'order'      => 'DESC',
+    ) );
+    if ( ! is_wp_error( $at_terms ) ) {
+        foreach ( $at_terms as $at ) {
+            if ( (int) $at->count <= 0 ) {
+                continue;
+            }
+            $alink = get_term_link( $at, 'activity_type' );
+            if ( is_wp_error( $alink ) ) {
+                continue;
+            }
+            $aname = html_entity_decode( $at->name, ENT_QUOTES, 'UTF-8' );
+            $hubs[] = array(
+                't'     => $aname . ' (Activities)',
+                'u'     => wp_make_link_relative( $alink ) ?: $alink,
+                's'     => 'hub',
+                'kind'  => 'activity_type',
+                'loc'   => 'Global Experience Category',
+                'b'     => 'Activities • ' . (int) $at->count . ' Guides',
+                'k'     => strtolower( $aname . ' ' . $at->slug . ' activities tours experiences things to do' ),
+                'al'    => '',
+                'img'   => '',
+                'ch'    => array(),
+                'act'   => array(),
+                'count' => (int) $at->count,
+            );
+        }
+    }
+
+    // 5. Points Strategy & Hotel Loyalty Chain Hubs
+    $strategy_hubs = array(
+        array(
+            't'    => 'Points Finder: Where Can My Points Take Me?',
+            'u'    => '/points-finder/',
+            'kind' => 'tool',
+            'loc'  => 'Reverse-Search 350+ Bookable Stays & Award Flights by Balance',
+            'b'    => 'Interactive Points Tool',
+            'k'    => 'points finder calculator reverse search balance where can my points take me',
+            'al'   => 'points finder calculator',
+        ),
+        array(
+            't'    => 'Credit Card Transfer Partners Matrix',
+            'u'    => '/transfer-partners/',
+            'kind' => 'tool',
+            'loc'  => 'Chase, Amex, Bilt, Capital One & Citi Airline + Hotel Transfer Ratios',
+            'b'    => 'Transfer Ratios Hub',
+            'k'    => 'transfer partners matrix ratios airlines hotels 1:1 4:3',
+            'al'   => 'transfer partners',
+        ),
+        array(
+            't'    => 'Hotel Elite Status & Waived Resort Fees Guide',
+            'u'    => '/elite-status-perks/',
+            'kind' => 'tool',
+            'loc'  => 'Free Breakfast, 4pm Checkout, 5th Night Free & $0 Award Resort Fees',
+            'b'    => 'Elite Perks Hub',
+            'k'    => 'hotel elite status perks free breakfast suite upgrades waived resort fees 5th night free fhr',
+            'al'   => 'elite status resort fees',
+        ),
+        array(
+            't'    => 'Side-by-Side Hotel Comparison Tool',
+            'u'    => '/compare/',
+            'kind' => 'tool',
+            'loc'  => 'Compare Nightly Points, Cash Rates, Cents-Per-Point & Perks Head-to-Head',
+            'b'    => 'Compare Stays Tool',
+            'k'    => 'compare hotels side by side head to head cpp points vs cash',
+            'al'   => 'compare hotels',
+        ),
+        array(
+            't'    => 'World of Hyatt Points Stays & Perks Hub',
+            'u'    => '/elite-status-perks/?program=world-of-hyatt',
+            'kind' => 'loyalty',
+            'loc'  => '$0 Resort Fees on Award Stays • Park Hyatt, Alila, Andaz & Thompson',
+            'b'    => 'Hotel Loyalty Hub',
+            'k'    => 'world of hyatt points hotels resorts waived resort fees globalist park hyatt alila andaz',
+            'al'   => 'hyatt world of hyatt',
+            'ch'   => array(
+                array( 'l' => 'Search Hyatt in Points Finder', 'u' => '/points-finder/?currency=hyatt' ),
+                array( 'l' => 'Hyatt Cards', 'u' => '/credit-cards/?eco=hyatt' ),
+            ),
+        ),
+        array(
+            't'    => 'Marriott Bonvoy Points Stays & Perks Hub',
+            'u'    => '/elite-status-perks/?program=marriott-bonvoy',
+            'kind' => 'loyalty',
+            'loc'  => '5th Night Free on Award Stays • St. Regis, Ritz-Carlton, EDITION & JW',
+            'b'    => 'Hotel Loyalty Hub',
+            'k'    => 'marriott bonvoy points hotels resorts 5th night free st regis ritz carlton edition platinum gold',
+            'al'   => 'marriott bonvoy',
+            'ch'   => array(
+                array( 'l' => 'Search Marriott in Points Finder', 'u' => '/points-finder/?currency=marriott' ),
+                array( 'l' => 'Marriott Cards (4)', 'u' => '/credit-cards/?eco=marriott' ),
+            ),
+        ),
+        array(
+            't'    => 'Hilton Honors Points Stays & Perks Hub',
+            'u'    => '/elite-status-perks/?program=hilton-honors',
+            'kind' => 'loyalty',
+            'loc'  => '$0 Resort Fees on Award Stays + 5th Night Free • Waldorf Astoria, Conrad & LXR',
+            'b'    => 'Hotel Loyalty Hub',
+            'k'    => 'hilton honors points hotels resorts 5th night free diamond gold waldorf astoria conrad lxr',
+            'al'   => 'hilton honors',
+            'ch'   => array(
+                array( 'l' => 'Search Hilton in Points Finder', 'u' => '/points-finder/?currency=hilton' ),
+                array( 'l' => 'Hilton Cards (2)', 'u' => '/credit-cards/?eco=hilton' ),
+            ),
+        ),
+        array(
+            't'    => 'IHG One Rewards Points Stays & Perks Hub',
+            'u'    => '/elite-status-perks/?program=ihg-one-rewards',
+            'kind' => 'loyalty',
+            'loc'  => '4th Night Free w/ IHG Premier • InterContinental, Kimpton, Regent & Six Senses',
+            'b'    => 'Hotel Loyalty Hub',
+            'k'    => 'ihg one rewards points hotels resorts 4th night free intercontinental kimpton regent six senses',
+            'al'   => 'ihg intercontinental kimpton',
+            'ch'   => array(
+                array( 'l' => 'Search IHG in Points Finder', 'u' => '/points-finder/?currency=ihg' ),
+                array( 'l' => 'IHG Card', 'u' => '/credit-cards/?eco=ihg' ),
+            ),
+        ),
+    );
+    foreach ( $strategy_hubs as $sh ) {
+        $hubs[] = array(
+            't'     => $sh['t'],
+            'u'     => $sh['u'],
+            's'     => 'hub',
+            'kind'  => $sh['kind'],
+            'loc'   => $sh['loc'],
+            'b'     => $sh['b'],
+            'k'     => $sh['k'],
+            'al'    => $sh['al'],
+            'img'   => '',
+            'ch'    => isset( $sh['ch'] ) ? $sh['ch'] : array(),
+            'act'   => array(),
+            'count' => 0,
+        );
+    }
+
+    return $hubs;
+}
+
+function funna_find_matching_higher_level_hubs( $raw_query, $limit = 6 ) {
+    $q = strtolower( trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $raw_query ) ) ) );
+    if ( $q === '' || strlen( $q ) < 2 ) {
+        return array();
+    }
+    $tokens = array_values( array_filter( explode( ' ', $q ) ) );
+    $hubs   = funna_build_higher_level_hubs();
+    $scored = array();
+
+    foreach ( $hubs as $h ) {
+        $title_low = strtolower( $h['t'] );
+        $al_low    = strtolower( isset( $h['al'] ) ? $h['al'] : '' );
+        $loc_low   = strtolower( isset( $h['loc'] ) ? $h['loc'] : '' );
+        $kw_low    = strtolower( isset( $h['k'] ) ? $h['k'] : '' );
+
+        $score = 0;
+        if ( $title_low === $q ) {
+            $score += 300;
+        } elseif ( strpos( $title_low, $q ) === 0 ) {
+            $score += 220;
+        } elseif ( preg_match( '/\b' . preg_quote( $q, '/' ) . '\b/', $title_low ) ) {
+            $score += 180;
+        } elseif ( $al_low !== '' && preg_match( '/\b' . preg_quote( $q, '/' ) . '\b/', $al_low ) ) {
+            $score += 240;
+        } else {
+            $all_ok = true;
+            foreach ( $tokens as $tk ) {
+                $in_t  = preg_match( '/\b' . preg_quote( $tk, '/' ) . '/i', $title_low );
+                $in_al = $al_low !== '' && preg_match( '/\b' . preg_quote( $tk, '/' ) . '\b/i', $al_low );
+                $in_kw = strlen( $tk ) >= 3 && strpos( $kw_low, $tk ) !== false;
+                if ( ! $in_t && ! $in_al && ! $in_kw ) {
+                    $all_ok = false;
+                    break;
+                }
+                if ( $in_t ) {
+                    $score += 75;
+                } elseif ( $in_al ) {
+                    $score += 95;
+                } elseif ( strpos( $loc_low, $tk ) !== false ) {
+                    $score += 30;
+                } else {
+                    $score += 18;
+                }
+            }
+            if ( ! $all_ok ) {
+                $score = 0;
+            }
+        }
+
+        // Prioritize geographic hubs (Region / Country / State) slightly ahead when scores tie
+        if ( $score > 0 && in_array( $h['kind'], array( 'country', 'region', 'state' ), true ) ) {
+            $score += 20;
+        }
+        if ( $score >= 45 ) {
+            $scored[] = array( 'hub' => $h, 'score' => $score );
+        }
+    }
+
+    usort( $scored, function ( $a, $b ) {
+        if ( $b['score'] !== $a['score'] ) {
+            return $b['score'] <=> $a['score'];
+        }
+        return strcmp( $a['hub']['t'], $b['hub']['t'] );
+    } );
+
+    $out = array();
+    foreach ( array_slice( $scored, 0, $limit ) as $row ) {
+        $out[] = $row['hub'];
+    }
+    return $out;
+}
+
 function funna_build_global_search_index() {
-    $cache_key = 'funna_global_search_index_v7';
+    $cache_key = 'funna_global_search_index_v10';
     $cached    = get_transient( $cache_key );
     if ( is_array( $cached ) ) {
         return $cached;
     }
+
+    $geo_cfg        = funna_get_geo_alias_and_state_config();
+    $dest_extra_kws = $geo_cfg['dest_extra_keywords'];
 
     $silo_map = array(
         'destinations'   => 'destination',
@@ -3443,48 +4065,10 @@ function funna_build_global_search_index() {
         'order'          => 'ASC',
     ) );
 
-    $items = array(
-        array(
-            't'   => 'Best Travel & Hotel Credit Card Offers (Value Rankings)',
-            'u'   => '/credit-cards/',
-            's'   => 'card',
-            'loc' => 'Verified Welcome Offers • Net-Fee & Year-1 Value Math',
-            'b'   => 'Best Value Guide',
-            'k'   => 'credit cards offers best value welcome bonus $0 annual fee no annual fee chase sapphire preferred reserve freedom amex gold platinum hilton aspire bilt',
-        ),
-        array(
-            't'   => 'Points Finder: Where Can My Points Take Me?',
-            'u'   => '/points-finder/',
-            's'   => 'destination',
-            'loc' => 'Interactive Points Tool',
-            'b'   => 'Points Strategy',
-            'k'   => 'points finder calculator reverse search chase amex bilt hyatt hilton marriott',
-        ),
-        array(
-            't'   => 'Side-by-Side Hotel Comparison Tool',
-            'u'   => '/compare/',
-            's'   => 'stay',
-            'loc' => 'Interactive Hotel Matrix',
-            'b'   => 'Compare Stays',
-            'k'   => 'compare hotels side by side head to head cpp points vs cash resort fees perks',
-        ),
-        array(
-            't'   => 'Credit Card Transfer Partners Matrix',
-            'u'   => '/transfer-partners/',
-            's'   => 'destination',
-            'loc' => 'Interactive Strategy Hub',
-            'b'   => 'Transfer Ratios',
-            'k'   => 'transfer partners matrix ratios chase ultimate rewards amex membership rewards bilt capital one citi hyatt aeroplan flying blue',
-        ),
-        array(
-            't'   => 'Hotel Elite Status & Credit Card Perks Guide',
-            'u'   => '/elite-status-perks/',
-            's'   => 'stay',
-            'loc' => 'Loyalty & Perks Hub',
-            'b'   => 'Elite Perks',
-            'k'   => 'hotel elite status perks free breakfast suite upgrades waived resort fees 5th night free hyatt globalist hilton diamond marriott gold fhr',
-        ),
-    );
+    $dest_map    = array();
+    $slug_counts = array();
+    $leaf_items  = array();
+
     foreach ( $q->posts as $p ) {
         $pid  = (int) $p->ID;
         $pt   = $p->post_type;
@@ -3497,11 +4081,16 @@ function funna_build_global_search_index() {
         $dest_nm  = $geo['destination_name'];
         $country  = $geo['country'];
         $region   = $geo['region'];
-        $loc_slug = (string) get_post_meta( $pid, 'location_slug', true );
+        $loc_slug = strtolower( trim( (string) get_post_meta( $pid, 'location_slug', true ) ) );
+        $d_key    = ! empty( $geo['dest_slug'] ) ? strtolower( (string) $geo['dest_slug'] ) : ( $loc_slug !== '' ? $loc_slug : $p->post_name );
+
+        if ( $d_key !== '' ) {
+            $slug_counts[ $d_key ] = isset( $slug_counts[ $d_key ] ) ? $slug_counts[ $d_key ] + 1 : 1;
+        }
 
         if ( $silo === 'destination' ) {
             $title = $dest_nm !== '' ? $dest_nm : $short_title;
-            $loc   = ( $country !== '' && strcasecmp( $country, $title ) !== 0 ) ? $country : $region;
+            $loc   = ( $country !== '' && strcasecmp( $country, $title ) !== 0 ) ? ( $region !== '' ? "{$country} • {$region}" : $country ) : $region;
             $badge = $region;
         } else {
             $title = $short_title;
@@ -3513,14 +4102,15 @@ function funna_build_global_search_index() {
             $badge = '';
         }
 
-        $kw_parts = array( $raw_title, $loc_slug, $dest_nm, $country, $region );
+        $extra_geo_kw = ( $d_key !== '' && isset( $dest_extra_kws[ $d_key ] ) ) ? $dest_extra_kws[ $d_key ] : '';
+        $kw_parts     = array( $raw_title, $loc_slug, $dest_nm, $country, $region, $extra_geo_kw );
 
         if ( $silo === 'stay' ) {
-            $pts_low = get_post_meta( $pid, 'points_cost_low', true );
-            $loyalty = strtolower( trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) ) );
-            $is_ind  = ( $loyalty === 'independent-cash' || $loyalty === 'independent-luxury' || ! is_numeric( $pts_low ) || (float) $pts_low <= 0 );
-            $loy_lbl = $is_ind ? 'Cash / Portal Stay' : funna_format_slug( $loyalty );
-            $nbhd    = (string) get_post_meta( $pid, 'neighborhood_vibe', true );
+            $pts_low  = get_post_meta( $pid, 'points_cost_low', true );
+            $loyalty  = strtolower( trim( (string) get_post_meta( $pid, 'loyalty_program_slug', true ) ) );
+            $is_ind   = ( $loyalty === 'independent-cash' || $loyalty === 'independent-luxury' || ! is_numeric( $pts_low ) || (float) $pts_low <= 0 );
+            $loy_lbl  = $is_ind ? 'Cash / Portal Stay' : funna_format_slug( $loyalty );
+            $nbhd     = (string) get_post_meta( $pid, 'neighborhood_vibe', true );
             $partners = $is_ind ? array() : get_post_meta( $pid, 'transfer_partners', true );
             if ( ! $is_ind ) {
                 $badge = funna_format_points_k( $pts_low ) . ' pts/nt';
@@ -3588,23 +4178,50 @@ function funna_build_global_search_index() {
         }
 
         $kw_clean = strtolower( trim( preg_replace( '/\s+/', ' ', implode( ' ', array_filter( array_map( 'strval', $kw_parts ) ) ) ) ) );
-        $rel_url  = wp_make_link_relative( get_permalink( $pid ) );
+        $rel_url  = wp_make_link_relative( get_permalink( $pid ) ) ?: get_permalink( $pid );
         $hero_img = funna_image_or_fallback(
             get_post_meta( $pid, 'hero_image_url', true ),
             isset( $silo_fallbacks[ $silo ] ) ? $silo_fallbacks[ $silo ] : $silo_fallbacks['destination']
         );
 
-        $items[] = array(
+        if ( $silo === 'destination' && $d_key !== '' ) {
+            $dest_map[ $d_key ] = array(
+                'name'         => $title,
+                'slug'         => $d_key,
+                'url'          => $rel_url,
+                'img'          => $hero_img,
+                'region'       => $region,
+                'region_slug'  => $geo['region_slug'],
+                'country'      => $country,
+                'country_slug' => $geo['country_slug'],
+            );
+        }
+
+        $leaf_items[] = array(
             't'    => $title,
-            'u'    => $rel_url ?: get_permalink( $pid ),
+            'u'    => $rel_url,
             's'    => $silo,
             'loc'  => $loc,
             'b'    => $badge,
             'k'    => $kw_clean,
             'img'  => $hero_img,
             'dest' => isset( $geo['dest_slug'] ) ? (string) $geo['dest_slug'] : '',
+            'reg'  => isset( $geo['region_slug'] ) ? (string) $geo['region_slug'] : '',
+            'cnt'  => isset( $geo['country_slug'] ) ? (string) $geo['country_slug'] : '',
         );
     }
+
+    // Start index with Higher-Level Hubs (Regions, Countries, States, Collections, Loyalty & Tools) + Credit Cards Hub
+    $items = funna_build_higher_level_hubs( $dest_map, $slug_counts );
+    $items[] = array(
+        't'   => 'Best Travel & Hotel Credit Card Offers (Value Rankings)',
+        'u'   => '/credit-cards/',
+        's'   => 'card',
+        'loc' => 'Verified Welcome Offers • Net-Fee & Year-1 Value Math',
+        'b'   => 'Best Value Guide',
+        'k'   => 'credit cards offers best value welcome bonus $0 annual fee no annual fee rent mortgage chase sapphire preferred reserve freedom amex gold platinum hilton aspire bilt marriott hyatt ihg venture x citi',
+    );
+    $items = array_merge( $items, $leaf_items );
 
     // Index all active, external-referral credit cards for instant Cmd+K offer discovery
     $cc_q = new WP_Query( array(
@@ -3675,8 +4292,8 @@ function funna_enhance_native_wp_search( $query ) {
     if ( is_admin() || ! $query->is_main_query() || ! $query->is_search() ) {
         return;
     }
-    $query->set( 'post_type', array( 'destinations', 'accommodations', 'dining', 'activities', 'flight_routes' ) );
-    $query->set( 'posts_per_page', 24 );
+    $query->set( 'post_type', array( 'destinations', 'accommodations', 'dining', 'activities', 'flight_routes', 'credit_cards' ) );
+    $query->set( 'posts_per_page', 48 );
 }
 add_action( 'pre_get_posts', 'funna_enhance_native_wp_search' );
 
@@ -3690,23 +4307,52 @@ function funna_native_search_meta_sql( $clauses, $query ) {
         return $clauses;
     }
     $like      = '%' . $wpdb->esc_like( $term ) . '%';
-    $meta_keys = "'destination_name','location_slug','country','region','loyalty_program_slug','accolade_badge','neighborhood','neighborhood_vibe','content_intro_vibe','content_review','award_sweet_spot_notes'";
+    $meta_keys = "'destination_name','location_slug','country','region','loyalty_program_slug','accolade_badge','neighborhood','neighborhood_vibe','content_intro_vibe','content_review','award_sweet_spot_notes','card_name','issuer','points_ecosystem','best_for_tag','highlight_perk'";
     $sub_sql   = $wpdb->prepare(
         "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ({$meta_keys}) AND meta_value LIKE %s",
         $like
     );
+
+    // Expand state / country / region aliases (e.g. "Hawaii" -> maui/kauai/honolulu, "UK" -> United Kingdom)
+    $alias_or_sql = '';
+    $geo_cfg      = funna_get_geo_alias_and_state_config();
+    $q_norm       = strtolower( trim( preg_replace( '/\s+/', ' ', $term ) ) );
+    if ( isset( $geo_cfg['query_to_slugs_or_country'][ $q_norm ] ) ) {
+        foreach ( $geo_cfg['query_to_slugs_or_country'][ $q_norm ] as $m_key => $vals ) {
+            if ( ! empty( $vals ) && is_array( $vals ) ) {
+                $placeholders = implode( ',', array_fill( 0, count( $vals ), '%s' ) );
+                $prep_args    = array_merge( array( $m_key ), $vals );
+                $alias_sub    = $wpdb->prepare(
+                    "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value IN ({$placeholders})",
+                    $prep_args
+                );
+                $alias_or_sql .= " OR {$wpdb->posts}.ID IN ({$alias_sub})";
+            }
+        }
+    }
+
     $title_sql = $wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like );
     $clauses['where'] = preg_replace(
         '/\(\(\(' . preg_quote( $wpdb->posts, '/' ) . '\.post_title LIKE[^)]+\)\)\)/',
-        "(( {$title_sql} OR {$wpdb->posts}.ID IN ({$sub_sql}) ))",
+        "(( {$title_sql} OR {$wpdb->posts}.ID IN ({$sub_sql}){$alias_or_sql} ))",
         $clauses['where'],
         1,
         $replaced
     );
     if ( empty( $replaced ) ) {
-        $clauses['where'] .= " OR ( {$wpdb->posts}.post_status = 'publish' AND {$wpdb->posts}.post_type IN ('destinations','accommodations','dining','activities','flight_routes') AND {$wpdb->posts}.ID IN ({$sub_sql}) )";
+        $clauses['where'] .= " OR ( {$wpdb->posts}.post_status = 'publish' AND {$wpdb->posts}.post_type IN ('destinations','accommodations','dining','activities','flight_routes','credit_cards') AND ( {$wpdb->posts}.ID IN ({$sub_sql}){$alias_or_sql} ) )";
     }
     $clauses['distinct'] = 'DISTINCT';
+
+    // Always prioritize Destination Guides first so country/region searches ("Japan", "Europe", "Hawaii") surface their cities at the top
+    $clauses['orderby'] = "CASE {$wpdb->posts}.post_type "
+        . "WHEN 'destinations' THEN 1 "
+        . "WHEN 'accommodations' THEN 2 "
+        . "WHEN 'activities' THEN 3 "
+        . "WHEN 'dining' THEN 4 "
+        . "WHEN 'credit_cards' THEN 5 "
+        . "ELSE 6 END ASC, {$wpdb->posts}.post_title ASC";
+
     return $clauses;
 }
 add_filter( 'posts_clauses', 'funna_native_search_meta_sql', 10, 2 );

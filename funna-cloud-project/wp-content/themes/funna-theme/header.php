@@ -61,6 +61,7 @@
     <?php 
         $has_hero = is_front_page()
             || is_post_type_archive('credit_cards')
+            || is_tax('geo_region')
             || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
             || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks', 'compare'))
             || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php', 'page-compare.php'))
@@ -116,7 +117,7 @@
                             aria-label="Open search (Command+K)"
                             class="inline-flex items-center gap-2 px-3 py-2 rounded-full border transition-all cursor-pointer <?php echo $has_hero ? 'bg-white/15 border-white/25 text-white hover:bg-white/25' : 'bg-funna-cream border-funna-navy/15 text-funna-navy hover:border-funna-teal'; ?>">
                         <i data-lucide="search" class="w-3.5 h-3.5 shrink-0 opacity-85"></i>
-                        <span class="hidden xl:inline text-[11px] font-bold opacity-85 whitespace-nowrap">Search cities, hotels, dining...</span>
+                        <span class="hidden xl:inline text-[11px] font-bold opacity-85 whitespace-nowrap">Search countries, cities, stays...</span>
                         <span class="xl:hidden text-[11px] font-bold opacity-85 whitespace-nowrap">Search...</span>
                         <kbd data-search-kbd class="ml-0.5 px-1.5 py-0.5 text-[9px] font-black rounded border border-current/25 opacity-75 leading-none">⌘K</kbd>
                     </button>
