@@ -1,0 +1,139 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body {
+    font-family: 'Nunito', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+/* Brand & Editorial Utilities ("Premium Explorer" Design System) */
+.tracking-brand {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.scrollbar-hide,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.funna-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #6bb1a6 rgba(11, 50, 82, 0.06);
+}
+
+.funna-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.funna-scrollbar::-webkit-scrollbar-track {
+  background: rgba(11, 50, 82, 0.06);
+  border-radius: 9999px;
+}
+
+.funna-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #6bb1a6;
+  border-radius: 9999px;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #6bb1a6;
+  margin-bottom: 0.35rem;
+}
+
+/* Scroll Reveal Animations */
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.reveal.is-visible,
+.reveal.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-delay-1 {
+  transition-delay: 0.04s;
+}
+
+.reveal-delay-2 {
+  transition-delay: 0.08s;
+}
+
+.reveal-delay-3 {
+  transition-delay: 0.12s;
+}
+
+/* Global Search Input Reset */
+#funna-search-input::-webkit-search-cancel-button,
+#funna-search-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Interactive Concierge Map (Leaflet Overrides) */
+#funna-concierge-map {
+  isolation: isolate;
+}
+
+#funna-concierge-map .leaflet-tile-pane {
+  filter: saturate(0.75) contrast(0.95);
+}
+
+#funna-concierge-map .funna-map-popup .leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 14px 32px rgba(11, 50, 82, 0.18);
+  border: 1px solid rgba(11, 50, 82, 0.10);
+}
+
+#funna-concierge-map .funna-map-popup .leaflet-popup-content {
+  margin: 0;
+  width: 240px !important;
+}
+
+#funna-concierge-map .funna-map-popup .leaflet-popup-tip {
+  background: #ffffff;
+}
+
+#funna-concierge-map .leaflet-popup-close-button {
+  color: #ffffff;
+  background: rgba(11, 50, 82, 0.65);
+  border-radius: 9999px;
+  width: 22px;
+  height: 22px;
+  line-height: 20px;
+  top: 8px;
+  right: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#funna-concierge-map .leaflet-popup-close-button:hover {
+  background: #d82823;
+  color: #ffffff;
+}

@@ -225,9 +225,8 @@ $quick_geo_jumps = array(
                             <div class="flex items-start gap-3.5 min-w-0">
                                 <?php if ($hub_img !== '') : ?>
                                     <a href="<?php echo esc_url($hub_url); ?>" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-funna-navy shrink-0 block shadow-sm">
-                                        <img src="<?php echo esc_url($hub_img); ?>"
+                                        <img <?php echo funna_responsive_image_attrs($hub_img, 'card'); ?>
                                              alt="<?php echo esc_attr($hub['t']); ?>"
-                                             loading="lazy"
                                              class="w-full h-full object-cover hover:scale-105 transition-transform duration-300">
                                     </a>
                                 <?php else : ?>
@@ -312,9 +311,8 @@ $quick_geo_jumps = array(
                          class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                     <div class="relative h-48 overflow-hidden bg-funna-navy">
                         <a href="<?php echo esc_url($card['url']); ?>" class="block w-full h-full">
-                            <img src="<?php echo esc_url($card['hero']); ?>"
+                            <img <?php echo funna_responsive_image_attrs($card['hero'], 'card'); ?>
                                  alt="<?php echo esc_attr(wp_strip_all_tags($card['title'])); ?>"
-                                 loading="lazy"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-transparent"></div>
                         </a>

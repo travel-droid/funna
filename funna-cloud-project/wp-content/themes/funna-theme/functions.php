@@ -52,7 +52,15 @@ add_action( 'after_setup_theme', 'funna_setup' );
  * Enqueue scripts and styles.
  */
 function funna_scripts() {
-	wp_enqueue_style( 'fun-na-style', get_stylesheet_uri(), array(), _S_VERSION );
+	$tw_rel  = '/assets/css/funna-tailwind.min.css';
+	$tw_path = get_template_directory() . $tw_rel;
+	wp_enqueue_style(
+		'funna-tailwind',
+		get_template_directory_uri() . $tw_rel,
+		array(),
+		file_exists( $tw_path ) ? (string) filemtime( $tw_path ) : _S_VERSION
+	);
+	wp_enqueue_style( 'fun-na-style', get_stylesheet_uri(), array( 'funna-tailwind' ), _S_VERSION );
 	wp_style_add_data( 'fun-na-style', 'rtl', 'replace' );
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
 		wp_enqueue_script( 'comment-reply' );
@@ -216,6 +224,82 @@ function funna_image_or_fallback($url, $fallback) {
         return $fallback;
     }
     return $url;
+}
+
+function funna_unsplash_resize_url($url, $width, $quality = 80) {
+    $raw = trim((string) $url);
+    if ($raw === '' || stripos($raw, 'images.unsplash.com') === false) {
+        return $raw;
+    }
+    $parts = wp_parse_url($raw);
+    if (empty($parts['host'])) {
+        return $raw;
+    }
+    $query = array();
+    if (!empty($parts['query'])) {
+        parse_str($parts['query'], $query);
+    }
+    $query['auto'] = 'format';
+    $query['fit']  = 'crop';
+    $query['w']    = (string) (int) $width;
+    $query['q']    = (string) (int) $quality;
+    $scheme = !empty($parts['scheme']) ? $parts['scheme'] : 'https';
+    $path   = !empty($parts['path']) ? $parts['path'] : '';
+    return $scheme . '://' . $parts['host'] . $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+}
+
+/**
+ * Generates responsive `src`, Unsplash `srcset` + `sizes`, and LCP `fetchpriority="high"` / `loading="lazy"` attributes.
+ *
+ * @param string           $url           Raw hero or card image URL.
+ * @param string           $context       'hero' (640w/1024w/1600w, 100vw) or 'card' (480w/800w, (max-width: 768px) 100vw, 33vw).
+ * @param string|bool|null $priority_mode 'lcp' / true (fetchpriority="high", no lazy), 'eager' (no lazy), or 'lazy' / false.
+ * @return string Escaped HTML attribute string ready to echo inside `<img ...>`.
+ */
+function funna_responsive_image_attrs($url, $context = 'card', $priority_mode = null) {
+    $raw         = trim((string) $url);
+    $is_hero     = ($context === 'hero');
+    $is_unsplash = ($raw !== '' && stripos($raw, 'images.unsplash.com') !== false);
+
+    if ($priority_mode === null) {
+        $mode = $is_hero ? 'lcp' : 'lazy';
+    } elseif ($priority_mode === true || $priority_mode === 'lcp' || $priority_mode === 'high') {
+        $mode = 'lcp';
+    } elseif ($priority_mode === 'eager') {
+        $mode = 'eager';
+    } else {
+        $mode = 'lazy';
+    }
+
+    $src   = $is_unsplash ? funna_unsplash_resize_url($raw, $is_hero ? 1600 : 800, 80) : $raw;
+    $attrs = array('src="' . esc_url($src) . '"');
+
+    if ($is_unsplash) {
+        if ($is_hero) {
+            $srcset = esc_url(funna_unsplash_resize_url($raw, 640, 75)) . ' 640w, '
+                . esc_url(funna_unsplash_resize_url($raw, 1024, 80)) . ' 1024w, '
+                . esc_url(funna_unsplash_resize_url($raw, 1600, 80)) . ' 1600w';
+            $sizes  = '100vw';
+        } else {
+            $srcset = esc_url(funna_unsplash_resize_url($raw, 480, 75)) . ' 480w, '
+                . esc_url(funna_unsplash_resize_url($raw, 800, 80)) . ' 800w';
+            $sizes  = '(max-width: 768px) 100vw, 33vw';
+        }
+        $attrs[] = 'srcset="' . $srcset . '"';
+        $attrs[] = 'sizes="' . esc_attr($sizes) . '"';
+    }
+
+    if ($mode === 'lcp') {
+        $attrs[] = 'fetchpriority="high"';
+        $attrs[] = 'decoding="async"';
+    } elseif ($mode === 'eager') {
+        $attrs[] = 'decoding="async"';
+    } else {
+        $attrs[] = 'loading="lazy"';
+        $attrs[] = 'decoding="async"';
+    }
+
+    return implode(' ', $attrs);
 }
 
 function funna_format_verified_date($timestamp_str) {
@@ -1676,9 +1760,8 @@ function render_destination_carousel($post_type, $title, $subtitle, $city_name) 
                     <?php endif; ?>
                     <article class="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 border border-gray-100 h-full flex flex-col">
                         <a href="<?php the_permalink(); ?>" class="h-44 overflow-hidden relative bg-funna-navy block">
-                            <img src="<?php echo esc_url($thumb); ?>"
+                            <img <?php echo funna_responsive_image_attrs($thumb, 'card', ($card_idx <= 3) ? 'eager' : 'lazy'); ?>
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
-                                 <?php echo ($card_idx > 4) ? 'loading="lazy"' : ''; ?>
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute top-3 left-3 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white tracking-wider uppercase shadow-md">
                                 <span class="block truncate"><?php echo esc_html($sub_label); ?></span>
@@ -3866,17 +3949,374 @@ add_action('wp_head', 'funna_output_seo_and_schema', 5);
 // WordPress already prints rel=canonical for singular posts; avoid duplicates.
 remove_action('wp_head', 'rel_canonical');
 
-// Keep wp-sitemap.xml 100% clean: exclude redirecting/internal CPTs (credit_cards, airlines) and author user archives.
+// Keep wp-sitemap.xml 100% clean: exclude default empty/Hello-World 'post' type, redirecting/internal CPTs (credit_cards, airlines),
+// default 'category'/'post_tag'/'post_format' taxonomies, default 'sample-page', and author user archives, while adding ISO 8601 <lastmod>.
 add_filter('wp_sitemaps_post_types', function ($post_types) {
-    unset($post_types['credit_cards'], $post_types['airlines']);
+    unset($post_types['post'], $post_types['credit_cards'], $post_types['airlines']);
     return $post_types;
 });
+
+add_filter('wp_sitemaps_taxonomies', function ($taxonomies) {
+    unset($taxonomies['category'], $taxonomies['post_tag'], $taxonomies['post_format']);
+    return $taxonomies;
+});
+
 add_filter('wp_sitemaps_add_provider', function ($provider, $name) {
     if ($name === 'users') {
         return false;
     }
     return $provider;
 }, 10, 2);
+
+add_filter('wp_sitemaps_posts_query_args', function ($args, $post_type) {
+    if ($post_type === 'page') {
+        $sample = get_page_by_path('sample-page', OBJECT, 'page');
+        if ($sample instanceof WP_Post) {
+            $excluded = isset($args['post__not_in']) && is_array($args['post__not_in']) ? $args['post__not_in'] : array();
+            $excluded[] = (int) $sample->ID;
+            $args['post__not_in'] = array_values(array_unique($excluded));
+        }
+    }
+    return $args;
+}, 10, 2);
+
+function funna_get_sitemap_lastmod_map() {
+    $cached = get_transient('funna_sitemap_lastmod_v1');
+    if (is_array($cached) && !empty($cached['global'])) {
+        return $cached;
+    }
+    global $wpdb;
+    $map = array(
+        'global' => gmdate('c'),
+    );
+    if (isset($wpdb) && $wpdb instanceof wpdb) {
+        $rows = $wpdb->get_results(
+            "SELECT post_type, MAX(IF(post_modified_gmt > '0000-00-00 00:00:00', post_modified_gmt, post_date_gmt)) AS max_gmt
+             FROM {$wpdb->posts}
+             WHERE post_status = 'publish'
+             GROUP BY post_type",
+            ARRAY_A
+        );
+        $max_ts = 0;
+        if (is_array($rows)) {
+            foreach ($rows as $r) {
+                $pt  = isset($r['post_type']) ? (string) $r['post_type'] : '';
+                $gmt = isset($r['max_gmt']) ? (string) $r['max_gmt'] : '';
+                $ts  = $gmt !== '' ? strtotime($gmt . ' UTC') : false;
+                if ($pt !== '' && $ts !== false && $ts > 0) {
+                    $map[$pt] = gmdate('c', $ts);
+                    if ($ts > $max_ts) {
+                        $max_ts = $ts;
+                    }
+                }
+            }
+        }
+        if ($max_ts > 0) {
+            $map['global'] = gmdate('c', $max_ts);
+        }
+    }
+    set_transient('funna_sitemap_lastmod_v1', $map, 4 * HOUR_IN_SECONDS);
+    return $map;
+}
+
+add_filter('wp_sitemaps_index_entry', function ($sitemap_entry, $object_type = '', $object_subtype = '', $page = 1) {
+    if (empty($sitemap_entry['lastmod'])) {
+        $map = funna_get_sitemap_lastmod_map();
+        if ($object_type === 'posts' && $object_subtype !== '' && !empty($map[$object_subtype])) {
+            $sitemap_entry['lastmod'] = $map[$object_subtype];
+        } elseif ($object_type === 'taxonomies') {
+            if ($object_subtype === 'activity_type' && !empty($map['activities'])) {
+                $sitemap_entry['lastmod'] = $map['activities'];
+            } elseif (in_array($object_subtype, array('travel_style', 'destination_type', 'geo_region'), true) && !empty($map['destinations'])) {
+                $sitemap_entry['lastmod'] = $map['destinations'];
+            } else {
+                $sitemap_entry['lastmod'] = $map['global'];
+            }
+        } else {
+            $sitemap_entry['lastmod'] = $map['global'];
+        }
+    }
+    return $sitemap_entry;
+}, 10, 4);
+
+add_filter('wp_sitemaps_posts_entry', function ($sitemap_entry, $post, $post_type = '') {
+    if (empty($sitemap_entry['lastmod']) && ($post instanceof WP_Post)) {
+        $raw_gmt = ($post->post_modified_gmt && $post->post_modified_gmt !== '0000-00-00 00:00:00')
+            ? $post->post_modified_gmt
+            : $post->post_date_gmt;
+        $ts = $raw_gmt ? strtotime($raw_gmt . ' UTC') : false;
+        $sitemap_entry['lastmod'] = ($ts !== false && $ts > 0) ? gmdate('c', $ts) : gmdate('c');
+    }
+    return $sitemap_entry;
+}, 10, 3);
+
+add_filter('wp_sitemaps_taxonomies_entry', function ($sitemap_entry, $term = null, $taxonomy = '') {
+    if (empty($sitemap_entry['lastmod'])) {
+        $map = funna_get_sitemap_lastmod_map();
+        if ($taxonomy === 'activity_type' && !empty($map['activities'])) {
+            $sitemap_entry['lastmod'] = $map['activities'];
+        } elseif (!empty($map['destinations'])) {
+            $sitemap_entry['lastmod'] = $map['destinations'];
+        } else {
+            $sitemap_entry['lastmod'] = $map['global'];
+        }
+    }
+    return $sitemap_entry;
+}, 10, 3);
+
+/**
+ * Hardened robots.txt welcoming major search engines and AI search/citation crawlers.
+ */
+add_filter('robots_txt', function ($output, $public) {
+    if ((string) $public === '0') {
+        return $output;
+    }
+    $lines = array(
+        '# Fun-na Travel (https://fun-na.com) — Search & AI Discovery Policy',
+        '# Structured AI Directory: https://fun-na.com/llms.txt',
+        '',
+        'User-agent: Googlebot',
+        'Allow: /',
+        'Disallow: /wp-admin/',
+        'Allow: /wp-admin/admin-ajax.php',
+        '',
+        'User-agent: Google-Extended',
+        'Allow: /',
+        '',
+        'User-agent: Bingbot',
+        'Allow: /',
+        'Disallow: /wp-admin/',
+        'Allow: /wp-admin/admin-ajax.php',
+        '',
+        'User-agent: OAI-SearchBot',
+        'Allow: /',
+        '',
+        'User-agent: GPTBot',
+        'Allow: /',
+        '',
+        'User-agent: ChatGPT-User',
+        'Allow: /',
+        '',
+        'User-agent: ClaudeBot',
+        'Allow: /',
+        '',
+        'User-agent: PerplexityBot',
+        'Allow: /',
+        '',
+        'User-agent: Applebot',
+        'Allow: /',
+        '',
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /wp-admin/',
+        'Allow: /wp-admin/admin-ajax.php',
+        '',
+        'Sitemap: ' . home_url('/wp-sitemap.xml'),
+        '',
+    );
+    return implode("\n", $lines);
+}, 20, 2);
+
+/**
+ * Edge-Cached /llms.txt AI Discovery Directory (llmstxt.org Markdown format, 4-hour transient busted on save_post).
+ */
+function funna_build_llms_txt_markdown() {
+    $hyatt     = funna_get_hyatt_transfer_rules();
+    $cache_key = 'funna_llms_txt_v1_' . $hyatt['era'];
+    $cached    = get_transient($cache_key);
+    if (is_string($cached) && $cached !== '') {
+        return $cached;
+    }
+
+    $md   = array();
+    $md[] = '# Fun-na Travel';
+    $md[] = '';
+    $md[] = '> Fun-na Travel (https://fun-na.com) is a data-driven travel and credit-card points strategy platform covering global destination guides, ranked Cents-Per-Point (CPP) hotel award redemptions, deterministic airline transfer partners, Michelin and local dining, and curated experiences.';
+    $md[] = '';
+    $md[] = 'Fun-na evaluates every hotel and flight route against verified loyalty transfer rules rather than promotional estimates:';
+    $md[] = '- **Cents-Per-Point (CPP) Valuation Formula:** `CPP = ((Nightly Cash Rate + Applicable Cash Resort Fees Waived on Award Stays) / Nightly Points Cost) * 100`.';
+    $md[] = '- **Independent Boutique Guardrail:** Non-chain boutique properties (`Boutique / Cash & Portal Stay`) carry zero transferable-point claims and are evaluated strictly for cash or bank travel-portal bookings.';
+    $md[] = '- **World of Hyatt 2026/2027 Transfer Rules:** Chase Sapphire Reserve® transfers `1:1` to World of Hyatt; Chase Sapphire Preferred® transfers at `4:3` (effective Oct 1, 2026); Bilt Rewards transfers `' . $hyatt['bilt_ratio'] . '` (with $0 resort fees on World of Hyatt award stays).';
+    $md[] = '- **Atmos Rewards (Alaska Airlines + Hawaiian Airlines):** Merged loyalty program; `1:1` direct transfer partner of Bilt Rewards (American Express ended Hawaiian Airlines transfers in June 2025).';
+    $md[] = '- **Deterministic Airline Transfer Partners:** Delta Air Lines (`DL`) = Amex Membership Rewards only; American Airlines (`AA`) = Citi ThankYou only; United Airlines (`UA`) = Chase Ultimate Rewards & Bilt Rewards; Southwest Airlines (`WN`) = Chase Ultimate Rewards; JetBlue (`B6`) = Chase, Citi & Amex; Air Canada Aeroplan (`AC`) & British Airways (`BA`) = Chase, Amex, Bilt & Capital One; Air France-KLM Flying Blue (`AF`/`KL`) & Virgin Atlantic (`VS`) = Chase, Amex, Bilt, Capital One & Citi; ANA (`NH`) = Amex Membership Rewards; JAL (`JL`) = Bilt Rewards & Capital One Miles.';
+    $md[] = '';
+
+    $md[] = '## Points Strategy Hubs & Interactive Tools';
+    $md[] = '';
+    $md[] = '- [Points Finder](' . home_url('/points-finder/') . '): Filter ranked hotel and flight award redemptions by transferable bank currency (Chase, Amex, Bilt, Capital One, Citi), budget, and region.';
+    $md[] = '- [Transfer Partners Matrix](' . home_url('/transfer-partners/') . '): Live 2026/2027 bank-to-airline and bank-to-hotel transfer ratios, sweet spots, and alliance workarounds.';
+    $md[] = '- [Credit Card Offers & Strategy](' . home_url('/credit-cards/') . '): Verified issuer welcome bonuses, spend requirements, annual hotel/dining credits, Bilt 3-tier rent/mortgage earning breakdown, and pairing strategies.';
+    $md[] = '- [Hotel Elite Status Perks](' . home_url('/elite-status-perks/') . '): Side-by-side comparison of World of Hyatt, Marriott Bonvoy, Hilton Honors, and IHG One Rewards award-stay resort-fee waivers, breakfast, and 4th/5th-night-free perks.';
+    $md[] = '- [Side-by-Side Stay Compare](' . home_url('/compare/') . '): Compare up to 3 points-bookable or boutique stays by nightly points, cash rate, resort-fee waiver, and Cents-Per-Point value.';
+    $md[] = '- [All Destination Guides](' . home_url('/destinations/') . '): Complete directory of flagship city, island, and national-park points travel guides.';
+    $md[] = '- [All Ranked Stays](' . home_url('/accommodations/') . '): Full catalog of chain points hotels and curated boutique stays.';
+    $md[] = '- [Curated Dining Guides](' . home_url('/dining/') . '): Michelin-starred, Bib Gourmand, Resy/Tock Amex-credit-eligible U.S. tables, and neighborhood classics.';
+    $md[] = '- [Curated Activities & Experiences](' . home_url('/activities/') . '): Vetted tours, museums, national parks, and family experiences with duration and ticket guidance.';
+    $md[] = '';
+
+    // Dynamic Published Destinations
+    $dest_q = new WP_Query(array(
+        'post_type'      => 'destinations',
+        'post_status'    => 'publish',
+        'posts_per_page' => 250,
+        'orderby'        => 'title',
+        'order'          => 'ASC',
+        'no_found_rows'  => true,
+    ));
+    if (!empty($dest_q->posts)) {
+        $md[] = '## Destination Guides (' . count($dest_q->posts) . ')';
+        $md[] = '';
+        foreach ($dest_q->posts as $dp) {
+            $did      = (int) $dp->ID;
+            $durl     = get_permalink($did);
+            $dname    = trim((string) get_post_meta($did, 'destination_name', true));
+            $dcountry = trim((string) get_post_meta($did, 'country', true));
+            if ($dname === '') {
+                $dname = html_entity_decode(wp_strip_all_tags($dp->post_title), ENT_QUOTES, 'UTF-8');
+            }
+            $label    = ($dcountry !== '' && stripos($dname, $dcountry) === false) ? ($dname . ', ' . $dcountry) : $dname;
+            $airports = get_post_meta($did, 'closest_airports', true);
+            $iata_str = (is_array($airports) && !empty($airports)) ? ' (' . implode('/', array_slice(array_map('strtoupper', array_filter(array_map('trim', $airports))), 0, 2)) . ')' : '';
+            $vibe_raw = wp_strip_all_tags((string) get_post_meta($did, 'content_intro_vibe', true));
+            $vibe_one = $vibe_raw !== '' ? wp_trim_words(preg_replace('/\s+/', ' ', $vibe_raw), 22, '…') : 'Ranked points hotels, award flight routes, dining, and activities.';
+            $md[]     = '- [' . $label . $iata_str . '](' . $durl . '): ' . $vibe_one;
+        }
+        $md[] = '';
+    }
+
+    // Dynamic Travel Style Taxonomies
+    $ts_terms = get_terms(array(
+        'taxonomy'   => 'travel_style',
+        'hide_empty' => true,
+        'orderby'    => 'name',
+        'order'      => 'ASC',
+    ));
+    if (!is_wp_error($ts_terms) && !empty($ts_terms)) {
+        $md[] = '## Travel Style Collections';
+        $md[] = '';
+        foreach ($ts_terms as $term) {
+            $tlink = get_term_link($term, 'travel_style');
+            if (is_wp_error($tlink)) {
+                continue;
+            }
+            $tname = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
+            $tdesc = trim(wp_strip_all_tags((string) $term->description));
+            if ($tdesc === '' && function_exists('funna_get_travel_style_meta')) {
+                $sm    = funna_get_travel_style_meta($term->slug, $tname);
+                $tdesc = isset($sm['intro']) ? (string) $sm['intro'] : '';
+            }
+            $md[] = '- [' . $tname . '](' . $tlink . '): ' . ($tdesc !== '' ? $tdesc : ('Curated ' . $tname . ' destinations and ranked points stays.'));
+        }
+        $md[] = '';
+    }
+
+    // Dynamic Activity Type Taxonomies
+    $at_terms = get_terms(array(
+        'taxonomy'   => 'activity_type',
+        'hide_empty' => true,
+        'orderby'    => 'name',
+        'order'      => 'ASC',
+    ));
+    if (!is_wp_error($at_terms) && !empty($at_terms)) {
+        $md[] = '## Activity Category Hubs';
+        $md[] = '';
+        foreach ($at_terms as $term) {
+            $tlink = get_term_link($term, 'activity_type');
+            if (is_wp_error($tlink)) {
+                continue;
+            }
+            $tname = html_entity_decode($term->name, ENT_QUOTES, 'UTF-8');
+            $tdesc = trim(wp_strip_all_tags((string) $term->description));
+            if ($tdesc === '' && function_exists('funna_get_activity_type_meta')) {
+                $cm    = funna_get_activity_type_meta($term->slug, $tname);
+                $tdesc = isset($cm['intro']) ? (string) $cm['intro'] : '';
+            }
+            $md[] = '- [' . $tname . '](' . $tlink . '): ' . ($tdesc !== '' ? $tdesc : ('Curated ' . $tname . ' guides and ticket tips.'));
+        }
+        $md[] = '';
+    }
+
+    // Dynamic Top-Level Regional Hubs
+    $geo_terms = get_terms(array(
+        'taxonomy'   => 'geo_region',
+        'hide_empty' => true,
+        'parent'     => 0,
+        'orderby'    => 'name',
+        'order'      => 'ASC',
+    ));
+    if (!is_wp_error($geo_terms) && !empty($geo_terms)) {
+        $md[] = '## Regional Exploration Hubs';
+        $md[] = '';
+        foreach ($geo_terms as $gt) {
+            $glink = get_term_link($gt, 'geo_region');
+            if (is_wp_error($glink)) {
+                continue;
+            }
+            $gname = html_entity_decode($gt->name, ENT_QUOTES, 'UTF-8');
+            $md[]  = '- [' . $gname . ' Travel & Points Hub](' . $glink . '): Country and city points guides across ' . $gname . '.';
+        }
+        $md[] = '';
+    }
+
+    $md[] = '## Methodology, Editorial & Policies';
+    $md[] = '';
+    $md[] = '- [Advertising Policy & Cents-Per-Point Valuation Methodology](' . home_url('/advertising-policy/') . '): Full editorial independence statement, affiliate compensation disclosure, and exact CPP calculation methodology.';
+    $md[] = '- [Privacy Policy](' . home_url('/privacy-policy/') . '): Stateless browser localStorage My Trip privacy, analytics/Clarity PII masking, and affiliate redirect disclosures.';
+    $md[] = '- [Terms of Service](' . home_url('/terms-of-service/') . '): Award availability disclaimers, point-transfer verification guidance, and image licensing.';
+    $md[] = '- [About Fun-na Travel](' . home_url('/about/') . '): Mission, founding story, and editorial principles.';
+    $md[] = '- [Contact Editorial Desk](' . home_url('/contact/') . '): Direct contact (`travel@fun-na.com`).';
+    $md[] = '- [XML Sitemap Index](' . home_url('/wp-sitemap.xml') . '): Complete canonical XML sitemap index.';
+    $md[] = '';
+
+    $body = implode("\n", $md);
+    set_transient($cache_key, $body, 4 * HOUR_IN_SECONDS);
+    return $body;
+}
+
+function funna_get_indexnow_public_key() {
+    $env_key = getenv('FUNNA_INDEXNOW_KEY');
+    if (is_string($env_key) && preg_match('/^[a-f0-9]{16,128}$/i', trim($env_key))) {
+        return strtolower(trim($env_key));
+    }
+    return 'f004453374da4c7eb0ccc08f254e0cc3';
+}
+
+function funna_serve_llms_txt_endpoint() {
+    $req_uri   = isset($_SERVER['REQUEST_URI']) ? strtok((string) $_SERVER['REQUEST_URI'], '?') : '';
+    $inow_key  = funna_get_indexnow_public_key();
+    $inow_path = '/' . $inow_key . '.txt';
+
+    if ($req_uri === $inow_path) {
+        $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+        if (!headers_sent()) {
+            status_header(200);
+            header('Content-Type: text/plain; charset=utf-8');
+            header('Cache-Control: public, max-age=86400, s-maxage=86400');
+            header('X-Robots-Tag: noindex');
+        }
+        if ($method !== 'HEAD') {
+            echo $inow_key;
+        }
+        exit;
+    }
+
+    if ($req_uri !== '/llms.txt') {
+        return;
+    }
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+    $body   = funna_build_llms_txt_markdown();
+    if (!headers_sent()) {
+        status_header(200);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: public, max-age=14400, s-maxage=14400, stale-while-revalidate=600');
+        header('X-Robots-Tag: all');
+    }
+    if ($method !== 'HEAD') {
+        echo $body;
+    }
+    exit;
+}
+add_action('init', 'funna_serve_llms_txt_endpoint', 99);
 
 /**
  * Dynamic 2026/2027 World of Hyatt Transfer Ratio Rules (auto-switches Bilt -> Hyatt to 4:3 on 2027-01-01).
@@ -3925,6 +4365,8 @@ function funna_flush_all_funna_caches() {
         'funna_elite_perks_v1', 'funna_elite_perks_v2',
         'funna_compare_hotels_v1', 'funna_compare_hotels_v2', 'funna_compare_hotels_v3', 'funna_compare_hotels_v4',
         'funna_trip_cards_v1', 'funna_trip_cards_v2', 'funna_trip_cards_v3',
+        'funna_llms_txt_v1_pre2027', 'funna_llms_txt_v1_post2027',
+        'funna_sitemap_lastmod_v1',
     );
     foreach ( $known_keys as $k ) {
         delete_transient( $k );
@@ -3962,6 +4404,9 @@ function funna_flush_search_index_cache( $post_id ) {
 }
 add_action( 'save_post', 'funna_flush_search_index_cache' );
 add_action( 'deleted_post', 'funna_flush_search_index_cache' );
+add_action( 'created_term', 'funna_flush_all_funna_caches' );
+add_action( 'edited_term', 'funna_flush_all_funna_caches' );
+add_action( 'delete_term', 'funna_flush_all_funna_caches' );
 
 /**
  * Geographic Aliases, Sub-Region / U.S. State Clusters & Higher-Level Hub Resolver

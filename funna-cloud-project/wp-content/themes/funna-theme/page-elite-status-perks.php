@@ -394,9 +394,8 @@ $schema = array(
 
                         <div class="relative h-52 bg-funna-navy overflow-hidden">
                             <a href="<?php echo esc_url($s['url']); ?>" class="block w-full h-full">
-                                <img src="<?php echo esc_url($s['image']); ?>"
+                                <img <?php echo funna_responsive_image_attrs($s['image'], 'card'); ?>
                                      alt="<?php echo esc_attr($s['title']); ?>"
-                                     loading="lazy"
                                      class="w-full h-full object-cover hover:scale-105 transition-transform duration-500">
                             </a>
 

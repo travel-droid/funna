@@ -162,11 +162,11 @@ $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funn
 <main class="bg-funna-cream/40 min-h-screen pb-14">
     <!-- Editorial Hero -->
     <section class="relative min-h-[44vh] md:min-h-[50vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="<?php echo esc_url( $style_meta['hero_img'] ); ?>"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs( $style_meta['hero_img'], 'hero' ); ?>
                  alt="<?php echo esc_attr( $term->name ); ?>"
-                 class="w-full h-full object-cover opacity-65">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/20"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-65">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/20 pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
@@ -256,9 +256,8 @@ $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funn
                         <article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                             <div class="relative h-44 overflow-hidden bg-funna-navy">
                                 <a href="<?php echo esc_url( get_permalink( $dpid ) ); ?>" class="block w-full h-full">
-                                    <img src="<?php echo esc_url( $dimg ); ?>"
+                                    <img <?php echo funna_responsive_image_attrs( $dimg, 'card' ); ?>
                                          alt="<?php echo esc_attr( get_the_title( $dpid ) ); ?>"
-                                         loading="lazy"
                                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                                 </a>
                                 <?php if ( $weath !== '' ) : ?>
@@ -390,9 +389,8 @@ $pill_active   = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funn
 
                         <div class="relative h-48 overflow-hidden bg-funna-navy">
                             <a href="<?php echo esc_url( $st['url'] ); ?>" class="block w-full h-full">
-                                <img src="<?php echo esc_url( $st['img'] ); ?>"
+                                <img <?php echo funna_responsive_image_attrs( $st['img'], 'card' ); ?>
                                      alt="<?php echo esc_attr( $st['title'] ); ?>"
-                                     loading="lazy"
                                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             </a>
 

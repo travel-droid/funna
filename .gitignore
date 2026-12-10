@@ -1,4 +1,8 @@
 *.json
+!funna-cloud-project/wp-content/themes/funna-theme/package.json
+!funna-cloud-project/wp-content/themes/funna-theme/package-lock.json
+node_modules/
+**/node_modules/
 image_audit_report.html
 .env
 *.pem

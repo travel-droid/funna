@@ -202,6 +202,12 @@
 
     if (window.lucide) {
         lucide.createIcons();
+    } else {
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        });
     }
 
     (function () {

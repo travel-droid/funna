@@ -58,9 +58,9 @@
 <main class="bg-funna-cream/30">
 <article>
     <section class="relative min-h-[44vh] md:min-h-[52vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="<?php echo esc_url($hero_url); ?>" alt="<?php echo esc_attr($dest_title); ?>" class="w-full h-full object-cover opacity-70">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/35 to-transparent"></div>
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs($hero_url, 'hero'); ?> alt="<?php echo esc_attr($dest_title); ?>" class="absolute inset-0 w-full h-full object-cover opacity-70">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/35 to-transparent pointer-events-none"></div>
         </div>
         <div class="relative z-10 max-w-7xl mx-auto w-full">
             <div class="max-w-4xl reveal">
@@ -247,40 +247,6 @@
         $carto_key_val     = defined('FUNNA_CARTO_KEY') ? (string) FUNNA_CARTO_KEY : '';
     ?>
     <section class="reveal px-6 mb-10" aria-labelledby="concierge-map-heading">
-        <style>
-            #funna-concierge-map { isolation: isolate; }
-            #funna-concierge-map .leaflet-tile-pane { filter: saturate(0.75) contrast(0.95); }
-            #funna-concierge-map .funna-map-popup .leaflet-popup-content-wrapper {
-                border-radius: 1rem;
-                padding: 0;
-                overflow: hidden;
-                box-shadow: 0 14px 32px rgba(11, 50, 82, 0.18);
-                border: 1px solid rgba(11, 50, 82, 0.10);
-            }
-            #funna-concierge-map .funna-map-popup .leaflet-popup-content {
-                margin: 0;
-                width: 240px !important;
-            }
-            #funna-concierge-map .funna-map-popup .leaflet-popup-tip {
-                background: #ffffff;
-            }
-            #funna-concierge-map .leaflet-popup-close-button {
-                color: #ffffff;
-                background: rgba(11, 50, 82, 0.65);
-                border-radius: 9999px;
-                width: 22px;
-                height: 22px;
-                line-height: 20px;
-                top: 8px;
-                right: 8px;
-                font-size: 14px;
-                font-weight: 700;
-            }
-            #funna-concierge-map .leaflet-popup-close-button:hover {
-                background: #d82823;
-                color: #ffffff;
-            }
-        </style>
         <div class="max-w-7xl mx-auto">
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-4">
                 <div>

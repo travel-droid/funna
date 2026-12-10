@@ -3,52 +3,14 @@
 <head>
     <meta charset="<?php bloginfo( 'charset' ); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap">
     <?php wp_head(); ?>
 
     <link rel="icon" type="image/png" href="<?php echo get_template_directory_uri(); ?>/images/favicon.png">
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-    <script>
-        tailwind.config = {
-            theme: { 
-                extend: { 
-                    colors: { funna: { navy: '#0b3252', teal: '#6bb1a6', red: '#d82823', cream: '#f9f8f4' }},
-                    fontFamily: { heading: ['"Playfair Display"', 'serif'], sans: ['Nunito', 'sans-serif'] }
-                }
-            }
-        }
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Playfair+Display:wght@700;900&display=swap');
-        html { scroll-behavior: smooth; }
-        html, body { font-family: 'Nunito', sans-serif; overflow-x: hidden; }
-        .tracking-brand { letter-spacing: 0.3em; text-transform: uppercase; }
-        .scrollbar-hide, .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .scrollbar-hide::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
-        .eyebrow {
-            display: inline-block;
-            font-size: 0.68rem;
-            font-weight: 800;
-            letter-spacing: 0.24em;
-            text-transform: uppercase;
-            color: #6bb1a6;
-            margin-bottom: 0.35rem;
-        }
-        .reveal {
-            opacity: 0;
-            transform: translateY(10px);
-            transition: opacity 0.3s ease-out, transform 0.3s ease-out;
-        }
-        .reveal.is-visible,
-        .reveal.active {
-            opacity: 1;
-            transform: translateY(0);
-        }
-        .reveal-delay-1 { transition-delay: 0.04s; }
-        .reveal-delay-2 { transition-delay: 0.08s; }
-        .reveal-delay-3 { transition-delay: 0.12s; }
-    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 </head>
 
 <body <?php body_class(); ?>>

@@ -151,9 +151,8 @@ foreach ( array( 'chase', 'amex', 'bilt', 'capital_one', 'citi' ) as $ec ) {
                     <!-- Left / Top Thumbnail -->
                     <div class="relative sm:w-52 md:w-56 h-48 sm:h-auto shrink-0 overflow-hidden bg-funna-navy">
                         <a href="<?php echo esc_url( $item['url'] ); ?>" class="block w-full h-full">
-                            <img src="<?php echo esc_url( $item['image'] ); ?>"
+                            <img <?php echo funna_responsive_image_attrs( $item['image'], 'card' ); ?>
                                  alt="<?php echo esc_attr( $item['title'] ); ?>"
-                                 loading="lazy"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
                             <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/75 via-transparent to-funna-navy/20"></div>
                         </a>

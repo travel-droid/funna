@@ -1,0 +1,13 @@
+{
+  "name": "funna-theme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static Tailwind CSS v3 build pipeline for Fun-na Theme (Premium Explorer design system)",
+  "scripts": {
+    "build:css": "tailwindcss -c ./tailwind.config.js -i ./src/input.css -o ./assets/css/funna-tailwind.min.css --minify",
+    "watch:css": "tailwindcss -c ./tailwind.config.js -i ./src/input.css -o ./assets/css/funna-tailwind.min.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

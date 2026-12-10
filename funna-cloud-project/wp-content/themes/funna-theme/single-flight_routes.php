@@ -67,11 +67,11 @@
 <main class="bg-funna-cream/30">
 <article>
     <section class="relative min-h-[42vh] md:min-h-[48vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1600&q=80"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs('https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1600&q=80', 'hero'); ?>
                  alt="<?php echo esc_attr("$origin_city ($origin_code) to $dest_clean ($dest_code)"); ?>"
-                 class="w-full h-full object-cover opacity-50">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-transparent"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-50">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-transparent pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-5xl mx-auto w-full reveal">

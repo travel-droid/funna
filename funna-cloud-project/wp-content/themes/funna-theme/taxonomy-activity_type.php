@@ -53,11 +53,11 @@ $pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:bord
 <main class="bg-funna-cream/40 min-h-screen pb-14">
     <!-- Editorial Hero -->
     <section class="relative min-h-[44vh] md:min-h-[50vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="<?php echo esc_url( $cat_meta['hero_img'] ); ?>"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs( $cat_meta['hero_img'], 'hero' ); ?>
                  alt="<?php echo esc_attr( $term->name ); ?>"
-                 class="w-full h-full object-cover opacity-65">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/20"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-65">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/20 pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
@@ -230,9 +230,8 @@ $pill_inactive = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:bord
                          class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                     <div class="relative h-48 overflow-hidden bg-funna-navy">
                         <a href="<?php echo esc_url( get_permalink( $pid ) ); ?>" class="block w-full h-full">
-                            <img src="<?php echo esc_url( $img ); ?>"
+                            <img <?php echo funna_responsive_image_attrs( $img, 'card' ); ?>
                                  alt="<?php echo esc_attr( get_the_title( $pid ) ); ?>"
-                                 loading="lazy"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         </a>
                         <div class="absolute top-3 left-3 max-w-[calc(100%-5.75rem)] bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider truncate">

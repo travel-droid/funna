@@ -40,11 +40,11 @@ if ( have_posts() ) : while ( have_posts() ) : the_post();
 <main class="bg-funna-cream/30">
 <article>
     <section class="relative min-h-[44vh] md:min-h-[52vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="<?php echo esc_url($hero_url); ?>"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs($hero_url, 'hero'); ?>
                  alt="<?php echo esc_attr(get_the_title()); ?>"
-                 class="w-full h-full object-cover opacity-75">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/45 to-transparent"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-75">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/45 to-transparent pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">

@@ -1,0 +1,12 @@
+node_modules/
+wp-content/themes/funna-theme/node_modules/
+scripts/
+bq-sync-function/
+.git/
+.env
+*.pem
+*.key
+__pycache__/
+*.pyc
+image_audit_report.html
+image_audit_report.json

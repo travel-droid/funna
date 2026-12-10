@@ -84,11 +84,11 @@ $activity_hubs = array(
 <main class="bg-funna-cream/40">
     <!-- Full-Width Immersive Hero -->
     <section class="relative min-h-[58vh] md:min-h-[64vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-14 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="<?php echo esc_url($hero_fallback); ?>"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs($hero_fallback, 'hero'); ?>
                  alt="Scenic alpine lake and mountains"
-                 class="w-full h-full object-cover opacity-75">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/25"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-75">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/55 to-funna-navy/25 pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-7xl mx-auto w-full">
@@ -137,9 +137,8 @@ $activity_hubs = array(
             ?>
                 <a href="<?php echo esc_url($trip['url']); ?>"
                    class="group relative h-40 md:h-44 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/15 transition-all duration-300 hover:-translate-y-1 reveal <?php echo esc_attr($delay_class); ?>">
-                    <img src="<?php echo esc_url($trip['img']); ?>"
+                    <img <?php echo funna_responsive_image_attrs($trip['img'], 'card'); ?>
                          alt="<?php echo esc_attr($trip['title']); ?>"
-                         loading="lazy"
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
                     <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/45 to-transparent"></div>
 
@@ -211,7 +210,7 @@ $activity_hubs = array(
                 ?>
                     <article class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                         <div class="relative h-48 overflow-hidden bg-funna-navy">
-                            <img src="<?php echo esc_url($hero_url); ?>"
+                            <img <?php echo funna_responsive_image_attrs($hero_url, 'card'); ?>
                                  alt="<?php echo esc_attr(get_the_title()); ?>"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
 

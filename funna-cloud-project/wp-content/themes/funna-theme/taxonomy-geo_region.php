@@ -233,11 +233,11 @@ $stays_url = add_query_arg($filter_q_args, get_post_type_archive_link('accommoda
 
 <!-- Full-Bleed Regional / Country Hero -->
 <section class="relative bg-funna-navy text-white pt-28 md:pt-36 pb-12 md:pb-16 overflow-hidden">
-    <div class="absolute inset-0">
-        <img src="<?php echo esc_url($hero_bg); ?>"
+    <div class="absolute inset-0 pointer-events-none">
+        <img <?php echo funna_responsive_image_attrs($hero_bg, 'hero'); ?>
              alt="<?php echo esc_attr($term_display); ?>"
-             class="w-full h-full object-cover opacity-35 scale-105">
-        <div class="absolute inset-0 bg-gradient-to-b from-funna-navy/85 via-funna-navy/80 to-funna-navy"></div>
+             class="absolute inset-0 w-full h-full object-cover opacity-35 scale-105">
+        <div class="absolute inset-0 bg-gradient-to-b from-funna-navy/85 via-funna-navy/80 to-funna-navy pointer-events-none"></div>
     </div>
 
     <div class="relative z-10 max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 space-y-5">
@@ -307,9 +307,8 @@ $stays_url = add_query_arg($filter_q_args, get_post_type_archive_link('accommoda
                 <?php foreach ($sub_cards as $sc) : ?>
                     <a href="<?php echo esc_url($sc['url']); ?>"
                        class="group relative h-40 rounded-2xl overflow-hidden bg-funna-navy shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between p-4">
-                        <img src="<?php echo esc_url($sc['img']); ?>"
+                        <img <?php echo funna_responsive_image_attrs($sc['img'], 'card'); ?>
                              alt="<?php echo esc_attr($sc['name']); ?>"
-                             loading="lazy"
                              class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <div class="absolute inset-0 bg-gradient-to-t from-funna-navy/90 via-funna-navy/45 to-funna-navy/20"></div>
 
@@ -423,9 +422,8 @@ $stays_url = add_query_arg($filter_q_args, get_post_type_archive_link('accommoda
                                  class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                             <div class="relative h-44 overflow-hidden bg-funna-navy">
                                 <a href="<?php echo esc_url(get_permalink($pid)); ?>" class="block w-full h-full">
-                                    <img src="<?php echo esc_url($img); ?>"
+                                    <img <?php echo funna_responsive_image_attrs($img, 'card'); ?>
                                          alt="<?php echo esc_attr(get_the_title($pid)); ?>"
-                                         loading="lazy"
                                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                                 </a>
                                 <?php if (!empty($sub)) : ?>

@@ -24,14 +24,6 @@ foreach ($popular_dests_q->posts as $dp) {
     );
 }
 ?>
-<style>
-#funna-search-input::-webkit-search-cancel-button,
-#funna-search-input::-webkit-search-decoration {
-    -webkit-appearance: none;
-    appearance: none;
-    display: none;
-}
-</style>
 <div id="global-search-modal" data-nosnippet>
 <div id="funna-search-modal"
      data-nosnippet

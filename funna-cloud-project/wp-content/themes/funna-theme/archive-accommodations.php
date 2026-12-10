@@ -152,8 +152,7 @@
                      class="group reveal <?php echo esc_attr($delay_class); ?> bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
 
                 <div class="relative h-48 overflow-hidden bg-funna-navy">
-                    <img src="<?php echo esc_url($hero_url); ?>"
-                         loading="<?php echo $i <= 6 ? 'eager' : 'lazy'; ?>"
+                    <img <?php echo funna_responsive_image_attrs($hero_url, 'card', ($i === 1) ? 'lcp' : (($i <= 3) ? 'eager' : 'lazy')); ?>
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                          alt="<?php echo esc_attr(get_the_title()); ?>">
 

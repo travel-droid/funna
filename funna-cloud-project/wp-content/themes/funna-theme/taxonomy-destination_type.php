@@ -111,7 +111,7 @@ $stays_q = new WP_Query(array(
             ?>
                 <article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                     <div class="relative h-48 overflow-hidden bg-funna-navy">
-                        <img src="<?php echo esc_url($img); ?>" alt="<?php echo esc_attr(get_the_title($pid)); ?>"
+                        <img <?php echo funna_responsive_image_attrs($img, 'card'); ?> alt="<?php echo esc_attr(get_the_title($pid)); ?>"
                              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <?php if (!empty($geo['region'])) : ?>
                             <div class="absolute top-3 left-3 bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider">
@@ -168,7 +168,7 @@ $stays_q = new WP_Query(array(
                 ?>
                     <article class="group bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl hover:shadow-funna-navy/10 hover:-translate-y-1 transition-all duration-300 flex flex-col">
                         <div class="relative h-44 overflow-hidden bg-funna-navy">
-                            <img src="<?php echo esc_url($img); ?>" alt="<?php echo esc_attr(get_the_title($pid)); ?>"
+                            <img <?php echo funna_responsive_image_attrs($img, 'card'); ?> alt="<?php echo esc_attr(get_the_title($pid)); ?>"
                                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                             <div class="absolute top-3 left-3 bg-funna-navy/85 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-[10px] font-black text-white uppercase tracking-wider">
                                 <?php echo is_numeric($pts) ? esc_html('From ' . number_format((float) $pts) . ' pts/nt') : 'Points Stay'; ?>

@@ -6,11 +6,11 @@ get_header(); ?>
 
 <main class="bg-funna-cream/30">
     <section class="relative min-h-[46vh] md:min-h-[54vh] flex items-end pt-28 md:pt-32 pb-10 md:pb-12 px-6 lg:px-10 bg-funna-navy overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            <img src="https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22"
+        <div class="absolute inset-0 z-0 pointer-events-none">
+            <img <?php echo funna_responsive_image_attrs('https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=1600&q=80', 'hero'); ?>
                  alt="Snowy alpine mountains"
-                 class="w-full h-full object-cover opacity-50">
-            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/40 to-transparent"></div>
+                 class="absolute inset-0 w-full h-full object-cover opacity-50">
+            <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/40 to-transparent pointer-events-none"></div>
         </div>
         <div class="relative z-10 max-w-7xl mx-auto w-full reveal">
             <span class="eyebrow text-funna-teal">Our Story</span>
@@ -65,7 +65,7 @@ get_header(); ?>
             </div>
 
             <div class="md:col-span-5 relative h-64 rounded-xl overflow-hidden shadow-md reveal reveal-delay-2">
-                 <img src="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1000&q=80"
+                 <img <?php echo funna_responsive_image_attrs('https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1000&q=80', 'card'); ?>
                       alt="Scenic mountain lake"
                       class="w-full h-full object-cover">
                  <div class="absolute inset-0 bg-funna-navy/15 mix-blend-multiply"></div>
