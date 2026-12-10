@@ -7,47 +7,77 @@ $stay_fallback = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?a
 
 $trip_types = array(
     array(
-        'title' => 'Beach & Island',
-        'subtitle' => 'Lagoon escapes & coastal resorts',
-        'icon' => 'waves',
-        'url' => home_url('/type/beach-island/'),
-        'img' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'Beach & Tropical',
+        'subtitle' => 'Overwater lagoons & oceanfront award resorts',
+        'icon'     => 'waves',
+        'url'      => home_url('/travel-style/beach-tropical/'),
+        'img'      => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80',
     ),
     array(
-        'title' => 'Family Favorites',
-        'subtitle' => 'Multi-room suites & kid-ready perks',
-        'icon' => 'users',
-        'url' => home_url('/type/family-favorite/'),
-        'img' => 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'Family Vacations',
+        'subtitle' => 'Connecting suites, kids clubs & theme-park perks',
+        'icon'     => 'users',
+        'url'      => home_url('/travel-style/family-vacations/'),
+        'img'      => 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=80',
     ),
     array(
-        'title' => 'Major Cities',
-        'subtitle' => 'Iconic hubs & boutique points stays',
-        'icon' => 'building-2',
-        'url' => home_url('/type/major-city/'),
-        'img' => 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'All-Inclusive & Cruises',
+        'subtitle' => 'Unlimited dining resorts & cruise gateway stays',
+        'icon'     => 'ship',
+        'url'      => home_url('/travel-style/all-inclusive-cruises/'),
+        'img'      => 'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1000&q=80',
     ),
     array(
-        'title' => 'Food & Wine',
-        'subtitle' => 'Culinary capitals & standout tables',
-        'icon' => 'utensils',
-        'url' => home_url('/type/food-wine/'),
-        'img' => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'City Breaks',
+        'subtitle' => 'Iconic capitals, Michelin tables & flagship hotels',
+        'icon'     => 'building-2',
+        'url'      => home_url('/travel-style/city-breaks/'),
+        'img'      => 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1000&q=80',
     ),
     array(
-        'title' => 'Nature & Parks',
-        'subtitle' => 'Scenic coastlines, hikes & retreats',
-        'icon' => 'compass',
-        'url' => home_url('/type/nature-parks/'),
-        'img' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'Outdoors & Adventure',
+        'subtitle' => 'Coastal redwoods, fjords, reefs & national parks',
+        'icon'     => 'compass',
+        'url'      => home_url('/travel-style/outdoors-adventure/'),
+        'img'      => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80',
     ),
     array(
-        'title' => 'Resort & Wellness',
-        'subtitle' => 'Outsized redemptions & spa escapes',
-        'icon' => 'sparkles',
-        'url' => home_url('/type/resort-wellness/'),
-        'img' => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80',
+        'title'    => 'Ski & Winter Sports',
+        'subtitle' => 'Alpine powder gateways & fireside mountain lodges',
+        'icon'     => 'mountain-snow',
+        'url'      => home_url('/travel-style/ski-winter-sports/'),
+        'img'      => 'https://images.unsplash.com/photo-1551524559-8af4e6624178?auto=format&fit=crop&w=1000&q=80',
     ),
+    array(
+        'title'    => 'Romantic Getaways',
+        'subtitle' => 'Honeymoon villas, cliffside suites & palace stays',
+        'icon'     => 'heart',
+        'url'      => home_url('/travel-style/romantic-getaways/'),
+        'img'      => 'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=1000&q=80',
+    ),
+    array(
+        'title'    => 'Wellness & Retreats',
+        'subtitle' => 'Thermal hot springs, full-service spas & sanctuaries',
+        'icon'     => 'sparkles',
+        'url'      => home_url('/travel-style/wellness-retreats/'),
+        'img'      => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80',
+    ),
+    array(
+        'title'    => 'Cultural & Historical',
+        'subtitle' => 'Ancient temples, royal palaces & heritage districts',
+        'icon'     => 'landmark',
+        'url'      => home_url('/travel-style/cultural-historical/'),
+        'img'      => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1000&q=80',
+    ),
+);
+
+$activity_hubs = array(
+    array('slug' => 'active-adventure',    'label' => 'Active & Adventure',    'icon' => 'compass'),
+    array('slug' => 'kids-family',         'label' => 'Kids & Family',         'icon' => 'baby'),
+    array('slug' => 'culture-history',     'label' => 'Culture & History',     'icon' => 'landmark'),
+    array('slug' => 'food-nightlife',      'label' => 'Food & Nightlife',      'icon' => 'utensils'),
+    array('slug' => 'wellness-relaxation', 'label' => 'Wellness & Relaxation', 'icon' => 'flower-2'),
+    array('slug' => 'classes-lessons',     'label' => 'Classes & Lessons',     'icon' => 'graduation-cap'),
 );
 ?>
 
@@ -101,14 +131,15 @@ $trip_types = array(
             </p>
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 md:gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 md:gap-4">
             <?php foreach ($trip_types as $idx => $trip) :
                 $delay_class = 'reveal-delay-' . (($idx % 3) + 1);
             ?>
                 <a href="<?php echo esc_url($trip['url']); ?>"
-                   class="group relative h-44 md:h-48 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/15 transition-all duration-300 hover:-translate-y-1 reveal <?php echo esc_attr($delay_class); ?>">
+                   class="group relative h-40 md:h-44 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:shadow-funna-navy/15 transition-all duration-300 hover:-translate-y-1 reveal <?php echo esc_attr($delay_class); ?>">
                     <img src="<?php echo esc_url($trip['img']); ?>"
                          alt="<?php echo esc_attr($trip['title']); ?>"
+                         loading="lazy"
                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
                     <div class="absolute inset-0 bg-gradient-to-t from-funna-navy via-funna-navy/45 to-transparent"></div>
 
@@ -117,13 +148,27 @@ $trip_types = array(
                     </div>
 
                     <div class="absolute bottom-3.5 left-3.5 right-3.5">
-                        <h3 class="text-base font-black text-white font-heading leading-snug mb-0.5 group-hover:text-funna-teal transition-colors">
+                        <h3 class="text-base md:text-lg font-black text-white font-heading leading-snug mb-0.5 group-hover:text-funna-teal transition-colors">
                             <?php echo esc_html($trip['title']); ?>
                         </h3>
                         <p class="text-white/80 text-[11px] leading-tight line-clamp-2">
                             <?php echo esc_html($trip['subtitle']); ?>
                         </p>
                     </div>
+                </a>
+            <?php endforeach; ?>
+        </div>
+
+        <!-- Direct Activity Category SEO Hub Pills -->
+        <div class="mt-5 pt-4 border-t border-funna-navy/10 flex flex-wrap items-center gap-2 reveal">
+            <span class="text-[10px] font-black uppercase tracking-[0.18em] text-funna-navy/60 mr-1">
+                Experiences by Category:
+            </span>
+            <?php foreach ($activity_hubs as $ah) : ?>
+                <a href="<?php echo esc_url(home_url('/activity-type/' . $ah['slug'] . '/')); ?>"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-funna-navy/15 text-xs font-black text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-colors shadow-xs">
+                    <i data-lucide="<?php echo esc_attr($ah['icon']); ?>" class="w-3.5 h-3.5 text-funna-teal"></i>
+                    <span><?php echo esc_html($ah['label']); ?></span>
                 </a>
             <?php endforeach; ?>
         </div>

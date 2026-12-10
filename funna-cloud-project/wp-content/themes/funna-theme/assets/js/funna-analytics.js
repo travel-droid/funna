@@ -18,21 +18,36 @@
 
     function getPageType() {
         var cls = (document.body && document.body.className) ? document.body.className : '';
-        if (cls.indexOf('funna-compare-page') !== -1) return 'hotel_compare';
-        if (cls.indexOf('funna-transfer-partners-page') !== -1) return 'transfer_partners_hub';
-        if (cls.indexOf('funna-elite-perks-page') !== -1) return 'elite_status_hub';
+        if (cls.indexOf('funna-compare-page') !== -1) return 'compare';
+        if (cls.indexOf('funna-transfer-partners-page') !== -1) return 'strategy_hub';
+        if (cls.indexOf('funna-elite-perks-page') !== -1) return 'strategy_hub';
+        if (cls.indexOf('post-type-archive-credit_cards') !== -1) return 'strategy_hub';
         if (cls.indexOf('funna-points-finder-page') !== -1) return 'points_finder';
-        if (cls.indexOf('single-accommodations') !== -1) return 'accommodation';
+        if (cls.indexOf('single-accommodations') !== -1) return 'stay';
         if (cls.indexOf('single-destinations') !== -1) return 'destination';
         if (cls.indexOf('single-dining') !== -1) return 'dining';
         if (cls.indexOf('single-activities') !== -1) return 'activity';
         if (cls.indexOf('single-flight_routes') !== -1) return 'flight_route';
-        if (cls.indexOf('single-credit_cards') !== -1) return 'credit_card';
+        if (cls.indexOf('single-credit_cards') !== -1) return 'strategy_hub';
+        if (cls.indexOf('tax-travel_style') !== -1) return 'travel_style';
+        if (cls.indexOf('tax-activity_type') !== -1) return 'activity_type';
         if (cls.indexOf('post-type-archive') !== -1) return 'archive';
         if (cls.indexOf('tax-') !== -1) return 'taxonomy';
         if (cls.indexOf('home') !== -1 || cls.indexOf('front-page') !== -1) return 'home';
         return 'page';
     }
+
+    function tagClarityPageType() {
+        if (typeof window.clarity !== 'function') {
+            return;
+        }
+        try {
+            window.clarity('set', 'page_type', getPageType());
+        } catch (err) {
+            // Ignore Clarity tagging errors if blocked by client extensions
+        }
+    }
+    tagClarityPageType();
 
     function getPagePath() {
         return (window.location && window.location.pathname) ? window.location.pathname : '/';

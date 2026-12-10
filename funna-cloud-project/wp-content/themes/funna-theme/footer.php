@@ -45,7 +45,7 @@
             <div class="md:col-span-3 space-y-3" data-nosnippet>
                 <h4 class="text-[11px] font-black uppercase tracking-[0.18em] text-funna-navy">Join the Club</h4>
                 <p class="text-xs text-gray-500 leading-relaxed">Get high-value hotel &amp; airline award sweet spots, transfer-bonus alerts, and new destination guides.</p>
-                <form id="funna-footer-lead-form" class="space-y-2" novalidate>
+                <form id="funna-footer-lead-form" data-clarity-mask="true" class="space-y-2" novalidate>
                     <input type="text" name="hp_field" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
                     <div class="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-2">
                         <label for="funna-footer-lead-email" class="sr-only">Email address</label>
@@ -68,6 +68,56 @@
                 </form>
             </div>
 
+        </div>
+
+        <!-- SEO Hub Links: Travel Styles & Activity Categories -->
+        <div class="mb-8 pt-6 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div>
+                <h5 class="text-[10px] font-black uppercase tracking-[0.2em] text-funna-navy mb-2.5">Travel Styles on Points</h5>
+                <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    <?php
+                    $footer_styles = array(
+                        'beach-tropical'        => 'Beach & Tropical',
+                        'family-vacations'      => 'Family Vacations',
+                        'all-inclusive-cruises' => 'All-Inclusive & Cruises',
+                        'city-breaks'           => 'City Breaks',
+                        'outdoors-adventure'    => 'Outdoors & Adventure',
+                        'ski-winter-sports'     => 'Ski & Winter Sports',
+                        'romantic-getaways'     => 'Romantic Getaways',
+                        'wellness-retreats'     => 'Wellness & Retreats',
+                        'cultural-historical'   => 'Cultural & Historical',
+                    );
+                    foreach ($footer_styles as $fs_slug => $fs_lbl) :
+                    ?>
+                        <a href="<?php echo esc_url(home_url('/travel-style/' . $fs_slug . '/')); ?>"
+                           class="px-2.5 py-1 rounded-full bg-funna-cream border border-funna-navy/10 text-funna-navy hover:border-funna-teal hover:text-funna-teal transition-colors">
+                            <?php echo esc_html($fs_lbl); ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div>
+                <h5 class="text-[10px] font-black uppercase tracking-[0.2em] text-funna-navy mb-2.5">Experiences by Category</h5>
+                <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    <?php
+                    $footer_acts = array(
+                        'active-adventure'    => 'Active & Adventure',
+                        'kids-family'         => 'Kids & Family',
+                        'culture-history'     => 'Culture & History',
+                        'food-nightlife'      => 'Food & Nightlife',
+                        'wellness-relaxation' => 'Wellness & Relaxation',
+                        'classes-lessons'     => 'Classes & Lessons',
+                    );
+                    foreach ($footer_acts as $fa_slug => $fa_lbl) :
+                    ?>
+                        <a href="<?php echo esc_url(home_url('/activity-type/' . $fa_slug . '/')); ?>"
+                           class="px-2.5 py-1 rounded-full bg-funna-cream border border-funna-navy/10 text-funna-navy hover:border-funna-teal hover:text-funna-teal transition-colors">
+                            <?php echo esc_html($fa_lbl); ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         </div>
 
         <div id="footer-disclosure" data-nosnippet class="scroll-mt-24 mb-8 p-5 md:p-6 bg-funna-cream/50 rounded-2xl border border-gray-100 reveal">

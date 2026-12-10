@@ -58,6 +58,11 @@ US_HUB_CITIES = {
 }
 
 from audit_points_accuracy import CHAIN_TRANSFER_PARTNERS, classify_accommodation
+from backfill_taxonomies import (
+    infer_accommodation_flags_and_styles,
+    infer_destination_travel_styles,
+    normalize_activity_types,
+)
 
 LOYALTY_ECOSYSTEM_MAP = {
     **CHAIN_TRANSFER_PARTNERS,
@@ -304,7 +309,7 @@ class ExtractedActivity(BaseModel):
     activity_short_slug: str = Field(description="Short snake_case slug, e.g. 'colosseum_underground'")
     post_title: str = Field(description="Editorial activity title")
     activity_type: List[str] = Field(
-        description="1 or 2 standardized categories strictly from: 'Outdoor & Nature', 'Museums & Culture', 'Food & Drink', 'Family & Kids', 'Tours & Cruises', 'Nightlife & Shows'"
+        description="1 or 2 standardized categories strictly from: 'Active & Adventure', 'Kids & Family', 'Wellness & Relaxation', 'Culture & History', 'Food & Nightlife', 'Classes & Lessons'"
     )
     minimum_age: int = Field(description="Minimum recommended age in years (0 for all ages)")
     duration_hours: float = Field(description="Typical duration in hours, e.g. 2.5")
@@ -1544,8 +1549,12 @@ def normalize_bundle(
         if intensity not in ("Relaxed", "Moderate", "Active"):
             intensity = "Relaxed"
 
-        allowed_act_types = {"Outdoor & Nature", "Museums & Culture", "Food & Drink", "Family & Kids", "Tours & Cruises", "Nightlife & Shows"}
-        clean_act_types = [str(x).strip() for x in (ac.get("activity_type") or []) if str(x).strip() in allowed_act_types][:2] or ["Museums & Culture"]
+        clean_act_types = normalize_activity_types(
+            {
+                **ac,
+                "intensity_level": intensity,
+            }
+        )
         best_time = str(ac.get("best_time_of_day") or "Morning").strip()
         if best_time not in ("Morning", "Afternoon", "Sunset / Evening", "Anytime"):
             best_time = "Morning"
@@ -1579,13 +1588,21 @@ def normalize_bundle(
     din_ids = [r["bq_sync_id"] for r in din_rows]
     act_ids = [r["bq_sync_id"] for r in act_rows]
 
-    # Populate relational cross-link arrays and geography across child entities
+    # Populate relational cross-link arrays, geography & deterministic travel_styles across child entities
+    stay_style_union: set[str] = set()
+    dtypes_map_local = {loc_slug: dest_types}
     for r in acc_rows:
         r["nearby_dining_ids"] = din_ids
         r["related_activity_ids"] = act_ids
         r["region"] = region
         r["country"] = country
         r["destination_name"] = dest_name
+        r["destination_types"] = dest_types
+        is_fam_a, is_all_inc_a, acc_styles = infer_accommodation_flags_and_styles(r, dtypes_map_local)
+        r["is_family_friendly"] = is_fam_a
+        r["is_all_inclusive"] = is_all_inc_a
+        r["travel_styles"] = acc_styles
+        stay_style_union.update(acc_styles)
     for r in din_rows:
         r["nearby_accommodation_ids"] = acc_ids
         r["region"] = region
@@ -1672,6 +1689,7 @@ def normalize_bundle(
         "content_intro_vibe": str(d.get("content_intro_vibe") or ""),
         "content_safety_tips": str(d.get("content_safety_tips") or ""),
     }
+    dest_row["travel_styles"] = infer_destination_travel_styles(dest_row, stay_style_union)
 
     return {
         "destination": dest_row,
@@ -1754,7 +1772,12 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         d["top_dining_ids"] = list(dict.fromkeys([x for x in (ed.get("top_dining_ids") or []) if x] + d["top_dining_ids"]))
         d["top_activity_ids"] = list(dict.fromkeys([x for x in (ed.get("top_activity_ids") or []) if x] + d["top_activity_ids"]))
 
-    # 1. MERGE destinations
+    # 1. MERGE destinations (including deterministic travel_styles)
+    bq.query(f"ALTER TABLE `{PROJECT_ID}.{DATASET_ID}.destinations` ADD COLUMN IF NOT EXISTS travel_styles ARRAY<STRING>").result()
+    bq.query(f"ALTER TABLE `{PROJECT_ID}.{DATASET_ID}.accommodations` ADD COLUMN IF NOT EXISTS travel_styles ARRAY<STRING>").result()
+    bq.query(f"ALTER TABLE `{PROJECT_ID}.{DATASET_ID}.accommodations` ADD COLUMN IF NOT EXISTS is_family_friendly BOOL").result()
+    bq.query(f"ALTER TABLE `{PROJECT_ID}.{DATASET_ID}.accommodations` ADD COLUMN IF NOT EXISTS is_all_inclusive BOOL").result()
+
     dest_sql = f"""
     MERGE `{PROJECT_ID}.{DATASET_ID}.destinations` T
     USING (
@@ -1766,6 +1789,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
         {sql_lit(d['country'])} AS country,
         {sql_lit(d['destination_name'])} AS destination_name,
         {sql_lit(d['destination_types'])} AS destination_types,
+        {sql_lit(d.get('travel_styles') or [])} AS travel_styles,
         {sql_lit(d['top_accommodation_ids'])} AS top_accommodation_ids,
         {sql_lit(d['top_dining_ids'])} AS top_dining_ids,
         {sql_lit(d['top_activity_ids'])} AS top_activity_ids,
@@ -1796,6 +1820,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       country = S.country,
       destination_name = S.destination_name,
       destination_types = S.destination_types,
+      travel_styles = S.travel_styles,
       top_accommodation_ids = S.top_accommodation_ids,
       top_dining_ids = S.top_dining_ids,
       top_activity_ids = S.top_activity_ids,
@@ -1817,7 +1842,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       content_safety_tips = S.content_safety_tips
     WHEN NOT MATCHED THEN INSERT (
       bq_sync_id, wp_post_id, location_slug, parent_region_slug,
-      region, country, destination_name, destination_types,
+      region, country, destination_name, destination_types, travel_styles,
       top_accommodation_ids, top_dining_ids, top_activity_ids, location_packing_list_ids,
       best_months_to_visit, weather_vibe, closest_airports, getting_around_mode,
       currency_code, visa_required_us_citizens, flight_points_sweet_spots, hotel_points_sweet_spots,
@@ -1826,7 +1851,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       photo_credit_name, photo_credit_url
     ) VALUES (
       S.bq_sync_id, NULL, S.location_slug, S.parent_region_slug,
-      S.region, S.country, S.destination_name, S.destination_types,
+      S.region, S.country, S.destination_name, S.destination_types, S.travel_styles,
       S.top_accommodation_ids, S.top_dining_ids, S.top_activity_ids, S.location_packing_list_ids,
       S.best_months_to_visit, S.weather_vibe, S.closest_airports, S.getting_around_mode,
       S.currency_code, S.visa_required_us_citizens, S.flight_points_sweet_spots, S.hotel_points_sweet_spots,
@@ -1882,7 +1907,10 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
           {sql_lit(a['post_title'])} AS post_title,
           {sql_lit(a['content_intro_vibe'])} AS content_intro_vibe,
           {sql_lit(a['content_pros_cons'])} AS content_pros_cons,
-          {sql_lit(a['content_room_recommendation'])} AS content_room_recommendation
+          {sql_lit(a['content_room_recommendation'])} AS content_room_recommendation,
+          {sql_lit(bool(a.get('is_family_friendly')))} AS is_family_friendly,
+          {sql_lit(bool(a.get('is_all_inclusive')))} AS is_all_inclusive,
+          {sql_lit(a.get('travel_styles') or [])} AS travel_styles
         """)
     acc_sql = f"""
     MERGE `{PROJECT_ID}.{DATASET_ID}.accommodations` T
@@ -1906,6 +1934,9 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       max_room_occupancy = S.max_room_occupancy,
       elite_status_perks = S.elite_status_perks,
       kids_club_available = S.kids_club_available,
+      is_family_friendly = S.is_family_friendly,
+      is_all_inclusive = S.is_all_inclusive,
+      travel_styles = S.travel_styles,
       distance_from_airport_mins = S.distance_from_airport_mins,
       resort_fee_cash = S.resort_fee_cash,
       waives_resort_fees_on_award = S.waives_resort_fees_on_award,
@@ -1934,6 +1965,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       points_cost_low, points_cost_high, cash_rate_low, cash_rate_high,
       category_tier, transfer_partners, last_verified_timestamp,
       max_room_occupancy, elite_status_perks, kids_club_available,
+      is_family_friendly, is_all_inclusive, travel_styles,
       distance_from_airport_mins, resort_fee_cash, waives_resort_fees_on_award,
       gallery_image_urls, on_property_dining, has_club_lounge, has_connecting_rooms,
       has_dedicated_spa, has_zero_entry_pool, amenity_highlights,
@@ -1947,6 +1979,7 @@ def merge_bundle_to_bigquery(bq: bigquery.Client, bundle: Dict[str, Any], cards:
       S.points_cost_low, S.points_cost_high, S.cash_rate_low, S.cash_rate_high,
       S.category_tier, S.transfer_partners, CURRENT_TIMESTAMP(),
       S.max_room_occupancy, S.elite_status_perks, S.kids_club_available,
+      S.is_family_friendly, S.is_all_inclusive, S.travel_styles,
       S.distance_from_airport_mins, S.resort_fee_cash, S.waives_resort_fees_on_award,
       S.gallery_image_urls, S.on_property_dining, S.has_club_lounge, S.has_connecting_rooms,
       S.has_dedicated_spa, S.has_zero_entry_pool, S.amenity_highlights,
@@ -2572,8 +2605,12 @@ Set `source_listing_index` whenever matching a [SLEEP #i], [EAT #i], or [SEE_DO 
             intensity = "Active"
         if intensity not in ("Relaxed", "Moderate", "Active"):
             intensity = "Relaxed"
-        allowed_act_types = {"Outdoor & Nature", "Museums & Culture", "Food & Drink", "Family & Kids", "Tours & Cruises", "Nightlife & Shows"}
-        clean_act_types = [str(x).strip() for x in (ac.get("activity_type") or []) if str(x).strip() in allowed_act_types][:2] or ["Museums & Culture"]
+        clean_act_types = normalize_activity_types(
+            {
+                **ac,
+                "intensity_level": intensity,
+            }
+        )
         best_time = str(ac.get("best_time_of_day") or "Morning").strip()
         if best_time not in ("Morning", "Afternoon", "Sunset / Evening", "Anytime"):
             best_time = "Morning"

@@ -18,14 +18,25 @@
     $pill_inactive  = 'bg-funna-cream text-funna-navy border-funna-navy/10 hover:border-funna-teal hover:text-funna-teal';
     $pill_active    = 'bg-funna-red text-white border-funna-red shadow-sm shadow-funna-red/20';
     $standard_types = array(
-        'outdoor-nature'  => 'Outdoor & Nature',
-        'museums-culture' => 'Museums & Culture',
-        'food-drink'      => 'Food & Drink',
-        'family-kids'     => 'Family & Kids',
-        'tours-cruises'   => 'Tours & Cruises',
-        'nightlife-shows' => 'Nightlife & Shows',
+        'active-adventure'    => 'Active & Adventure',
+        'kids-family'         => 'Kids & Family',
+        'culture-history'     => 'Culture & History',
+        'food-nightlife'      => 'Food & Nightlife',
+        'wellness-relaxation' => 'Wellness & Relaxation',
+        'classes-lessons'     => 'Classes & Lessons',
     );
     ?>
+
+    <!-- Direct SEO Category Hub Links (/activity-type/{slug}/) -->
+    <nav aria-label="Browse activity category guides" class="mb-4 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 reveal">
+        <span class="text-[10px] font-black uppercase tracking-[0.16em] text-funna-navy/55 shrink-0">Category Hubs:</span>
+        <?php foreach ( $standard_types as $hub_slug => $hub_label ) : ?>
+            <a href="<?php echo esc_url( home_url( '/activity-type/' . $hub_slug . '/' ) ); ?>"
+               class="px-3 py-1.5 rounded-full bg-white border border-funna-navy/15 text-xs font-black text-funna-navy hover:bg-funna-navy hover:text-white hover:border-funna-navy transition-colors shrink-0 whitespace-nowrap shadow-xs">
+                <?php echo esc_html( $hub_label ); ?> &rarr;
+            </a>
+        <?php endforeach; ?>
+    </nav>
 
     <section data-filter-bar class="rounded-2xl border border-funna-navy/10 bg-white/85 backdrop-blur-sm p-3 md:px-4 md:py-3 mb-5 reveal space-y-2.5">
         <!-- Row 1: Cascading Region -> Country -> Destination + Count + Reset -->
@@ -102,35 +113,38 @@
                 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1000&q=80'
             );
 
-            // Resolve standardized activity_type slugs + primary label
-            $raw_types   = get_post_meta($pid, 'activity_type', true);
+            // Resolve canonical activity_type taxonomy terms first, falling back to post meta
             $type_slugs  = array();
             $primary_cat = '';
+            $primary_url = '';
+            $terms       = wp_get_post_terms($pid, 'activity_type');
+            if (!is_wp_error($terms) && !empty($terms)) {
+                foreach ($terms as $tm) {
+                    $type_slugs[] = $tm->slug;
+                    if ($primary_cat === '') {
+                        $primary_cat = $tm->name;
+                        $tl = get_term_link($tm, 'activity_type');
+                        $primary_url = !is_wp_error($tl) ? $tl : '';
+                    }
+                }
+            }
+            $raw_types = get_post_meta($pid, 'activity_type', true);
             if (is_array($raw_types)) {
                 foreach ($raw_types as $rt) {
-                    $label = trim((string) $rt);
+                    $label = function_exists('funna_normalize_activity_type_label') ? funna_normalize_activity_type_label($rt) : trim((string) $rt);
                     $tslug = sanitize_title($label);
                     if ($tslug !== '' && !in_array($tslug, $type_slugs, true)) {
                         $type_slugs[] = $tslug;
                         if ($primary_cat === '') {
                             $primary_cat = $label;
-                        }
-                    }
-                }
-            }
-            if (empty($type_slugs)) {
-                $terms = wp_get_post_terms($pid, 'activity_type');
-                if (!is_wp_error($terms) && !empty($terms)) {
-                    foreach ($terms as $tm) {
-                        $type_slugs[] = $tm->slug;
-                        if ($primary_cat === '') {
-                            $primary_cat = $tm->name;
+                            $primary_url = home_url('/activity-type/' . $tslug . '/');
                         }
                     }
                 }
             }
             if ($primary_cat === '') {
-                $primary_cat = 'Experience';
+                $primary_cat = 'Culture & History';
+                $primary_url = home_url('/activity-type/culture-history/');
             }
 
             $intensity       = trim((string) get_post_meta($pid, 'intensity_level', true));

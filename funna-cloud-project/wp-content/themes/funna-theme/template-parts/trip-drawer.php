@@ -169,7 +169,7 @@ $config_json = str_replace( '</', '<\/', wp_json_encode( $trip_config, JSON_UNES
                         </div>
                     </div>
 
-                    <form id="funna-trip-lead-form" class="space-y-2" novalidate>
+                    <form id="funna-trip-lead-form" data-clarity-mask="true" class="space-y-2" novalidate>
                         <input type="text" id="funna-trip-lead-hp" name="hp_field" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
                         <div class="flex flex-col sm:flex-row gap-2">
                             <label for="funna-trip-lead-email" class="sr-only">Email address</label>

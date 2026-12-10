@@ -33,12 +33,12 @@ ARRAY_META_FIELDS = {
     "top_activity_ids", "location_packing_list_ids", "best_months_to_visit",
     "closest_airports", "activity_type", "included_in_cost",
     "required_gear_product_ids", "hub_airports", "best_points_to_use",
-    "associated_destination_slugs", "destination_types", "must_try_dishes",
-    "recommended_card_ids",
+    "associated_destination_slugs", "destination_types", "travel_styles",
+    "must_try_dishes", "recommended_card_ids",
 }
 
 BOOLEAN_META_FIELDS = {
-    "kids_club_available", "waives_resort_fees_on_award", "has_club_lounge",
+    "kids_club_available", "is_all_inclusive", "waives_resort_fees_on_award", "has_club_lounge",
     "has_connecting_rooms", "has_dedicated_spa", "has_zero_entry_pool",
     "reservation_required", "is_family_friendly", "kids_menu_available",
     "visa_required_us_citizens", "is_stroller_friendly",
@@ -317,13 +317,14 @@ def ensure_geo_terms(
     return term_ids
 
 
-def ensure_destination_types(
+def ensure_taxonomy_terms(
     session: requests.Session,
     headers: dict,
+    tax_rest_base: str,
     types_list,
-    type_cache: dict,
+    term_cache: dict,
 ) -> list[int]:
-    """Ensure destination_type terms exist and return their term IDs."""
+    """Ensure flat taxonomy terms exist (with in-memory term ID caching) and return their term IDs."""
     if not types_list or not isinstance(types_list, (list, tuple)):
         return []
     term_ids = []
@@ -331,30 +332,101 @@ def ensure_destination_types(
         label = str(raw or "").strip()
         if not label:
             continue
-        tid = ensure_term(session, headers, "destination_type", label, 0, type_cache)
+        tid = ensure_term(session, headers, tax_rest_base, label, 0, term_cache)
         if tid and tid not in term_ids:
             term_ids.append(tid)
     return term_ids
 
 
-def ensure_activity_types(
-    session: requests.Session,
-    headers: dict,
-    types_list,
-    act_type_cache: dict,
-) -> list[int]:
-    """Ensure activity_type terms exist and return their term IDs."""
-    if not types_list or not isinstance(types_list, (list, tuple)):
-        return []
-    term_ids = []
-    for raw in types_list:
-        label = str(raw or "").strip()
-        if not label:
-            continue
-        tid = ensure_term(session, headers, "activity_type", label, 0, act_type_cache)
-        if tid and tid not in term_ids:
-            term_ids.append(tid)
-    return term_ids
+def ensure_destination_types(session: requests.Session, headers: dict, types_list, type_cache: dict) -> list[int]:
+    return ensure_taxonomy_terms(session, headers, "destination_type", types_list, type_cache)
+
+
+def ensure_activity_types(session: requests.Session, headers: dict, types_list, act_type_cache: dict) -> list[int]:
+    return ensure_taxonomy_terms(session, headers, "activity_type", types_list, act_type_cache)
+
+
+CANONICAL_TRAVEL_STYLE_SET = {
+    "Beach & Tropical", "Outdoors & Adventure", "Ski & Winter Sports",
+    "City Breaks", "Romantic Getaways", "Family Vacations",
+    "Wellness & Retreats", "Cultural & Historical", "All-Inclusive & Cruises",
+}
+
+CANONICAL_ACTIVITY_TYPE_SET = {
+    "Active & Adventure", "Kids & Family", "Wellness & Relaxation",
+    "Culture & History", "Food & Nightlife", "Classes & Lessons",
+}
+
+
+def derive_travel_styles_for_row(data: dict, post_type: str) -> list[str]:
+    existing = [str(x).strip() for x in (data.get("travel_styles") or []) if str(x).strip() in CANONICAL_TRAVEL_STYLE_SET]
+    if existing:
+        return existing
+    dtypes = {str(x).strip().lower() for x in (data.get("destination_types") or []) if x}
+    blob = f"{data.get('post_title') or ''} {data.get('content_intro_vibe') or ''} {data.get('weather_vibe') or ''} {data.get('category_tier') or ''}".lower()
+    styles = []
+
+    def add(s: str) -> None:
+        if s not in styles:
+            styles.append(s)
+
+    if post_type == "accommodations":
+        adults_only = any(t in blob for t in ("adults-only", "adults only", "hyatt zilara", "secrets "))
+        if (not adults_only) and (data.get("is_family_friendly") or data.get("kids_club_available") or data.get("has_connecting_rooms") or data.get("has_zero_entry_pool")):
+            add("Family Vacations")
+        if data.get("is_all_inclusive") or any(t in blob for t in ("all-inclusive", "full-board", "hyatt ziva", "hyatt zilara", "secrets ", "alila ventana")):
+            add("All-Inclusive & Cruises")
+        if data.get("has_dedicated_spa") or "resort & wellness" in dtypes:
+            add("Wellness & Retreats")
+    else:
+        if "family favorite" in dtypes:
+            add("Family Vacations")
+        if "resort & wellness" in dtypes:
+            add("Wellness & Retreats")
+
+    if "beach & island" in dtypes or any(t in blob for t in ("beachfront", "oceanfront", "overwater", "lagoon", "coral reef")):
+        add("Beach & Tropical")
+    if "nature & parks" in dtypes or any(t in blob for t in ("national park", "hiking", "fjord", "redwood", "glacier")):
+        add("Outdoors & Adventure")
+    if "mountain & ski" in dtypes or any(t in blob for t in ("ski", "alpine", "winter sports")):
+        add("Ski & Winter Sports")
+    if "major city" in dtypes or "food & wine" in dtypes:
+        add("City Breaks")
+    if any(t in blob for t in ("honeymoon", "romantic", "overwater", "cliffside", "palace", "park hyatt", "st. regis", "waldorf astoria", "ritz-carlton")):
+        add("Romantic Getaways")
+    if "cultural & historic" in dtypes or any(t in blob for t in ("temple", "palace", "museum", "heritage", "historic")):
+        add("Cultural & Historical")
+
+    return styles or ["City Breaks"]
+
+
+def derive_activity_types_for_row(data: dict) -> list[str]:
+    raw_list = [str(x).strip() for x in (data.get("activity_type") or []) if str(x).strip()]
+    if raw_list and all(x in CANONICAL_ACTIVITY_TYPE_SET for x in raw_list):
+        return raw_list[:2]
+    raw_low = " | ".join(raw_list).lower()
+    blob = f"{data.get('post_title') or ''} {data.get('content_review') or ''} {data.get('insider_tips') or ''}".lower()
+    inten = str(data.get("intensity_level") or "").strip().lower()
+    out = []
+
+    def add(c: str) -> None:
+        if c not in out:
+            out.append(c)
+
+    if any(k in blob or k in raw_low for k in ("class", "lesson", "workshop", "tea ceremony", "masterclass")):
+        add("Classes & Lessons")
+    if any(k in blob or k in raw_low for k in ("spa", "onsen", "thermal", "hot spring", "hammam", "wellness", "relax", "sunset sail")):
+        add("Wellness & Relaxation")
+    if any(k in raw_low for k in ("food", "drink", "nightlife", "show")) or any(k in blob for k in ("street food", "night market", "food tour", "tasting", "rooftop", "dinner show")):
+        add("Food & Nightlife")
+    if any(k in raw_low for k in ("family", "kids")) or ((data.get("is_family_friendly") or data.get("is_stroller_friendly")) and any(k in blob for k in ("kids", "family", "aquarium", "zoo", "theme park", "dollywood", "disney", "universal"))):
+        add("Kids & Family")
+    if any(k in raw_low for k in ("outdoor", "nature", "active", "adventure")) or inten == "active" or any(k in blob for k in ("hike", "trail", "snorkel", "dive", "kayak", "glacier", "fjord", "safari", "whale")):
+        add("Active & Adventure")
+    if any(k in raw_low for k in ("museum", "culture", "history", "tour")) or any(k in blob for k in ("museum", "palace", "temple", "shrine", "cathedral", "mosque", "castle", "heritage", "historic")):
+        add("Culture & History")
+
+    return (out or ["Culture & History"])[:2]
 
 
 def sanitize_photo_attribution(raw_credit: str, credit_url: str = "", hero_url: str = "") -> str:
@@ -422,6 +494,7 @@ def sync_row_to_wp(
     headers: dict,
     geo_cache: dict,
     type_cache: dict,
+    travel_style_cache: dict,
     act_type_cache: dict,
     dest_types_by_slug: dict,
 ):
@@ -438,6 +511,10 @@ def sync_row_to_wp(
     loc_slug = str(data.get("location_slug") or "").strip().lower()
     if post_type in GEO_POST_TYPES and not data.get("destination_types") and loc_slug in dest_types_by_slug:
         data["destination_types"] = dest_types_by_slug[loc_slug]
+    if post_type in ("destinations", "accommodations"):
+        data["travel_styles"] = derive_travel_styles_for_row(data, post_type)
+    elif post_type == "activities":
+        data["activity_type"] = derive_activity_types_for_row(data)
     if data.get("photo_credit_name"):
         data["photo_credit_name"] = sanitize_photo_attribution(
             data.get("photo_credit_name") or "",
@@ -493,6 +570,17 @@ def sync_row_to_wp(
         )
         if type_ids:
             wp_payload["destination_type"] = type_ids
+
+    if post_type in ("destinations", "accommodations"):
+        style_ids = ensure_taxonomy_terms(
+            session,
+            headers,
+            "travel_style",
+            data.get("travel_styles") or [],
+            travel_style_cache,
+        )
+        if style_ids:
+            wp_payload["travel_style"] = style_ids
 
     if post_type == "activities":
         act_type_ids = ensure_activity_types(
@@ -555,6 +643,7 @@ def sync_bq_to_wp(request):
 
     geo_cache = preload_taxonomy_terms(init_session, headers, "geo_region")
     type_cache = preload_taxonomy_terms(init_session, headers, "destination_type")
+    travel_style_cache = preload_taxonomy_terms(init_session, headers, "travel_style")
     act_type_cache = preload_taxonomy_terms(init_session, headers, "activity_type")
 
     dest_types_by_slug = {}
@@ -634,6 +723,7 @@ def sync_bq_to_wp(request):
                         headers,
                         geo_cache,
                         type_cache,
+                        travel_style_cache,
                         act_type_cache,
                         dest_types_by_slug,
                     )

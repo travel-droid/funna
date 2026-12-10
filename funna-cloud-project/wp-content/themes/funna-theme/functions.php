@@ -152,7 +152,7 @@ function funna_scripts() {
 			'funna-analytics',
 			get_template_directory_uri() . '/assets/js/funna-analytics.js',
 			array(),
-			'1.2.0',
+			'1.3.0',
 			array(
 				'in_footer' => true,
 				'strategy'  => 'defer',
@@ -857,14 +857,17 @@ function funna_parse_photo_credit($raw_credit, $is_wikimedia = false) {
     }
 
     // Strip leading "Photo by"
-    $txt = preg_replace('/^Photo\s+by\s+/iu', '', $txt);
+    $txt = preg_replace('/^(?:Photo|Photograph)\s+by\s+/iu', '', $txt);
 
     // Strip Wikimedia / Wikipedia / Wikivoyage uploader boilerplate
+    $txt = preg_replace('/^No\s+machine-readable\s+author\s+provided\.?\s*/iu', '', $txt);
+    $txt = preg_replace('/~?\s*commonswiki\b.*$/iu', '', $txt);
+    $txt = preg_replace('/\s*assumed\s*\(based\s+on\s+copyright\s+claims\)\.?\s*/iu', '', $txt);
     if (preg_match('/Original\s+uploader\s+was\s+(.+?)\s+at\s+[a-z0-9._-]+/iu', $txt, $um)) {
         $txt = $um[1];
     }
-    $txt = preg_replace('/^\(WT-[a-z-]+\)\s*/iu', '', $txt);
-    $txt = preg_replace('/\s+at\s+(?:[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$/iu', '', $txt);
+    $txt = preg_replace('/^\(?WT-[a-z-]+\)\s*/iu', '', $txt);
+    $txt = preg_replace('/\s+at\s+(?:[a-z]{2,3}\s+|\b[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$/iu', '', $txt);
     $txt = preg_replace('/\s+at\s+English\s+(?:Wikipedia|Wikivoyage)\b.*$/iu', '', $txt);
 
     // Strip Camera/Object GPS EXIF tails, timestamps, talk/contribs, Own work, User: prefixes
@@ -883,6 +886,9 @@ function funna_parse_photo_credit($raw_credit, $is_wikimedia = false) {
     $txt = preg_replace('/^User:\s*/iu', '', trim($txt));
     $txt = preg_replace('/^User\s+(?=[A-Z0-9_])/u', '', trim($txt));
     $txt = preg_replace('/\s+from\s+[A-Z][A-Za-z .,-]{3,35}$/u', '', trim($txt));
+    if (strpos($txt, '(') !== false && strpos($txt, ')') === false) {
+        $txt = preg_replace('/\s*\([^)]*$/u', '', $txt);
+    }
 
     // Collapse whitespace & stray punctuation
     $txt = preg_replace('/\s+/u', ' ', $txt);
@@ -1997,6 +2003,29 @@ function funna_seo_301_redirects() {
         exit;
     }
 
+    // Rule A3: Legacy non-canonical /activity-type/<old>/ slugs -> single-hop 301 to canonical 6-category hubs
+    if ( preg_match( '#^activity-type/([^/]+)/?$#i', $trimmed, $am ) ) {
+        $old_act = strtolower( trim( $am[1] ) );
+        $act_remap = array(
+            'outdoor-nature'      => 'active-adventure',
+            'outdoor-and-nature'  => 'active-adventure',
+            'museums-culture'     => 'culture-history',
+            'museums-and-culture' => 'culture-history',
+            'tours-cruises'       => 'culture-history',
+            'tours-and-cruises'   => 'culture-history',
+            'family-kids'         => 'kids-family',
+            'family-and-kids'     => 'kids-family',
+            'food-drink'          => 'food-nightlife',
+            'food-and-drink'      => 'food-nightlife',
+            'nightlife-shows'     => 'food-nightlife',
+            'nightlife-and-shows' => 'food-nightlife',
+        );
+        if ( isset( $act_remap[ $old_act ] ) ) {
+            wp_redirect( $append_qs( home_url( '/activity-type/' . $act_remap[ $old_act ] . '/' ) ), 301 );
+            exit;
+        }
+    }
+
     // Single credit_cards CPT posts consolidate onto /credit-cards/ comparison hub
     if ( is_singular( 'credit_cards' ) ) {
         wp_redirect( $append_qs( home_url( '/credit-cards/' ) ), 301 );
@@ -2150,6 +2179,24 @@ function funna_register_taxonomies() {
         ),
     ) );
 
+    register_taxonomy( 'travel_style', array( 'destinations', 'accommodations' ), array(
+        'labels'            => array(
+            'name'          => 'Travel Styles',
+            'singular_name' => 'Travel Style',
+            'menu_name'     => 'Travel Styles',
+        ),
+        'hierarchical'      => false,
+        'public'            => true,
+        'show_ui'           => true,
+        'show_in_rest'      => true,
+        'show_admin_column' => true,
+        'rest_base'         => 'travel_style',
+        'rewrite'           => array(
+            'slug'       => 'travel-style',
+            'with_front' => false,
+        ),
+    ) );
+
     register_taxonomy( 'activity_type', array( 'activities' ), array(
         'labels'            => array(
             'name'          => 'Activity Types',
@@ -2187,8 +2234,8 @@ function funna_register_all_rest_meta_fields() {
     $cpt_meta_config = array(
         'accommodations' => array(
             'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'loyalty_program_slug', 'points_cost_low', 'points_cost_high', 'cash_rate_low', 'cash_rate_high', 'category_tier', 'max_room_occupancy', 'elite_status_perks', 'distance_from_airport_mins', 'resort_fee_cash', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'last_verified_timestamp', 'content_intro_vibe', 'content_pros_cons', 'content_room_recommendation', 'on_property_dining', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'street_address', 'city', 'country_code', 'neighborhood_vibe'],
-            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights', 'destination_types', 'recommended_card_ids'],
-            'boolean'=> ['kids_club_available', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
+            'array'  => ['nearby_dining_ids', 'related_activity_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'transfer_partners', 'gallery_image_urls', 'amenity_highlights', 'destination_types', 'travel_styles', 'recommended_card_ids'],
+            'boolean'=> ['kids_club_available', 'is_family_friendly', 'is_all_inclusive', 'waives_resort_fees_on_award', 'has_club_lounge', 'has_connecting_rooms', 'has_dedicated_spa', 'has_zero_entry_pool']
         ),
         'dining' => array(
             'string' => ['bq_sync_id', 'location_slug', 'region', 'country', 'destination_name', 'price_tier', 'vibe', 'latitude', 'longitude', 'street_address', 'seo_meta_title', 'seo_meta_description', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_review', 'city', 'accolade_badge', 'neighborhood', 'know_before_you_go', 'source_consensus_count', 'reservation_platform', 'reservation_url'],
@@ -2197,7 +2244,7 @@ function funna_register_all_rest_meta_fields() {
         ),
         'destinations' => array(
             'string' => ['bq_sync_id', 'location_slug', 'parent_region_slug', 'region', 'country', 'destination_name', 'weather_vibe', 'getting_around_mode', 'currency_code', 'flight_points_sweet_spots', 'hotel_points_sweet_spots', 'seo_meta_title', 'seo_meta_description', 'faq_json', 'top_redemptions_json', 'latitude', 'longitude', 'hero_image_url', 'photo_credit_name', 'photo_credit_url', 'content_intro_vibe', 'content_safety_tips'],
-            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners', 'destination_types', 'recommended_card_ids'],
+            'array'  => ['top_accommodation_ids', 'top_dining_ids', 'top_activity_ids', 'location_packing_list_ids', 'packing_list_product_ids', 'packing_list_amazon_links', 'best_months_to_visit', 'closest_airports', 'gallery_image_urls', 'transfer_partners', 'destination_types', 'travel_styles', 'recommended_card_ids'],
             'boolean'=> ['visa_required_us_citizens']
         ),
         'activities' => array(
@@ -2310,9 +2357,9 @@ function funna_ensure_strategy_pages() {
 add_action( 'init', 'funna_ensure_strategy_pages', 18 );
 
 function funna_maybe_flush_rewrites() {
-    if ( get_option( 'funna_rewrite_ver' ) !== '20261209_v5' ) {
+    if ( get_option( 'funna_rewrite_ver' ) !== '20261209_v6' ) {
         flush_rewrite_rules( false );
-        update_option( 'funna_rewrite_ver', '20261209_v5' );
+        update_option( 'funna_rewrite_ver', '20261209_v6' );
     }
 }
 add_action( 'init', 'funna_maybe_flush_rewrites', 20 );
@@ -3458,7 +3505,7 @@ function funna_build_schema_graph() {
         return $graph;
     }
 
-    if (is_tax(array('geo_region', 'destination_type'))) {
+    if (is_tax(array('geo_region', 'destination_type', 'travel_style', 'activity_type'))) {
         $term = get_queried_object();
         if ($term && !is_wp_error($term)) {
             $term_link = get_term_link($term);
@@ -3479,10 +3526,77 @@ function funna_build_schema_graph() {
                             }
                         }
                     }
+                } elseif ($term->taxonomy === 'activity_type') {
+                    $elements[] = array('@type' => 'ListItem', 'position' => $pos++, 'name' => 'Activities', 'item' => get_post_type_archive_link('activities'));
                 } else {
                     $elements[] = array('@type' => 'ListItem', 'position' => $pos++, 'name' => 'Destinations', 'item' => get_post_type_archive_link('destinations'));
                 }
                 $elements[] = array('@type' => 'ListItem', 'position' => $pos, 'name' => $term->name, 'item' => $term_link);
+
+                $tax_cpts = ($term->taxonomy === 'activity_type')
+                    ? array('activities')
+                    : (($term->taxonomy === 'travel_style') ? array('destinations', 'accommodations') : array('destinations', 'accommodations', 'dining', 'activities'));
+                $tq = new WP_Query(array(
+                    'post_type'      => $tax_cpts,
+                    'post_status'    => 'publish',
+                    'posts_per_page' => 24,
+                    'no_found_rows'  => true,
+                    'tax_query'      => array(
+                        array(
+                            'taxonomy' => $term->taxonomy,
+                            'field'    => 'term_id',
+                            'terms'    => $term->term_id,
+                        ),
+                    ),
+                ));
+                $list_items = array();
+                $lipos      = 1;
+                foreach ($tq->posts as $tp) {
+                    $list_items[] = array(
+                        '@type'    => 'ListItem',
+                        'position' => $lipos++,
+                        'name'     => wp_strip_all_tags(get_the_title($tp->ID)),
+                        'url'      => get_permalink($tp->ID),
+                    );
+                }
+
+                $col_name = $term->name . ' Guides – Fun-na Travel';
+                $col_desc = !empty($term->description)
+                    ? funna_seo_clean_text($term->description, 158)
+                    : funna_seo_clean_text('Curated ' . $term->name . ' travel guides, ranked Cents-Per-Point hotel redemptions, and experiences on Fun-na Travel.', 158);
+                if ($term->taxonomy === 'travel_style' && function_exists('funna_get_travel_style_meta')) {
+                    $tm_meta  = funna_get_travel_style_meta($term->slug, $term->name, $term->description);
+                    $col_name = $tm_meta['headline'] . ' – Fun-na Travel';
+                    $col_desc = $tm_meta['seo_desc'];
+                } elseif ($term->taxonomy === 'activity_type' && function_exists('funna_get_activity_type_meta')) {
+                    $am_meta  = funna_get_activity_type_meta($term->slug, $term->name, $term->description);
+                    $col_name = $am_meta['headline'] . ' – Fun-na Travel';
+                    $col_desc = $am_meta['seo_desc'];
+                }
+
+                $col_node = array(
+                    '@type'       => 'CollectionPage',
+                    '@id'         => $term_link . '#collection',
+                    'url'         => $term_link,
+                    'name'        => $col_name,
+                    'description' => $col_desc,
+                    'isPartOf'    => array('@id' => $site_url . '/#website'),
+                    'breadcrumb'  => array('@id' => $term_link . '#breadcrumb'),
+                );
+                if (!empty($list_items)) {
+                    $col_node['mainEntity'] = array('@id' => $term_link . '#itemlist');
+                }
+                $graph[] = $col_node;
+
+                if (!empty($list_items)) {
+                    $graph[] = array(
+                        '@type'           => 'ItemList',
+                        '@id'             => $term_link . '#itemlist',
+                        'name'            => $term->name,
+                        'numberOfItems'   => count($list_items),
+                        'itemListElement' => $list_items,
+                    );
+                }
 
                 $graph[] = array(
                     '@type'           => 'BreadcrumbList',
@@ -3693,10 +3807,22 @@ function funna_output_seo_and_schema() {
             if (!is_wp_error($term_link)) {
                 $url = $term_link;
             }
-            $title = $term->name . ' Travel & Points Guides – ' . $site_name;
-            $desc  = !empty($term->description)
-                ? funna_seo_clean_text($term->description, 158)
-                : funna_seo_clean_text('Explore ' . $term->name . ' travel & points guides on Fun-na Travel: ranked Cents-Per-Point award stays, Michelin dining, curated activities, and flight sweet spots.', 158);
+            if ($term->taxonomy === 'travel_style' && function_exists('funna_get_travel_style_meta')) {
+                $tm_meta = funna_get_travel_style_meta($term->slug, $term->name, $term->description);
+                $title   = $tm_meta['headline'] . ' – ' . $site_name;
+                $desc    = $tm_meta['seo_desc'];
+                $image   = $tm_meta['hero_img'];
+            } elseif ($term->taxonomy === 'activity_type' && function_exists('funna_get_activity_type_meta')) {
+                $am_meta = funna_get_activity_type_meta($term->slug, $term->name, $term->description);
+                $title   = $am_meta['headline'] . ' – ' . $site_name;
+                $desc    = $am_meta['seo_desc'];
+                $image   = $am_meta['hero_img'];
+            } else {
+                $title = $term->name . ' Travel & Points Guides – ' . $site_name;
+                $desc  = !empty($term->description)
+                    ? funna_seo_clean_text($term->description, 158)
+                    : funna_seo_clean_text('Explore ' . $term->name . ' travel & points guides on Fun-na Travel: ranked Cents-Per-Point award stays, Michelin dining, curated activities, and flight sweet spots.', 158);
+            }
         }
     } elseif (is_post_type_archive()) {
         $pt = get_query_var('post_type');
@@ -4269,6 +4395,41 @@ function funna_build_higher_level_hubs( $dest_map = null, $slug_counts = null ) 
                 'ch'    => array(),
                 'act'   => array(),
                 'count' => (int) $at->count,
+            );
+        }
+    }
+
+    // 4b. Travel Style SEO Hubs (/travel-style/...)
+    $ts_terms = get_terms( array(
+        'taxonomy'   => 'travel_style',
+        'hide_empty' => true,
+        'orderby'    => 'count',
+        'order'      => 'DESC',
+    ) );
+    if ( ! is_wp_error( $ts_terms ) ) {
+        foreach ( $ts_terms as $ts ) {
+            if ( (int) $ts->count <= 0 ) {
+                continue;
+            }
+            $tslink = get_term_link( $ts, 'travel_style' );
+            if ( is_wp_error( $tslink ) ) {
+                continue;
+            }
+            $tsname  = html_entity_decode( $ts->name, ENT_QUOTES, 'UTF-8' );
+            $ts_meta = function_exists( 'funna_get_travel_style_meta' ) ? funna_get_travel_style_meta( $ts->slug, $tsname, $ts->description ) : array( 'aliases' => '', 'hero_img' => '' );
+            $hubs[]  = array(
+                't'     => $tsname . ' Getaways',
+                'u'     => wp_make_link_relative( $tslink ) ?: $tslink,
+                's'     => 'hub',
+                'kind'  => 'collection',
+                'loc'   => 'Travel Style SEO Hub • Destinations & Ranked Points Stays',
+                'b'     => 'Travel Style • ' . (int) $ts->count . ' Guides',
+                'k'     => strtolower( $tsname . ' ' . $ts->slug . ' ' . ( $ts_meta['aliases'] ?? '' ) . ' travel style vacation trip points' ),
+                'al'    => $ts_meta['aliases'] ?? '',
+                'img'   => $ts_meta['hero_img'] ?? '',
+                'ch'    => array(),
+                'act'   => array(),
+                'count' => (int) $ts->count,
             );
         }
     }
@@ -5162,6 +5323,42 @@ function funna_output_ga4_script() {
     <?php
 }
 add_action('wp_head', 'funna_output_ga4_script', 1);
+
+/**
+ * Microsoft Clarity Heatmaps & Session Replay (Priority 4)
+ * Reads getenv('FUNNA_CLARITY_ID') ?: 'YOUR_CLARITY_PROJECT_ID'.
+ * Skips injection if empty, placeholder 'YOUR_CLARITY_PROJECT_ID', WP Admin, or logged-in admins.
+ */
+if ( ! defined( 'FUNNA_CLARITY_ID' ) ) {
+    $funna_env_clarity = getenv( 'FUNNA_CLARITY_ID' );
+    define(
+        'FUNNA_CLARITY_ID',
+        ( is_string( $funna_env_clarity ) && trim( $funna_env_clarity ) !== '' )
+            ? trim( $funna_env_clarity )
+            : 'YOUR_CLARITY_PROJECT_ID'
+    );
+}
+
+function funna_output_clarity_script() {
+    if ( is_admin() || current_user_can( 'manage_options' ) ) {
+        return;
+    }
+    $clarity_id = trim( (string) FUNNA_CLARITY_ID );
+    if ( $clarity_id === '' || $clarity_id === 'YOUR_CLARITY_PROJECT_ID' ) {
+        return;
+    }
+    ?>
+<!-- Microsoft Clarity -->
+<script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "<?php echo esc_js( $clarity_id ); ?>");
+</script>
+    <?php
+}
+add_action( 'wp_head', 'funna_output_clarity_script', 2 );
 
 /**
  * Stay22 Affiliate ID & native Allez deep-link builder for stays and activities.
@@ -8006,3 +8203,211 @@ add_action( 'rest_api_init', function () {
         'permission_callback' => '__return_true',
     ) );
 } );
+
+/**
+ * ============================================================================
+ * PRIORITY 4: CANONICAL `travel_style` (9) & `activity_type` (6) SEO METADATA
+ * ============================================================================
+ */
+function funna_get_canonical_travel_styles() {
+    return array(
+        'beach-tropical' => array(
+            'name'     => 'Beach & Tropical',
+            'headline' => 'Beach & Tropical Getaways on Points',
+            'intro'    => 'Overwater bungalows, coral-reef lagoons, and oceanfront luxury resorts where Hyatt, Hilton, and Marriott points unlock $1,000+ cash suites with $0 award resort fees.',
+            'seo_desc' => 'Compare top Beach & Tropical destinations and oceanfront points resorts ranked by Cents-Per-Point value, waived resort fees, and 1:1 flight sweet spots.',
+            'hero_img' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'waves',
+            'aliases'  => 'beach tropical island ocean lagoon overwater hawaii caribbean maldives bora bora',
+        ),
+        'outdoors-adventure' => array(
+            'name'     => 'Outdoors & Adventure',
+            'headline' => 'Outdoors & Adventure Escapes on Points',
+            'intro'    => 'National park gateways, dramatic coastal redwoods, alpine fjords, and reef expeditions paired with high-value award lodges and basecamp hotels.',
+            'seo_desc' => 'Plan Outdoors & Adventure trips on points: national park gateways, coastal redwood retreats, fjord lodges, and ranked Cents-Per-Point basecamp stays.',
+            'hero_img' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'compass',
+            'aliases'  => 'outdoors adventure hiking national parks mountains fjords trails nature',
+        ),
+        'ski-winter-sports' => array(
+            'name'     => 'Ski & Winter Sports',
+            'headline' => 'Ski & Winter Sports Gateways on Points',
+            'intro'    => 'Powder-season alpine hubs and mountain resorts across the Rockies, European Alps, Japan, and New Zealand where award bookings beat peak winter cash surges.',
+            'seo_desc' => 'Discover Ski & Winter Sports destinations and alpine points hotels ranked by Cents-Per-Point value across top North American, European, and Southern Alps hubs.',
+            'hero_img' => 'https://images.unsplash.com/photo-1551524559-8af4e6624178?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'mountain-snow',
+            'aliases'  => 'ski winter sports snow snowboarding alpine chalet powder mountains',
+        ),
+        'city-breaks' => array(
+            'name'     => 'City Breaks',
+            'headline' => 'World-Class City Breaks on Points',
+            'intro'    => 'Flagship Park Hyatt, Conrad, St. Regis, and Kimpton stays in the world’s dining and cultural capitals—paired with nonstop alliance flight sweet spots.',
+            'seo_desc' => 'Explore City Breaks on points: ranked Cents-Per-Point luxury hotels, Michelin dining, walkable neighborhoods, and nonstop award flights to global capitals.',
+            'hero_img' => 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'building-2',
+            'aliases'  => 'city breaks urban metropolitan downtown weekend nightlife shopping capitals',
+        ),
+        'romantic-getaways' => array(
+            'name'     => 'Romantic Getaways',
+            'headline' => 'Romantic Getaways & Honeymoons on Points',
+            'intro'    => 'Adults-only cliffside sanctuaries, Palace-rated Parisian suites, and private-pool villas designed for anniversaries, honeymoons, and couples escapes.',
+            'seo_desc' => 'Book Romantic Getaways & honeymoons on points: overwater villas, adults-only resorts, palace hotels, and fine-dining destinations ranked by points value.',
+            'hero_img' => 'https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'heart',
+            'aliases'  => 'romantic getaways honeymoon couples anniversary adults only luxury villas',
+        ),
+        'family-vacations' => array(
+            'name'     => 'Family Vacations',
+            'headline' => 'Family Vacations & Kid-Ready Resorts on Points',
+            'intro'    => 'Connecting rooms, zero-entry pools, complimentary kids clubs, and theme-park gateways vetted so families stretch transferable points further.',
+            'seo_desc' => 'Plan Family Vacations on points: kid-friendly resorts with connecting rooms, zero-entry pools, kids clubs, theme-park access, and waived award resort fees.',
+            'hero_img' => 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'users',
+            'aliases'  => 'family vacations kids children theme parks suites pools stroller friendly',
+        ),
+        'wellness-retreats' => array(
+            'name'     => 'Wellness & Retreats',
+            'headline' => 'Wellness & Spa Retreats on Points',
+            'intro'    => 'Geothermal hot springs, full-service destination spas, redwood sanctuaries, and restorative coastal retreats bookable with transferable bank points.',
+            'seo_desc' => 'Compare Wellness & Retreats on points: luxury spa resorts, thermal hot-spring retreats, and tranquil sanctuaries ranked by real Cents-Per-Point value.',
+            'hero_img' => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'sparkles',
+            'aliases'  => 'wellness retreats spa thermal hot springs onsen relaxation mindfulness',
+        ),
+        'cultural-historical' => array(
+            'name'     => 'Cultural & Historical',
+            'headline' => 'Cultural & Historical Journeys on Points',
+            'intro'    => 'UNESCO heritage quarters, ancient temples, royal palaces, and world-renowned museums paired with central points hotels steps from the landmarks.',
+            'seo_desc' => 'Explore Cultural & Historical destinations on points: heritage capitals, temples, museums, and central luxury award hotels ranked by Cents-Per-Point value.',
+            'hero_img' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'landmark',
+            'aliases'  => 'cultural historical heritage museums temples palaces history architecture',
+        ),
+        'all-inclusive-cruises' => array(
+            'name'     => 'All-Inclusive & Cruises',
+            'headline' => 'All-Inclusive Resorts & Cruise Gateways on Points',
+            'intro'    => 'Unlimited gourmet dining and spirits on World of Hyatt, Marriott, and Hilton points—plus top pre-cruise port hotels in Miami, Barcelona, Vancouver, and Sydney.',
+            'seo_desc' => 'Maximize points on All-Inclusive Resorts & Cruise Gateways: full-board Hyatt/Marriott/Hilton awards and premier pre-cruise port hotels ranked by ¢/pt value.',
+            'hero_img' => 'https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'ship',
+            'aliases'  => 'all inclusive cruises full board hyatt ziva zilara secrets port hotels',
+        ),
+    );
+}
+
+function funna_get_travel_style_meta( $slug, $fallback_name = '', $fallback_desc = '' ) {
+    $catalog = funna_get_canonical_travel_styles();
+    $key     = sanitize_title( (string) $slug );
+    if ( isset( $catalog[ $key ] ) ) {
+        return $catalog[ $key ];
+    }
+    $lbl = $fallback_name !== '' ? $fallback_name : ucwords( str_replace( '-', ' ', $key ) );
+    $dsc = $fallback_desc !== ''
+        ? funna_seo_clean_text( $fallback_desc, 158 )
+        : funna_seo_clean_text( 'Explore curated ' . $lbl . ' destinations and luxury points-bookable stays ranked by real Cents-Per-Point value on Fun-na Travel.', 158 );
+    return array(
+        'name'     => $lbl,
+        'headline' => $lbl . ' Getaways on Points',
+        'intro'    => $dsc,
+        'seo_desc' => $dsc,
+        'hero_img' => 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1800&q=80',
+        'icon'     => 'compass',
+        'aliases'  => strtolower( $lbl ),
+    );
+}
+
+function funna_get_canonical_activity_types() {
+    return array(
+        'active-adventure' => array(
+            'name'     => 'Active & Adventure',
+            'headline' => 'Active & Adventure Experiences',
+            'intro'    => 'Scenic coastal hikes, coral-reef snorkeling, glacier excursions, canyon trails, and open-water sails with duration, intensity, and gear tips.',
+            'seo_desc' => 'Discover Active & Adventure tours and outdoor experiences across global destinations with trail durations, intensity ratings, gear checklists, and ticket links.',
+            'hero_img' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'compass',
+        ),
+        'kids-family' => array(
+            'name'     => 'Kids & Family',
+            'headline' => 'Kids & Family Experiences',
+            'intro'    => 'Stroller-ready attractions, interactive museums, wildlife encounters, theme parks, and dinner shows vetted for minimum ages and family pacing.',
+            'seo_desc' => 'Plan stress-free Kids & Family activities with stroller accessibility, minimum-age notes, group ticket estimators, and nearby family-friendly dining.',
+            'hero_img' => 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'baby',
+        ),
+        'wellness-relaxation' => array(
+            'name'     => 'Wellness & Relaxation',
+            'headline' => 'Wellness & Relaxation Experiences',
+            'intro'    => 'Geothermal bathhouses, historic hammams, botanical gardens, sunset catamaran cruises, and unhurried coastal walks to recharge mid-trip.',
+            'seo_desc' => 'Unwind with curated Wellness & Relaxation experiences—geothermal hot springs, hammams, serene gardens, and sunset sails across top travel destinations.',
+            'hero_img' => 'https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'flower-2',
+        ),
+        'culture-history' => array(
+            'name'     => 'Culture & History',
+            'headline' => 'Culture & History Experiences',
+            'intro'    => 'World-famous museums, ancient temples, royal palaces, architectural landmarks, and crowd-beating timed-entry strategies.',
+            'seo_desc' => 'Explore Culture & History guides for iconic museums, temples, palaces, and UNESCO landmarks with crowd-skipping timing tips and skip-the-line tickets.',
+            'hero_img' => 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'landmark',
+        ),
+        'food-nightlife' => array(
+            'name'     => 'Food & Nightlife',
+            'headline' => 'Food, Markets & Nightlife Experiences',
+            'intro'    => 'Bustling night markets, street-food walks, vineyard tastings, rooftop cocktail lounges, and live evening performances.',
+            'seo_desc' => 'Taste local culture with curated Food & Nightlife experiences: street-food markets, wine tastings, culinary tours, and iconic evening shows worldwide.',
+            'hero_img' => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'utensils',
+        ),
+        'classes-lessons' => array(
+            'name'     => 'Classes & Lessons',
+            'headline' => 'Hands-On Classes & Local Workshops',
+            'intro'    => ' Regional cooking classes, traditional tea ceremonies, artisan craft workshops, surf lessons, and guided tastings led by local masters.',
+            'seo_desc' => 'Book memorable hands-on Classes & Lessons while traveling—authentic local cooking classes, artisan workshops, tea ceremonies, and beginner surf lessons.',
+            'hero_img' => 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1800&q=80',
+            'icon'     => 'graduation-cap',
+        ),
+    );
+}
+
+function funna_get_activity_type_meta( $slug, $fallback_name = '', $fallback_desc = '' ) {
+    $catalog = funna_get_canonical_activity_types();
+    $key     = sanitize_title( (string) $slug );
+    if ( isset( $catalog[ $key ] ) ) {
+        return $catalog[ $key ];
+    }
+    $lbl = $fallback_name !== '' ? $fallback_name : ucwords( str_replace( '-', ' ', $key ) );
+    $dsc = $fallback_desc !== ''
+        ? funna_seo_clean_text( $fallback_desc, 158 )
+        : funna_seo_clean_text( 'Explore curated ' . $lbl . ' activities, tours, pacing guides, and ticket tips across Fun-na Travel destinations.', 158 );
+    return array(
+        'name'     => $lbl,
+        'headline' => $lbl . ' Experiences',
+        'intro'    => $dsc,
+        'seo_desc' => $dsc,
+        'hero_img' => 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=1800&q=80',
+        'icon'     => 'compass',
+    );
+}
+
+function funna_normalize_activity_type_label( $raw_label ) {
+    $low = strtolower( trim( (string) $raw_label ) );
+    if ( $low === '' ) {
+        return 'Culture & History';
+    }
+    if ( strpos( $low, 'class' ) !== false || strpos( $low, 'lesson' ) !== false || strpos( $low, 'workshop' ) !== false ) {
+        return 'Classes & Lessons';
+    }
+    if ( strpos( $low, 'wellness' ) !== false || strpos( $low, 'relax' ) !== false || strpos( $low, 'spa' ) !== false || strpos( $low, 'onsen' ) !== false ) {
+        return 'Wellness & Relaxation';
+    }
+    if ( strpos( $low, 'kid' ) !== false || strpos( $low, 'family' ) !== false ) {
+        return 'Kids & Family';
+    }
+    if ( strpos( $low, 'food' ) !== false || strpos( $low, 'drink' ) !== false || strpos( $low, 'nightlife' ) !== false || strpos( $low, 'show' ) !== false || strpos( $low, 'culinary' ) !== false ) {
+        return 'Food & Nightlife';
+    }
+    if ( strpos( $low, 'active' ) !== false || strpos( $low, 'adventure' ) !== false || strpos( $low, 'outdoor' ) !== false || strpos( $low, 'nature' ) !== false ) {
+        return 'Active & Adventure';
+    }
+    return 'Culture & History';
+}

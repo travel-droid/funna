@@ -65,7 +65,7 @@
         $has_hero = !$is_cream_legal_page && (
             is_front_page()
             || is_post_type_archive('credit_cards')
-            || is_tax('geo_region')
+            || is_tax(array('geo_region', 'travel_style', 'activity_type'))
             || is_singular(array('destinations', 'accommodations', 'activities', 'dining', 'flight_routes'))
             || is_page(array('about', 'contact', 'points-finder', 'transfer-partners', 'elite-status-perks', 'compare'))
             || is_page_template(array('page-about.php', 'page-contact.php', 'page-points-finder.php', 'page-transfer-partners.php', 'page-elite-status-perks.php', 'page-compare.php'))

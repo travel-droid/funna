@@ -183,39 +183,45 @@ class ModelPool:
         with self.lock:
             order = list(self.candidates)
 
+        import time
+
         last_err: Optional[Exception] = None
-        for model_id in order:
-            try:
-                resp = self.client.models.generate_content(
-                    model=model_id,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=schema,
-                        temperature=temperature,
-                    ),
-                )
-                parsed = resp.parsed
-                if parsed is None:
-                    parsed = schema.model_validate_json(resp.text)
-                if not self.force_model:
-                    with self.lock:
-                        if self.candidates and self.candidates[0] != model_id and model_id in self.candidates:
-                            self.candidates = [model_id] + [m for m in self.candidates if m != model_id]
-                return parsed, model_id
-            except Exception as err:
-                last_err = err
-                err_str = str(err)
-                code = getattr(err, "code", None)
-                if not self.force_model and "PerDay" in err_str:
-                    with self.lock:
-                        self.candidates = [m for m in self.candidates if m != model_id]
-                    print(f"  [Quota] '{model_id}' daily free-tier limit reached; switching to next model...", flush=True)
-                    continue
-                is_transient = isinstance(err, genai_errors.APIError) and code in (404, 408, 429, 500, 503, 504)
-                is_timeout = "timeout" in err_str.lower() or "timed out" in err_str.lower()
-                if self.force_model or not (is_transient or is_timeout):
-                    raise
+        for attempt in range(3):
+            for model_id in order:
+                try:
+                    resp = self.client.models.generate_content(
+                        model=model_id,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=schema,
+                            temperature=temperature,
+                        ),
+                    )
+                    parsed = resp.parsed
+                    if parsed is None:
+                        parsed = schema.model_validate_json(resp.text)
+                    if not self.force_model:
+                        with self.lock:
+                            if self.candidates and self.candidates[0] != model_id and model_id in self.candidates:
+                                self.candidates = [model_id] + [m for m in self.candidates if m != model_id]
+                    return parsed, model_id
+                except Exception as err:
+                    last_err = err
+                    err_str = str(err)
+                    code = getattr(err, "code", None)
+                    if "PerDay" in err_str and len(order) > 1:
+                        with self.lock:
+                            self.candidates = [m for m in self.candidates if m != model_id]
+                        order = [m for m in order if m != model_id]
+                        print(f"  [Quota] '{model_id}' daily free-tier limit reached; switching to next model...", flush=True)
+                        continue
+                    is_transient = isinstance(err, genai_errors.APIError) and code in (404, 408, 429, 500, 503, 504)
+                    is_timeout = "timeout" in err_str.lower() or "timed out" in err_str.lower()
+                    if not (is_transient or is_timeout):
+                        raise
+            if attempt < 2:
+                time.sleep(2.5 * (attempt + 1))
         if last_err is not None:
             raise last_err
         raise RuntimeError("No Gemini model candidates available.")
@@ -394,9 +400,28 @@ For EVERY Item #index, return an `AuditResult` with:
     return out
 
 
-def run_visual_audit(bq: bigquery.Client, pool: ModelPool) -> List[Dict[str, Any]]:
-    rows = fetch_all_catalog_images(bq)
-    print(f"Fetched {len(rows)} rows across {TABLES}. Downloading 640px thumbnails...", flush=True)
+def run_visual_audit(
+    bq: bigquery.Client,
+    pool: ModelPool,
+    only_slugs: Optional[Set[str]] = None,
+) -> List[Dict[str, Any]]:
+    all_rows = fetch_all_catalog_images(bq)
+    global_key_owner: Dict[str, str] = {}
+    if only_slugs:
+        for r in all_rows:
+            if (r.get("location_slug") or "").strip().lower() not in only_slugs:
+                k = normalize_image_key(r.get("hero_image_url") or "")
+                if k and k not in global_key_owner:
+                    global_key_owner[k] = r["bq_sync_id"]
+        rows = [r for r in all_rows if (r.get("location_slug") or "").strip().lower() in only_slugs]
+        print(
+            f"Fetched {len(all_rows)} catalog rows; filtering visual audit to {len(rows)} rows in slugs={sorted(only_slugs)} "
+            f"(checking duplicates against {len(global_key_owner)} existing global image URLs)...",
+            flush=True,
+        )
+    else:
+        rows = all_rows
+        print(f"Fetched {len(rows)} rows across {TABLES}. Downloading 640px thumbnails...", flush=True)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
         thumbs = list(ex.map(lambda r: download_image_bytes(to_audit_thumb_url(r.get("hero_image_url") or "")), rows))
@@ -410,7 +435,7 @@ def run_visual_audit(bq: bigquery.Client, pool: ModelPool) -> List[Dict[str, Any
         chunk = paired[start : start + batch_size]
         final_rows.extend(audit_batch_rows(pool, chunk))
 
-    # Check duplicate hero_image_url base paths across all 105 rows
+    # Check duplicate hero_image_url base paths across audited rows AND existing global catalog
     key_counts: Dict[str, List[int]] = {}
     for idx, r in enumerate(final_rows):
         k = normalize_image_key(r.get("hero_image_url") or "")
@@ -418,6 +443,15 @@ def run_visual_audit(bq: bigquery.Client, pool: ModelPool) -> List[Dict[str, Any
             key_counts.setdefault(k, []).append(idx)
 
     for k, indices in key_counts.items():
+        if k in global_key_owner:
+            owner_sid = global_key_owner[k]
+            for dup_idx in indices:
+                final_rows[dup_idx]["is_duplicate"] = True
+                if final_rows[dup_idx]["verdict"] == "MATCH":
+                    final_rows[dup_idx]["reason"] = (
+                        f"Duplicate hero_image_url already used by existing catalog row {owner_sid}; needs unique image."
+                    )
+            continue
         if len(indices) <= 1:
             for i in indices:
                 final_rows[i]["is_duplicate"] = False
@@ -567,13 +601,16 @@ def sanitize_photo_attribution(
     if lic and (lic.lower() == "public domain" or lic.lower().startswith("pd-")):
         lic = "Public Domain"
 
-    txt = re.sub(r"^Photo\s+by\s+", "", txt, flags=re.I)
+    txt = re.sub(r"^(?:Photo|Photograph)\s+by\s+", "", txt, flags=re.I)
+    txt = re.sub(r"^No\s+machine-readable\s+author\s+provided\.?\s*", "", txt, flags=re.I)
+    txt = re.sub(r"~?\s*commonswiki\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"\s*assumed\s*\(based\s+on\s+copyright\s+claims\)\.?\s*", "", txt, flags=re.I)
     m_up = re.search(r"Original\s+uploader\s+was\s+(.+?)\s+at\s+[a-z0-9._-]+", txt, flags=re.I)
     if m_up:
         txt = m_up.group(1)
 
-    txt = re.sub(r"^\(WT-[a-z-]+\)\s*", "", txt, flags=re.I)
-    txt = re.sub(r"\s+at\s+(?:[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$", "", txt, flags=re.I)
+    txt = re.sub(r"^\(?WT-[a-z-]+\)\s*", "", txt, flags=re.I)
+    txt = re.sub(r"\s+at\s+(?:[a-z]{2,3}\s+|[a-z]{2,3}\.)?(?:wikipedia|wikivoyage|wikimedia)(?:\.org)?\b.*$", "", txt, flags=re.I)
     txt = re.sub(r"\s+at\s+English\s+(?:Wikipedia|Wikivoyage)\b.*$", "", txt, flags=re.I)
     txt = re.sub(r"\b(?:Camera|Object)\s+location.*$", "", txt, flags=re.I)
     txt = re.sub(r"\bTransferred\s+from\b.*$", "", txt, flags=re.I)
@@ -588,6 +625,8 @@ def sanitize_photo_attribution(
     txt = re.sub(r"^User:\s*", "", txt.strip(), flags=re.I)
     txt = re.sub(r"^User\s+(?=[A-Z0-9_])", "", txt.strip())
     txt = re.sub(r"\s+from\s+[A-Z][A-Za-z .,-]{3,35}$", "", txt.strip())
+    if "(" in txt and ")" not in txt:
+        txt = re.sub(r"\s*\([^)]*$", "", txt)
     txt = re.sub(r"\s+", " ", txt).strip(" \t\n\r,;:/|-–—()")
 
     if is_wiki:
@@ -601,84 +640,94 @@ def sanitize_photo_attribution(
     return txt or "Unsplash Photographer"
 
 
-def search_wikimedia_candidates(query: str, used_keys: Set[str]) -> List[Dict[str, Any]]:
-    if not query.strip():
-        return []
-    params = {
-        "action": "query",
-        "format": "json",
-        "generator": "search",
-        "gsrnamespace": "6",
-        "gsrsearch": f"filetype:bitmap {query}",
-        "gsrlimit": "15",
-        "prop": "imageinfo",
-        "iiprop": "url|extmetadata|size|mime",
-        "iiurlwidth": "1600",
-    }
-    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": WIKIMEDIA_UA})
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
-        return []
+_WM_SEARCH_CACHE: Dict[str, List[Dict[str, Any]]] = {}
 
-    pages = (data.get("query") or {}).get("pages") or {}
-    # Sort by search index so most relevant Commons files come first
-    ordered_pages = sorted(pages.values(), key=lambda p: p.get("index", 999))
+
+def search_wikimedia_candidates(query: str, used_keys: Set[str], max_candidates: int = 5) -> List[Dict[str, Any]]:
+    q_norm = query.strip()
+    if not q_norm:
+        return []
+    if q_norm not in _WM_SEARCH_CACHE:
+        params = {
+            "action": "query",
+            "format": "json",
+            "generator": "search",
+            "gsrnamespace": "6",
+            "gsrsearch": f"filetype:bitmap {q_norm}",
+            "gsrlimit": "40",
+            "prop": "imageinfo",
+            "iiprop": "url|extmetadata|size|mime",
+            "iiurlwidth": "1600",
+        }
+        url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
+        req = urllib.request.Request(url, headers={"User-Agent": WIKIMEDIA_UA})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            data = {}
+
+        pages = (data.get("query") or {}).get("pages") or {}
+        ordered_pages = sorted(pages.values(), key=lambda p: p.get("index", 999))
+        pool_list: List[Dict[str, Any]] = []
+
+        for page in ordered_pages:
+            title = str(page.get("title") or "")
+            title_low = title.lower()
+            if any(bad in title_low for bad in BAD_WIKIMEDIA_TOKENS):
+                continue
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            ii = infos[0]
+            mime = str(ii.get("mime") or "").lower()
+            if mime not in ("image/jpeg", "image/png", "image/webp"):
+                continue
+            width = int(ii.get("width") or 0)
+            height = int(ii.get("height") or 0)
+            if width < 1200 or height <= 0 or width < height * 1.15:
+                continue
+
+            ext = ii.get("extmetadata") or {}
+            lic_short = clean_html_text((ext.get("LicenseShortName") or {}).get("value") or "")
+            usage_terms = clean_html_text((ext.get("UsageTerms") or {}).get("value") or "")
+            lic_check = f"{lic_short} {usage_terms}".lower()
+            if "nc" in lic_check or "nd" in lic_check or "non-commercial" in lic_check:
+                continue
+            if not any(pat in lic_check for pat in ALLOWED_LICENSE_PATTERNS):
+                continue
+
+            full_url = str(ii.get("thumburl") if width > 2200 and ii.get("thumburl") else ii.get("url") or "")
+            if not full_url:
+                continue
+
+            thumb_640 = full_url.replace("/1600px-", "/640px-") if "/1600px-" in full_url else full_url
+            raw_artist = clean_html_text((ext.get("Artist") or {}).get("value") or "")
+            desc_snip = clean_html_text((ext.get("ImageDescription") or {}).get("value") or "")[:180]
+            desc_url = str(ii.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}")
+            clean_credit = sanitize_photo_attribution(
+                raw_artist,
+                credit_url=desc_url,
+                hero_url=full_url,
+                license_hint=lic_short or "CC BY-SA",
+            )
+
+            pool_list.append({
+                "title": title,
+                "hero_url": full_url,
+                "thumb_url": thumb_640,
+                "credit_name": clean_credit,
+                "credit_url": desc_url,
+                "description": desc_snip,
+            })
+        _WM_SEARCH_CACHE[q_norm] = pool_list
+
     candidates: List[Dict[str, Any]] = []
-
-    for page in ordered_pages:
-        title = str(page.get("title") or "")
-        title_low = title.lower()
-        if any(bad in title_low for bad in BAD_WIKIMEDIA_TOKENS):
+    for item in _WM_SEARCH_CACHE[q_norm]:
+        if normalize_image_key(item["hero_url"]) in used_keys:
             continue
-        infos = page.get("imageinfo") or []
-        if not infos:
-            continue
-        ii = infos[0]
-        mime = str(ii.get("mime") or "").lower()
-        if mime not in ("image/jpeg", "image/png", "image/webp"):
-            continue
-        width = int(ii.get("width") or 0)
-        height = int(ii.get("height") or 0)
-        if width < 1200 or height <= 0 or width < height * 1.15:
-            continue
-
-        ext = ii.get("extmetadata") or {}
-        lic_short = clean_html_text((ext.get("LicenseShortName") or {}).get("value") or "")
-        usage_terms = clean_html_text((ext.get("UsageTerms") or {}).get("value") or "")
-        lic_check = f"{lic_short} {usage_terms}".lower()
-        if "nc" in lic_check or "nd" in lic_check or "non-commercial" in lic_check:
-            continue
-        if not any(pat in lic_check for pat in ALLOWED_LICENSE_PATTERNS):
-            continue
-
-        # Prefer 1600px CDN thumburl when original file is huge (>2200px) so page loads fast
-        full_url = str(ii.get("thumburl") if width > 2200 and ii.get("thumburl") else ii.get("url") or "")
-        if not full_url or normalize_image_key(full_url) in used_keys:
-            continue
-
-        thumb_640 = full_url.replace("/1600px-", "/640px-") if "/1600px-" in full_url else full_url
-        raw_artist = clean_html_text((ext.get("Artist") or {}).get("value") or "")
-        desc_snip = clean_html_text((ext.get("ImageDescription") or {}).get("value") or "")[:180]
-        desc_url = str(ii.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{urllib.parse.quote(title.replace(' ', '_'))}")
-        clean_credit = sanitize_photo_attribution(
-            raw_artist,
-            credit_url=desc_url,
-            hero_url=full_url,
-            license_hint=lic_short or "CC BY-SA",
-        )
-
-        candidates.append({
-            "title": title,
-            "hero_url": full_url,
-            "thumb_url": thumb_640,
-            "credit_name": clean_credit,
-            "credit_url": desc_url,
-            "description": desc_snip,
-        })
-        if len(candidates) >= 3:
+        candidates.append(item)
+        if len(candidates) >= max_candidates:
             break
 
     return candidates
@@ -694,12 +743,12 @@ def verify_candidates_with_vision(
     if not candidates:
         return None
 
-    downloaded: List[Tuple[Dict[str, Any], bytes, str]] = []
-    for c in candidates:
-        dl = download_image_bytes(c["thumb_url"])
-        if dl is not None:
-            downloaded.append((c, dl[0], dl[1]))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+        dls = list(ex.map(lambda c: download_image_bytes(c["thumb_url"]), candidates))
 
+    downloaded: List[Tuple[Dict[str, Any], bytes, str]] = [
+        (c, dl[0], dl[1]) for c, dl in zip(candidates, dls) if dl is not None
+    ]
     if not downloaded:
         return None
 
@@ -708,13 +757,15 @@ def verify_candidates_with_vision(
     for idx, (cand, img_bytes, mime) in enumerate(downloaded):
         contents.append(f"Candidate #{idx}:")
         contents.append(types.Part.from_bytes(data=img_bytes, mime_type=mime))
-        meta_lines.append(f"Candidate #{idx}: file/desc = {cand.get('title', '')} | {cand.get('description', '')}")
+        if require_exact_venue:
+            meta_lines.append(f"Candidate #{idx}: file/desc = {cand.get('title', '')} | {cand.get('description', '')}")
 
+    meta_block = f"\nCandidate Metadata:\n{chr(10).join(meta_lines)}\n" if require_exact_venue else ""
     exact_rule = (
         "CRITICAL: Only approve a candidate if it is a sharp, attractive editorial photo of the EXACT named property, landmark, or destination "
         "(reject blurry tourist snapshots, close-up faces, plaques/signs/menus, construction, or a DIFFERENT building/hotel)."
         if require_exact_venue
-        else "CRITICAL: Pick the most attractive, sharp, editorial-grade landscape photo that fits the exact destination/cuisine/activity vibe with ZERO competing hotel/restaurant brand signage, ZERO wrong-city landmarks, and no close-up faces."
+        else "CRITICAL: Judge strictly by what is VISUALLY visible inside the image pixels. Pick the most attractive, sharp, editorial-grade landscape photo (e.g., an inviting brand-free hotel room/suite/lobby/terrace for `accommodations`, appetizing plated food/drinks or warm restaurant interior for `dining`, or authentic landmark/park/activity scene for `activities`) with ZERO visible competing hotel/restaurant brand logos/signage in the image, ZERO wrong-city landmarks, and no close-up faces."
     )
 
     prompt = f"""You are selecting a replacement hero image from {source_label} for fun-na.com.
@@ -723,10 +774,7 @@ Target Table : {row['table']}
 Post Title   : {row.get('post_title')}
 Location Slug: {row.get('location_slug')}
 Context Hint : {row.get('extra_hint', '')}
-
-Candidate Metadata:
-{chr(10).join(meta_lines)}
-
+{meta_block}
 {exact_rule}
 Return `selected_index` (0 to {len(downloaded) - 1}) for the single best candidate, or `-1` if NONE of the candidates meet these standards.
 """
@@ -864,8 +912,14 @@ def run_targeted_fix(
         print("Nothing left to refresh!", flush=True)
         return
 
-    # Build set of all image keys currently used by non-flagged (or already refreshed) rows
+    # Build set of all image keys currently used across the ENTIRE BigQuery catalog (excluding unrefreshed flagged rows)
+    flagged_sids = {r["bq_sync_id"] for r in report_rows if r.get("needs_refresh") and not r.get("already_refreshed")}
     used_keys: Set[str] = set()
+    for r in fetch_all_catalog_images(bq):
+        if r["bq_sync_id"] not in flagged_sids:
+            k = normalize_image_key(r.get("hero_image_url") or "")
+            if k:
+                used_keys.add(k)
     for r in report_rows:
         if not r.get("needs_refresh") or r.get("already_refreshed"):
             k = normalize_image_key(r.get("hero_image_url") or "")
@@ -944,21 +998,46 @@ def run_targeted_fix(
             if chosen:
                 source_used = "Unsplash"
 
-        # Secondary Wikimedia vibe fallback if Unsplash rate limit hit (e.g. for dining or scenic vibe)
-        if chosen is None and hit_limit:
-            fallback_wm_q = (row.get("suggested_wikimedia_query") or row.get("suggested_unsplash_vibe_query") or f"{core_name} {loc_words}").strip()
-            wm_cands = search_wikimedia_candidates(fallback_wm_q, used_keys)
-            if wm_cands:
-                print(f"  Unsplash rate limit reached; checking {len(wm_cands)} Wikimedia Commons candidates for '{fallback_wm_q}'...", flush=True)
-                chosen = verify_candidates_with_vision(
-                    pool=pool,
-                    row=row,
-                    candidates=wm_cands,
-                    source_label="Wikimedia Commons",
-                    require_exact_venue=(table != "dining"),
-                )
-                if chosen:
-                    source_used = "Wikimedia Commons"
+        # Secondary Wikimedia vibe fallback if Unsplash rate limit hit or key omitted (e.g. for dining or boutique hotel vibe)
+        if chosen is None and (hit_limit or not unsplash_key):
+            hint_first = (row.get("extra_hint") or "").split("|")[0].split(",")[0].strip()
+            fb_queries = []
+            for cand_q in (
+                row.get("suggested_wikimedia_query"),
+                row.get("suggested_unsplash_vibe_query"),
+                f"{hint_first} food dish" if table == "dining" and hint_first else "",
+                f"{loc_words.split(' ')[0]} cuisine dish" if table == "dining" else "",
+                "gourmet food dish restaurant" if table == "dining" else "",
+                "plated restaurant meal" if table == "dining" else "",
+                "specialty coffee cafe pastry" if table == "dining" and ("coffee" in title.lower() or "cafe" in title.lower() or "bakery" in title.lower()) else "",
+                f"{loc_words.split(' ')[0]} hotel interior" if table == "accommodations" else "",
+                "luxury hotel room interior" if table == "accommodations" else "",
+                "boutique hotel bedroom" if table == "accommodations" else "",
+                "modern hotel suite" if table == "accommodations" else "",
+                f"{core_name} {loc_words}",
+                f"{loc_words.split(' ')[0]} landmark architecture" if table == "activities" else "",
+            ):
+                cq = str(cand_q or "").strip()
+                if cq and cq not in fb_queries:
+                    fb_queries.append(cq)
+            for fallback_wm_q in fb_queries:
+                wm_cands = search_wikimedia_candidates(fallback_wm_q, used_keys, max_candidates=5)
+                if wm_cands:
+                    print(f"  Checking {len(wm_cands)} Wikimedia Commons fallback candidates for '{fallback_wm_q}'...", flush=True)
+                    chosen = verify_candidates_with_vision(
+                        pool=pool,
+                        row=row,
+                        candidates=wm_cands,
+                        source_label="Wikimedia Commons",
+                        require_exact_venue=False,
+                    )
+                    if chosen:
+                        source_used = "Wikimedia Commons"
+                        break
+                    for rej_c in wm_cands:
+                        rk = normalize_image_key(rej_c["hero_url"])
+                        if rk:
+                            used_keys.add(rk)
 
         if chosen is None:
             if hit_limit:
@@ -1042,6 +1121,12 @@ def main() -> None:
     parser.add_argument("--fix", action="store_true", help="Refresh rows flagged in image_audit_report.json via Wikimedia Commons and Unsplash.")
     parser.add_argument("--limit", type=int, default=None, help="Max flagged rows to process during --fix.")
     parser.add_argument("--model", type=str, default=None, help="Override Gemini model ID (defaults to newest multimodal Flash model).")
+    parser.add_argument(
+        "--location-slugs",
+        type=str,
+        default=None,
+        help="Optional comma-separated location_slug filter for --audit-only (still enforces global duplicate check across all rows).",
+    )
     args = parser.parse_args()
 
     if not args.audit_only and not args.fix:
@@ -1063,11 +1148,16 @@ def main() -> None:
             retry_options=types.HttpRetryOptions(attempts=1),
         ),
     )
-    candidates = [args.model] if args.model else list_flash_candidates(genai_client)
-    pool = ModelPool(genai_client, candidates, force_model=bool(args.model))
+    candidates = [m.strip() for m in args.model.split(",") if m.strip()] if args.model else list_flash_candidates(genai_client)
+    pool = ModelPool(genai_client, candidates, force_model=False)
 
     if args.audit_only:
-        rows = run_visual_audit(bq, pool)
+        only_slugs = (
+            {s.strip().lower() for s in args.location_slugs.split(",") if s.strip()}
+            if args.location_slugs
+            else None
+        )
+        rows = run_visual_audit(bq, pool, only_slugs=only_slugs)
         print_audit_summary(rows)
         print(f"\nSaved JSON report : {REPORT_JSON_PATH}", flush=True)
         print(f"Saved HTML report : {REPORT_HTML_PATH}", flush=True)
